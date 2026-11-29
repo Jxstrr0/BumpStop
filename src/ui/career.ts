@@ -52,7 +52,7 @@ import type { BuildStore } from './buildStore'
 import { el, num, reveal } from './dom'
 import { DEV_EVENT } from './events'
 import type { EventCareer } from './contest'
-import { ordinal, raidRockLine, raidStuckLine, raidTable, sparesList, type RaidCareer } from './raid'
+import { marathonWords, ordinal, raidRockLine, raidStuckLine, raidTable, sparesList, type RaidCareer } from './raid'
 import { farewellText, logbookBlock, oldTrucksBlock } from './logbook'
 import { firstJobGuide } from './tutorial'
 
@@ -445,7 +445,7 @@ export function careerPanel(store: BuildStore, saves?: CareerSaves, showTerm: (i
     const facts = el('p', 'small', tf('career.nextFacts', {
       date: dateText(career.year, e.day), stages: String(raid.stages.length), days: String(eventDays(e)), tier: tierName(e.tier),
     }))
-    jobHolder.append(head, facts, el('p', 'small', t(raid.text)))
+    jobHolder.append(head, facts, el('p', 'small', `${t(raid.text)}${marathonWords(raid)}`))
     const job = career.job
     const live = career.events?.live
     if (live) {

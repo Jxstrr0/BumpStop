@@ -97,6 +97,24 @@ export const RAID = {
 /** Jobs on a heavy truck take longer, on a side-by-side less (roadside fixes and the bivouac alike). */
 export const CLASS_WORK: Readonly<Record<ClassId, number>> = { light4x4: 1, heavy: 1.5, sxs: 0.8 }
 
+/**
+ * Marathon stages (Kelbo picked them, 29 November 2026; `docs/MARATHON.md`).
+ * Some raids have a night when the crew can't reach the bivouac
+ * (`Raid.marathonAfter`): the driver fixes the truck alone, with only the
+ * spares on board and the toolbox. No parts to buy, and the crew-only jobs
+ * (`JobSpec.who`) wait for the next night.
+ */
+export const MARATHON = {
+  /** The driver's hours that night, after a full day at the wheel (the crew has `RAID.bivouacHours`). */
+  hours: 4,
+  /** One pair of hands, by headlamp: every job takes this many times the crew's time (then the driver's fix time and the class). */
+  work: 1.25,
+  /** Towed in by the sweep truck: the sweep's lost hours come off the driver's, never below this. */
+  minHours: 1,
+  /** The rivals had no crew either: their chance of trouble on the stage after a marathon night, times this. */
+  rivalRisk: 1.3,
+} as const
+
 // ── Hired drivers ──
 
 export type DriverId = 'veteran' | 'charger' | 'gravelAce' | 'mechanic'
@@ -172,6 +190,7 @@ export type JobKind =
   | 'newTire' | 'patchTire' | 'newShock' | 'rebuildShock' | 'newCv' | 'weldMount' | 'weldFrame'
   | 'freshOil' | 'newBushings' | 'resetSprings' | 'newSprings'
   | 'weldSump' | 'sealDiff' | 'patchTank'
+  | 'plateMount' | 'plateFrame'
 
 export interface JobSpec {
   /**
@@ -192,29 +211,44 @@ export interface JobSpec {
   /** Damage left afterwards, as a share of the damage now: 0 is a new part. */
   keep: number
   name: StringKey
+  /**
+   * Who can do it (marathon stages, after 1.36): `crew` jobs need the crew's
+   * truck (a welder, a press, oil, parts to buy), so they wait on a marathon
+   * night; `both` are done by the crew or by the driver alone with what's on
+   * board; `driver` jobs are the driver's own bodges, only on a marathon
+   * night (a crew would do it properly).
+   */
+  who: JobWho
 }
+
+export type JobWho = 'crew' | 'both' | 'driver'
 
 /**
  * Every job, in the order the bivouac lists them for a part. Four of them
  * (bivouac breakdowns, after 1.2) work on a whole axle: both shocks' oil,
  * both sets of bushings, both springs. The last three (underside hits, after
  * 1.13) put right a dented oil pan, diff or fuel tank, which stops it leaking.
+ * The two plates (marathon stages, after 1.36) are the driver's bodges on a
+ * night with no crew.
  */
 export const JOBS: Readonly<Record<JobKind, JobSpec>> = {
-  newTire: { part: 'tire', hours: 0.5, spare: 'tire', cost: 0, keep: 0, name: 'job.newTire' },
-  patchTire: { part: 'tire', hours: 0.75, spare: null, cost: 25, keep: 0.5, name: 'job.patchTire' },
-  newShock: { part: 'bottoming', hours: 1.5, spare: 'shock', cost: 0, keep: 0, name: 'job.newShock' },
-  rebuildShock: { part: 'bottoming', hours: 1.25, spare: null, cost: 150, keep: 0.5, name: 'job.rebuildShock' },
-  newCv: { part: 'axle', hours: 1.5, spare: 'cv', cost: 0, keep: 0, name: 'job.newCv' },
-  weldMount: { part: 'mount', hours: 2, spare: null, cost: 40, keep: 0.3, name: 'job.weldMount' },
-  weldFrame: { part: 'frame', hours: 3, spare: null, cost: 80, keep: 0.4, name: 'job.weldFrame' },
-  freshOil: { part: 'oil', hours: 1, spare: null, cost: 120, keep: 0, name: 'job.freshOil' },
-  newBushings: { part: 'bushing', hours: 1.5, spare: null, cost: 180, keep: 0, name: 'job.newBushings' },
-  resetSprings: { part: 'spring', hours: 0.5, spare: null, cost: 0, keep: 0.5, name: 'job.resetSprings' },
-  newSprings: { part: 'spring', hours: 2, spare: null, cost: 450, keep: 0, name: 'job.newSprings' },
-  weldSump: { part: 'sump', hours: 1, spare: null, cost: 140, keep: 0, name: 'job.weldSump' },
-  sealDiff: { part: 'diff', hours: 1.25, spare: null, cost: 220, keep: 0, name: 'job.sealDiff' },
-  patchTank: { part: 'tank', hours: 0.75, spare: null, cost: 110, keep: 0, name: 'job.patchTank' },
+  newTire: { part: 'tire', hours: 0.5, spare: 'tire', cost: 0, keep: 0, name: 'job.newTire', who: 'both' },
+  patchTire: { part: 'tire', hours: 0.75, spare: null, cost: 25, keep: 0.5, name: 'job.patchTire', who: 'both' },
+  newShock: { part: 'bottoming', hours: 1.5, spare: 'shock', cost: 0, keep: 0, name: 'job.newShock', who: 'both' },
+  rebuildShock: { part: 'bottoming', hours: 1.25, spare: null, cost: 150, keep: 0.5, name: 'job.rebuildShock', who: 'crew' },
+  newCv: { part: 'axle', hours: 1.5, spare: 'cv', cost: 0, keep: 0, name: 'job.newCv', who: 'both' },
+  weldMount: { part: 'mount', hours: 2, spare: null, cost: 40, keep: 0.3, name: 'job.weldMount', who: 'crew' },
+  weldFrame: { part: 'frame', hours: 3, spare: null, cost: 80, keep: 0.4, name: 'job.weldFrame', who: 'crew' },
+  freshOil: { part: 'oil', hours: 1, spare: null, cost: 120, keep: 0, name: 'job.freshOil', who: 'crew' },
+  newBushings: { part: 'bushing', hours: 1.5, spare: null, cost: 180, keep: 0, name: 'job.newBushings', who: 'crew' },
+  resetSprings: { part: 'spring', hours: 0.5, spare: null, cost: 0, keep: 0.5, name: 'job.resetSprings', who: 'both' },
+  newSprings: { part: 'spring', hours: 2, spare: null, cost: 450, keep: 0, name: 'job.newSprings', who: 'crew' },
+  weldSump: { part: 'sump', hours: 1, spare: null, cost: 140, keep: 0, name: 'job.weldSump', who: 'crew' },
+  sealDiff: { part: 'diff', hours: 1.25, spare: null, cost: 220, keep: 0, name: 'job.sealDiff', who: 'crew' },
+  patchTank: { part: 'tank', hours: 0.75, spare: null, cost: 110, keep: 0, name: 'job.patchTank', who: 'crew' },
+  // Marathon nights only: no welder, so the driver bolts a plate from the toolbox across the crack. It holds, just not as well.
+  plateMount: { part: 'mount', hours: 1.5, spare: null, cost: 0, keep: 0.6, name: 'job.plateMount', who: 'driver' },
+  plateFrame: { part: 'frame', hours: 2.5, spare: null, cost: 0, keep: 0.7, name: 'job.plateFrame', who: 'driver' },
 }
 
 export const JOB_KINDS = Object.keys(JOBS) as JobKind[]
@@ -267,6 +301,12 @@ export interface Raid {
    * day in the bivouac, with `RAID.restDayHours` times the crew's hours.
    */
   restAfter?: number
+  /**
+   * Marathon nights (after 1.36): after each of these many stages the crew
+   * can't reach the bivouac, so the driver works on the truck alone
+   * (`MARATHON`). Never the rest day or after the last stage.
+   */
+  marathonAfter?: readonly number[]
 }
 
 /** Shorthand for writing stages: [ground, km] pairs. */
@@ -342,6 +382,8 @@ export const RAIDS: Readonly<Record<RaidId, Raid>> = {
         ['graded', 20], ['whoops', 5], ['rough', 8], ['graded', 18], ['jumps', 6], ['washboard', 10],
         ['graded', 16], ['whoops', 4], ['rocks', 4], ['graded', 20], ['rough', 8], ['jumps', 4], ['graded', 17]) },
     ],
+    // Marathon (after 1.36): no crew after rock country, so the haul roads start on what the driver fixed alone.
+    marathonAfter: [3],
   },
   // The career's calendar adds these (plan PR 9). Winter raids come with plan PR 10.
   midsummerSprint: {
@@ -367,6 +409,7 @@ export const RAIDS: Readonly<Record<RaidId, Raid>> = {
     season: 'summer',
     seed: 7401,
     stages: [LONG_STAGES.fast, LONG_STAGES.logging, LONG_STAGES.eskers, LONG_STAGES.rock, LONG_STAGES.mines, LONG_STAGES.haul, LONG_STAGES.burn],
+    marathonAfter: [4],
   },
   autumnRaid: {
     id: 'autumnRaid',
@@ -382,6 +425,7 @@ export const RAIDS: Readonly<Record<RaidId, Raid>> = {
       { ...LONG_STAGES.eskers, airC: 14, dark: 0.3 },
       { ...LONG_STAGES.rock, airC: 12, dark: 0 },
     ],
+    marathonAfter: [3],
   },
   longOne: {
     id: 'longOne',
@@ -394,8 +438,9 @@ export const RAIDS: Readonly<Record<RaidId, Raid>> = {
       LONG_STAGES.haul, LONG_STAGES.mines, LONG_STAGES.fast, LONG_STAGES.eskers, LONG_STAGES.rock,
       LONG_STAGES.burn, LONG_STAGES.mines, LONG_STAGES.haul, LONG_STAGES.logging,
     ],
-    // Fourteen stages and a rest day at halfway: two weeks across the country.
+    // Fourteen stages and a rest day at halfway: two weeks across the country, with a marathon night in each week.
     restAfter: 7,
+    marathonAfter: [4, 11],
   },
 
   // ── Winter (plan PR 10) ──
@@ -435,6 +480,8 @@ export const RAIDS: Readonly<Record<RaidId, Raid>> = {
         ['snow', 25], ['rough', 8], ['snow', 20], ['iceHeaves', 10], ['rocks', 4], ['snow', 25], ['iceHeaves', 8],
         ['snow', 22], ['ice', 20], ['snow', 18]) },
     ],
+    // Marathon (after 1.36): the bivouac after the big lake is on the far shore, where the crew's trucks can't follow.
+    marathonAfter: [3],
   },
 }
 

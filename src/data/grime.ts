@@ -82,6 +82,8 @@ export const GRIME = {
   /** Share of each that's still on the truck the next morning, after a normal night and after the rest day. */
   overnight: { mud: 0.6, dust: 0.5, snow: 0.15, chips: 1 } as Readonly<Record<GrimeKind, number>>,
   restDay: { mud: 0.2, dust: 0.15, snow: 0, chips: 1 } as Readonly<Record<GrimeKind, number>>,
+  /** A marathon night (no crew): nobody washes it, so only what dries and falls off goes, and the snow still melts. */
+  marathon: { mud: 0.9, dust: 0.85, snow: 0.15, chips: 1 } as Readonly<Record<GrimeKind, number>>,
   /** Extra load for each stop of a kind: digging out of a snowbank packs snow in; a cracked ice road splashes slush. */
   stops: { slide: { snow: 0.5 }, ice: { snow: 0.25, mud: 0.2 } } as Readonly<Record<'slide' | 'ice', PerKm>>,
   /** Extra load for each time the truck bogged down (recovery kit): wheels spun in deep mud in summer, snow packed in in winter. */
