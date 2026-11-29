@@ -39,10 +39,13 @@ import { SEE_THROUGH, type TruckLook } from '../data/graphics'
 import { DENT_PLACES } from '../data/grime'
 import { KITS } from '../data/kit'
 import type { SlotId } from '../data/parts'
+import type { TruckPaint } from '../data/livery'
 import type { Grime } from '../sim/grime'
 import { loadGlb } from './glb'
-import { grimeMaterial, grimeUniforms, setGrimeUniforms, type GrimeUniforms } from './grime'
+import { grimeUniforms, setGrimeUniforms, type GrimeUniforms } from './grime'
+import { decalCanvas, decalFonts, drawDecals, liveryUniforms, prepareLivery, setLiveryColours, type LiveryInfo, type LiveryUniforms } from './livery'
 import { truckReflections } from './look'
+import { paintMaterial } from './paint'
 import { tierSettings } from './tiers'
 
 const CORNERS = ['FL', 'FR', 'RL', 'RR'] as const
@@ -122,12 +125,14 @@ function modelFile(cls: ClassId): string {
 }
 
 /** Load one model file, once; a failed load (offline, say) doesn't stick. */
-function loadFile(file: string): Promise<THREE.Group> {
+function loadFile(file: string, cls: ClassId): Promise<THREE.Group> {
   let p = cache.get(file)
   if (!p) {
     p = loadGlb(file).then((scene) => {
       // Paint and metal need the world to mirror; the copies share these materials.
       truckReflections(scene)
+      // Find the body paint, trim, stripe and number boards, for liveries (the copies share the marks).
+      prepareLivery(scene, cls)
       return scene
     })
     cache.set(file, p)
@@ -149,9 +154,9 @@ function loadFile(file: string): Promise<THREE.Group> {
 async function loadScene(cls: ClassId): Promise<THREE.Group> {
   const file = modelFile(cls)
   const lite = `truck-${cls}-lite`
-  const scene = await loadFile(file).catch((err: unknown) => {
+  const scene = await loadFile(file, cls).catch((err: unknown) => {
     if (file === lite) throw err
-    return loadFile(lite)
+    return loadFile(lite, cls)
   })
   return scene.clone(true)
 }
@@ -189,6 +194,15 @@ export class TruckModel {
   private owned: THREE.Material[] = []
   /** The grimy paint's shader values, once the truck has been given any grime (`setGrime`). */
   private grimeU: GrimeUniforms | null = null
+  /** The livery's shader values, once the truck has been given a livery (`setPaint`). */
+  private liveryU: LiveryUniforms | null = null
+  /** The livery's stickers: their picture, and what it was drawn from. */
+  private decal: { canvas: HTMLCanvasElement; texture: THREE.CanvasTexture } | null = null
+  private paint: TruckPaint | null = null
+  /** Each mesh's shared material(s), from before this copy gave it its own paint (`repaint`). */
+  private shared = new Map<THREE.Mesh, THREE.Material | THREE.Material[]>()
+  /** This copy's own paint materials, swapped in by `repaint`. */
+  private painted: THREE.Material[] = []
   /** Truck, X-ray or Both (`setLook`). */
   private look: TruckLook = 'truck'
   /** A see-through ghost truck (`ghostly`): its body only ever comes off, it's see-through already. */
@@ -411,7 +425,12 @@ export class TruckModel {
       if (this.grimeU) setGrimeUniforms(this.grimeU, { mud: 0, dust: 0, snow: 0, chips: 0, wet: 0, season: 'summer', dents: [] }, [])
       return
     }
-    const u = (this.grimeU ??= this.grimeOn())
+    if (!this.grimeU) {
+      this.grimeU = grimeUniforms()
+      this.grimeU.uGrimeShape.value.set(this.radius, this.frontX, this.rearX, this.track / 2)
+      this.repaint()
+    }
+    const u = this.grimeU
     const r = this.radius
     const wheelbase = this.frontX - this.rearX
     const places = DENT_PLACES[this.cls]
@@ -430,13 +449,75 @@ export class TruckModel {
     setGrimeUniforms(u, g, dents)
   }
 
-  /** Swap the shared paint for this copy's grimy one. */
-  private grimeOn(): GrimeUniforms {
-    // The grimy paint goes on the solid body; Both makes its see-through copy afterwards.
+  /**
+   * A livery (Kelbo picked them, 29 November 2026): the truck's body, trim
+   * and stripe colours, its race number and its stickers (`TruckPaint`, from
+   * `src/sim/livery.ts`). `null` puts the factory colours back. The first
+   * livery gives this copy its own paint, like grime does; after that a new
+   * one only changes the colours and redraws the stickers.
+   */
+  setPaint(p: TruckPaint | null): void {
+    if (!p && !this.liveryU) return
+    if (!this.liveryU) {
+      this.liveryU = liveryUniforms(this.cls)
+      this.repaint()
+    }
+    this.paint = p
+    const u = this.liveryU
+    if (!p) {
+      // The factory colours: each slot back to the colour it was baked with, and no stickers.
+      for (let i = 0; i < 3; i++) u.uLiveryColour.value[i]!.copy(u.uLiveryBaked.value[i]!)
+      u.uDecalOn.value = 0
+      return
+    }
+    setLiveryColours(u, p)
+    this.drawStickers()
+    // The sticker font may still be on its way: draw them again once it's here.
+    void decalFonts().then(() => {
+      if (this.paint === p) this.drawStickers()
+    })
+  }
+
+  private drawStickers(): void {
+    const p = this.paint
+    const u = this.liveryU
+    if (!p || !u) return
+    if (!this.decal) {
+      const canvas = decalCanvas()
+      const texture = new THREE.CanvasTexture(canvas)
+      texture.colorSpace = THREE.SRGBColorSpace
+      texture.anisotropy = 4
+      this.decal = { canvas, texture }
+    }
+    const info = this.root.userData.livery as LiveryInfo | undefined
+    drawDecals(this.decal.canvas, p, this.cls, info?.boards ?? { right: null, left: null })
+    this.decal.texture.needsUpdate = true
+    u.uDecal.value = this.decal.texture
+    u.uDecalOn.value = 1
+  }
+
+  /**
+   * Give this copy its own paint materials (`paint.ts`), with whatever it
+   * has so far: a livery, grime, or both. Two copies of the shared material
+   * (the body's, and the wheels', whose grime turns with them), so the draw
+   * calls stay the same. Run again when the second of the two arrives.
+   */
+  private repaint(): void {
+    // The new paint goes on the solid body; Both makes its see-through copy afterwards.
     const look = this.look
     this.setLook('truck')
-    const u = grimeUniforms()
-    u.uGrimeShape.value.set(this.radius, this.frontX, this.rearX, this.track / 2)
+    for (const [mesh, m] of this.shared) mesh.material = m
+    for (const m of this.painted) {
+      const clear = this.clear.get(m)
+      if (clear) {
+        clear.dispose()
+        this.clear.delete(m)
+        this.owned = this.owned.filter((o) => o !== clear)
+      }
+      m.dispose()
+    }
+    this.owned = this.owned.filter((o) => !this.painted.includes(o))
+    this.painted = []
     const lite = !tierSettings().grimeDetail
     const spinning = new Set<THREE.Object3D>()
     for (const w of this.wheels) w.traverse((o) => spinning.add(o))
@@ -449,27 +530,29 @@ export class TruckModel {
       const key = `${m.uuid}|${spin}`
       let c = made.get(key)
       if (!c) {
-        c = grimeMaterial(m, u, spin, lite)
+        c = paintMaterial(m, { livery: this.liveryU, grime: this.grimeU, spin, lite })
         made.set(key, c)
+        this.painted.push(c)
         this.owned.push(c)
       }
       return c
     }
-    // The body's own space, read just before each draw (after three.js has moved everything for the frame).
+    // The grime works in the body's own space, read just before each draw (after three.js has moved everything for the frame).
     const body = this.body
-    const follow = () => {
-      u.uGrimeSpace.value.copy(body.matrixWorld).invert()
-    }
+    const u = this.grimeU
+    const follow = u ? () => { u.uGrimeSpace.value.copy(body.matrixWorld).invert() } : null
     this.root.traverse((o) => {
       const mesh = o as THREE.Mesh
       if (!mesh.isMesh || clean.has(mesh)) return
       const spin = spinning.has(mesh)
-      const before = mesh.material
-      mesh.material = Array.isArray(before) ? before.map((m) => own(m, spin)) : own(before, spin)
-      if (mesh.material !== before) mesh.onBeforeRender = follow
+      const before = this.shared.get(mesh) ?? mesh.material
+      const after = Array.isArray(before) ? before.map((m) => own(m, spin)) : own(before, spin)
+      if (after === before) return
+      this.shared.set(mesh, before)
+      mesh.material = after
+      if (follow) mesh.onBeforeRender = follow
     })
     this.setLook(look)
-    return u
   }
 
   /**
@@ -510,6 +593,9 @@ export class TruckModel {
     let c = this.clear.get(m)
     if (!c) {
       c = m.clone()
+      // A painted copy keeps its livery and grime under the see-through skin.
+      c.onBeforeCompile = m.onBeforeCompile
+      c.customProgramCacheKey = m.customProgramCacheKey
       c.name = `${m.name}SeeThrough`
       c.transparent = true
       c.opacity = m.name === 'Glass' ? SEE_THROUGH.glassOpacity : SEE_THROUGH.opacity
@@ -571,5 +657,7 @@ export class TruckModel {
     this.root.removeFromParent()
     for (const m of this.owned) m.dispose()
     this.owned = []
+    this.decal?.texture.dispose()
+    this.decal = null
   }
 }

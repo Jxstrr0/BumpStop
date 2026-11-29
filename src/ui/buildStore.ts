@@ -32,6 +32,8 @@ export interface Bench {
   note?(b: TruckBuild): { text: string; button?: { text: string; run(): void } } | null
   /** The logbook of the truck on the bench (the garage's own truck), for the truck card. */
   log?(): TruckLog | null
+  /** A privateer's race number, when it's their truck on the bench: it wears their paint, not yours (liveries). */
+  number?: number
 }
 
 export interface BuildStore {

@@ -706,6 +706,66 @@ input[type='range'] {
   cursor: pointer;
 }
 
+/* ── The paint shop (liveries, v1.37.0.0) ──
+   Colour swatches in a wrapping grid, each a 44 px button. The one picked
+   gets a thick ink ring and a tick, and its name is written next to the
+   heading, so the pick is never shown by colour alone. */
+.swatch-set { margin: 0 0 14px; padding: 0; border: 0; min-width: 0; }
+.swatch-set > legend { padding: 0; margin: 0 0 6px; }
+.swatch-set > p { margin: 0 0 6px; }
+.swatch-now { font-weight: 400; color: var(--muted); }
+.swatches { display: grid; grid-template-columns: repeat(auto-fill, minmax(44px, 1fr)); gap: 6px; max-width: 520px; }
+.swatch {
+  position: relative;
+  min-width: 44px;
+  min-height: 44px;
+  padding: 0;
+  background: var(--swatch, var(--panel-2));
+  border: 2px solid var(--line);
+  border-radius: 6px;
+  cursor: pointer;
+}
+.swatch[aria-pressed='true'] { border-color: var(--ink); box-shadow: 0 0 0 2px var(--ink); }
+.swatch[aria-pressed='true']::after {
+  content: '✓';
+  position: absolute;
+  right: 2px;
+  bottom: 2px;
+  min-width: 18px;
+  font: 700 13px/18px var(--ui);
+  color: #25272b;
+  background: #fbfaf5;
+  border-radius: 999px;
+}
+.swatch:focus-visible { outline: 3px solid var(--cool); outline-offset: 2px; }
+/* Factory: an F on a paper tag, so it reads as "as it came" whatever its colour. */
+.swatch-f {
+  position: absolute;
+  left: 3px;
+  top: 3px;
+  padding: 0 4px;
+  font: 700 12px/16px var(--ui);
+  color: #25272b;
+  background: #fbfaf5;
+  border-radius: 3px;
+}
+.livery-number input { max-width: 8em; min-height: 44px; font: 600 18px var(--mono); padding: 4px 8px; color: var(--ink); background: var(--panel); border: 2px solid var(--ink); border-radius: 4px; }
+.livery-number p { grid-column: 1 / -1; margin: 0; }
+.sticker-set .check-line { display: flex; align-items: center; gap: 10px; min-height: 44px; }
+.sticker-set input[type='checkbox'] { width: 22px; height: 22px; accent-color: var(--accent); }
+.rival-colours p { margin: 0 0 4px; }
+.rival-list { margin: 0 0 12px; padding: 0; list-style: none; }
+.rival-list li { display: flex; align-items: center; gap: 8px; min-height: 28px; }
+/* A rival's colours as a little flag: body, trim and stripe. */
+.rival-chip {
+  flex: none;
+  width: 28px;
+  height: 18px;
+  border: 1px solid var(--ink);
+  border-radius: 3px;
+  background: linear-gradient(var(--a) 0 55%, var(--c) 55% 72%, var(--b) 72% 100%);
+}
+
 /* ── Ghost trucks: race your best or a friend's ── */
 .ghost-race { margin: 12px 0 4px; padding: 10px 12px; background: var(--panel); border: 1px dashed var(--line); border-radius: 4px; }
 .ghost-title { margin: 0 0 6px; font-family: var(--head); font-size: 18px; text-transform: uppercase; }

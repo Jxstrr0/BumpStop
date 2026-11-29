@@ -30,6 +30,7 @@ import { lastPoses, posesHeld, posesSince, POSES_PER_SECOND, type Pose, type Pos
 import type { LandingMark, LandingScore } from '../sim/landing'
 import type { BreakEvent } from '../sim/wear'
 import type { BreakFocus, TrackView } from '../render/trackView'
+import { benchPaint } from './livery'
 import { el, num } from './dom'
 import { msToKmh } from '../sim/units'
 import { photoMode } from './photoMode'
@@ -218,7 +219,7 @@ export function rigView(onFail: () => void = () => {}): RigView {
         if (!v || current !== run) return
         try {
           const ghost = run.ghost ? { stance: stanceOf(run.ghost.truck), parts: run.ghost.truck.build.parts } : null
-          await v.setRun({ cls: run.truck.build.cls, stance: stanceOf(run.truck), parts: run.truck.build.parts, road: run.road, wheelbase: setup.cgToFront + setup.cgToRear, ghost, loop: true, grade: run.grade })
+          await v.setRun({ cls: run.truck.build.cls, stance: stanceOf(run.truck), parts: run.truck.build.parts, road: run.road, wheelbase: setup.cgToFront + setup.cgToRear, ghost, loop: true, grade: run.grade, paint: benchPaint(run.truck.build.cls) })
         } catch (err) {
           fail(err)
           return

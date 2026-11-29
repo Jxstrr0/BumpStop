@@ -292,6 +292,7 @@ export function careerPanel(store: BuildStore, saves?: CareerSaves, showTerm: (i
       store.setBench({
         kind: 'contract',
         cls: job.contract.cls,
+        number: job.contract.number,
         year: career.year,
         rules: () => contractRules(career, job.contract),
         label: tf('career.benchContract', { n: String(job.contract.number), cls: className(job.contract.cls).toLowerCase(), budget: money(job.contract.budget) }),

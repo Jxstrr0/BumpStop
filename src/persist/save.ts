@@ -14,6 +14,8 @@
  */
 import { CALENDAR, QUIRK_IDS, TEAM_IDS, UPGRADES, type QuirkId, type UpgradeId } from '../data/career'
 import { GRUDGE } from '../data/grudges'
+import { DEFAULT_LIVERY, type Livery } from '../data/livery'
+import { tidyLivery } from '../sim/livery'
 import { CLASSES, type ClassId } from '../data/classes'
 import { KITS, type AxleSettings, type TruckBuild } from '../data/kit'
 import { LOGBOOK } from '../data/logbook'
@@ -52,6 +54,12 @@ export interface GarageSave {
   ghosts: Record<string, unknown>
   /** The career (plan PR 9, save format 2), or null if this garage hasn't started one. */
   career: CareerState | null
+  /**
+   * The paint shop's pick: colours, race number, peeled stickers (liveries,
+   * 29 November 2026). Saves from before have none and get the factory
+   * paint; no new save format, since an older Bump Stop simply ignores it.
+   */
+  livery: Livery
 }
 
 /** Why a save couldn't be read: damaged or not a save at all ('bad'), or made by a newer Bump Stop ('future'). */
@@ -77,6 +85,7 @@ export function newSave(): GarageSave {
     raid: null,
     ghosts: {},
     career: null,
+    livery: { ...DEFAULT_LIVERY, peeled: [] },
   }
 }
 
@@ -91,6 +100,7 @@ export function leanSave(save: GarageSave): GarageSave {
  */
 export function hasProgress(save: GarageSave): boolean {
   if (save.raid || save.career || Object.keys(save.ghosts).length > 0 || save.year !== FIRST_YEAR) return true
+  if (JSON.stringify(save.livery) !== JSON.stringify(DEFAULT_LIVERY)) return true
   return CLASS_IDS.some((c) => JSON.stringify(save.builds[c]) !== JSON.stringify(stockBuild(c)))
 }
 
@@ -617,6 +627,7 @@ export function readSave(input: unknown): GarageSave {
   out.raid = raw.raid === null || raw.raid === undefined ? null : readRaid(raw.raid)
   out.ghosts = isObj(raw.ghosts) ? raw.ghosts : {}
   out.career = raw.career === null || raw.career === undefined ? null : readCareer(raw.career)
+  out.livery = tidyLivery(raw.livery)
   // A career's own raid lives in `raid`: without it, there's no raid to come back to.
   if (out.career?.job?.kind === 'own' && !out.raid) out.career.job = null
   return out

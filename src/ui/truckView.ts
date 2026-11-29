@@ -15,6 +15,7 @@ import { buildTruck, stockBuild, type BuiltTruck } from '../sim/build'
 import type { Garage } from '../render/garage'
 import type { BuildStore } from './buildStore'
 import { el, num } from './dom'
+import { benchPaint, onLiveryChange } from './livery'
 import { followTruckLook, truckLookToggle } from './truckLook'
 
 const stockCache = new Map<ClassId, BuiltTruck>()
@@ -79,6 +80,7 @@ export function truckView(store: BuildStore): TruckViewHandle {
     describe()
     if (!garage || failed) return
     const truck = store.truck()
+    garage.setPaint(benchPaint(truck.build.cls))
     shown = garage.show(truck.build.cls, stanceOf(truck), truck.build.parts).then(
       () => { status.hidden = true },
       (err) => fail(err),
@@ -102,6 +104,9 @@ export function truckView(store: BuildStore): TruckViewHandle {
       followTruckLook((look) => garage?.setLook(look))
       const truck = store.truck()
       describe()
+      // The truck wears the garage's livery (or a privateer's, on a contract), and repaints when it changes.
+      garage.setPaint(benchPaint(truck.build.cls))
+      onLiveryChange(() => garage?.setPaint(benchPaint(store.cls())))
       shown = garage.show(truck.build.cls, stanceOf(truck), truck.build.parts).then(
         () => { status.hidden = true },
         (err) => fail(err),

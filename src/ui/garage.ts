@@ -20,6 +20,7 @@ import { careerScope } from '../persist/ghost'
 import { activeSlot, listSlots, setActiveSlot, writeSlot, type SlotNo, type SlotView } from '../persist/slots'
 import type { RaidState } from '../sim/raid'
 import { makeBuildStore, type BuildStore } from './buildStore'
+import { refreshLivery, startLivery } from './livery'
 import type { CareerSaves } from './career'
 import type { RaidSaves } from './raid'
 import type { ShopSaves } from './shop'
@@ -61,6 +62,7 @@ export async function openGarage(): Promise<Garage> {
   let ghosts = start.ghosts
   let raid: RaidState | null = start.raid
   let career = start.career
+  let livery = start.livery
   let status: SaveStatus = writable ? (view.empty ? { kind: 'idle' } : { kind: 'saved', at: view.savedAt }) : { kind: 'readOnly' }
   const listeners: ((s: SaveStatus) => void)[] = []
   let timer = 0
@@ -68,7 +70,7 @@ export async function openGarage(): Promise<Garage> {
   let asked = false
 
   function current(): GarageSave {
-    return { v: SAVE.version, cls: store.cls(), year: store.year(), builds: store.builds(), raid, ghosts, career }
+    return { v: SAVE.version, cls: store.cls(), year: store.year(), builds: store.builds(), raid, ghosts, career, livery }
   }
 
   function setStatus(s: SaveStatus): void {
@@ -97,6 +99,11 @@ export async function openGarage(): Promise<Garage> {
   }
 
   store.onChange(changed)
+  // The paint shop: its pick is saved with the garage, and its stickers come from the career.
+  startLivery(store, livery, () => career, (next) => {
+    livery = next
+    changed()
+  })
   // Save straight away when the player leaves the page or switches app.
   const leaving = () => void write()
   window.addEventListener('pagehide', leaving)
@@ -130,6 +137,8 @@ export async function openGarage(): Promise<Garage> {
       onCareer(next) {
         career = next
         changed()
+        // A new sponsor brings a new sticker: the trucks on screen put it on.
+        refreshLivery()
       },
     },
     current,
