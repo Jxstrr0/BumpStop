@@ -139,8 +139,8 @@ export function raidGrime(state: RaidState, run: StageRun | null = null, at = 0)
     addStops(load, dents, rec.stops, Infinity, season)
     load.chips += (rec.guardHits ?? 0) * GRIME.guardHitChips
     apply(g, load)
-    // The night at the bivouac after it (the rest day after `restAfter` stages).
-    const keep = raid.restAfter === i + 1 ? GRIME.restDay : GRIME.overnight
+    // The night at the bivouac after it (the rest day after `restAfter` stages; no crew to hose it down on a marathon night).
+    const keep = raid.restAfter === i + 1 ? GRIME.restDay : raid.marathonAfter?.includes(i + 1) ? GRIME.marathon : GRIME.overnight
     for (const k of KINDS) g[k] *= keep[k]
   }
 

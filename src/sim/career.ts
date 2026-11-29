@@ -42,7 +42,7 @@ import {
   changeCost, checkBuild, massAndCost, partIn, partOnSale, partsFor, stockBuild, tidyBuild, type BuildProblem, type BuildRules,
 } from './build'
 import {
-  bivouacJobs, checkJobs, doJobs, driveStage, enterRaid, finishStage, harshShare, raidTruck, stageKm, stageLegs, standings,
+  bivouacJobs, checkJobs, doJobs, driveStage, enterRaid, finishStage, harshShare, raidTruck, rivalMarathonRisk, stageKm, stageLegs, standings,
   startStage, type Job as NightJob, type RaidState,
 } from './raid'
 import { logBought, logParts, logRaid, logSold, ownLog, type TruckLog } from './logbook'
@@ -724,7 +724,8 @@ function rivalsOnly(c: CareerState, cls: ClassId): string[] {
   const sums = new Map<string, number>()
   raid.stages.forEach((spec, k) => {
     const legs = stageLegs(cls, spec)
-    const res = rivalStages(cls, legs.map((l) => l.par), stageKm(spec), harshShare(spec), eventSeed(c) * 100 + k, field, raid.season === 'winter')
+    const harsh = harshShare(spec) * rivalMarathonRisk(raid, k)
+    const res = rivalStages(cls, legs.map((l) => l.par), stageKm(spec), harsh, eventSeed(c) * 100 + k, field, raid.season === 'winter')
     for (const r of res) sums.set(r.id, (sums.get(r.id) ?? 0) + r.time)
   })
   return [...sums].sort((a, b) => a[1] - b[1]).map(([id]) => id)

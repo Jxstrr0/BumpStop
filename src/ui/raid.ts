@@ -57,7 +57,8 @@ import { dustBumps, grudgeLevel, raidGrudges } from '../sim/grudges'
 import { raidGrime } from '../sim/grime'
 import { legHighlights, type Clip } from '../sim/highlight'
 import {
-  advanceStage, bivouacHours, bivouacJobs, sweptIn, checkJobs, currentPace, doJobs, enterRaid, finishStage, iceAtPace, isCondPart, isRestDay, isUnderPart, leaveCheckpoint,
+  advanceStage, bivouacHours, bivouacJobs, sweptIn, checkJobs, currentPace, doJobs, enterRaid, finishStage, iceAtPace, isCondPart, isMarathonNight, isRestDay, isUnderPart, leaveCheckpoint,
+  marathonLastNight, marathonTonight, nightSpares,
   nightOutlook, partsBudget, partsMoney, parTime, raidOf, raidTruck, raidWeather, stageKm, standings, startStage,
   type IceNote, type Job, type RaidState, type StageRecord, type StageRun, type Stop,
 } from '../sim/raid'
@@ -161,6 +162,12 @@ function effectText(part: CondPart, value: number): string {
   if (part === 'oil') return tf('raidUi.effect.oil', { pct: num(e.damping * 100), k: num(e.fadeSooner) })
   if (part === 'bushing') return tf('raidUi.effect.bushing', { pct: num(e.mount * 100) })
   return tf('raidUi.effect.spring', { pct: num(e.travel * 100) })
+}
+
+/** " One marathon night with no crew." for a raid that has them (marathon stages), or nothing. */
+export function marathonWords(raid: Raid): string {
+  const n = raid.marathonAfter?.length ?? 0
+  return n === 0 ? '' : ` ${n === 1 ? t('raidUi.marathonLineOne') : tf('raidUi.marathonLine', { n: String(n) })}`
 }
 
 export function sparesList(spares: Record<SpareId, number>): string {
@@ -389,7 +396,7 @@ export function raidPanel(store: BuildStore, saves?: RaidSaves, career?: RaidCar
     const driverText = el('p', 'small')
     const syncText = () => {
       const raid = RAIDS[raidId]
-      raidText.textContent = `${t(raid.text)} ${tf('raidUi.stagesLine', { n: String(raid.stages.length), km: num(raid.stages.reduce((s, st) => s + stageKm(st), 0)) })}`
+      raidText.textContent = `${t(raid.text)} ${tf('raidUi.stagesLine', { n: String(raid.stages.length), km: num(raid.stages.reduce((s, st) => s + stageKm(st), 0)) })}${marathonWords(raid)}`
       studsText.hidden = raid.season !== 'winter' || partIn(store.truck().build, 'tires').studded
       rockBox.replaceChildren(raidRockLine(store.truck(), raid), raidStuckLine(store.truck(), raid))
       driverText.textContent = tf('driver.about', { trade: t(DRIVERS[driver].name), text: t(DRIVERS[driver].text) })
@@ -585,7 +592,13 @@ export function raidPanel(store: BuildStore, saves?: RaidSaves, career?: RaidCar
       km += seg.km
     }
     marksBefore(total)
-    row(total, t('raidUi.finish'), 'rb-cp')
+    const alone = marathonTonight(s)
+    row(total, t(alone ? 'raidUi.marathonFinish' : 'raidUi.finish'), 'rb-cp')
+    // Marathon stages: tonight there's no crew, or last night there wasn't.
+    const marathonNote = el('p', alone ? 'small warm-text' : 'small')
+    if (alone) marathonNote.textContent = t('raidUi.marathonToday')
+    else if (marathonLastNight(s)) marathonNote.textContent = t('raidUi.marathonDayTwo')
+    else marathonNote.hidden = true
 
     // Lake ice: how it reads for this truck at each pace call.
     const iceBox = el('div')
@@ -675,7 +688,7 @@ export function raidPanel(store: BuildStore, saves?: RaidSaves, career?: RaidCar
       })
     } else grudgeLine.hidden = true
     show(
-      head, facts, fuelLine, rocks, stuck, grudgeLine,
+      head, facts, marathonNote, fuelLine, rocks, stuck, grudgeLine,
       el('h4', 'raid-sub', t('raidUi.roadbook')), book, weatherBox, nightBox, iceBox,
       el('h4', 'raid-sub', t('raidUi.condition')), conditionList(s),
       el('p', 'small', tf('raidUi.sparesLine', { list: sparesList(s.spares) })), settings,
@@ -1103,7 +1116,7 @@ export function raidPanel(store: BuildStore, saves?: RaidSaves, career?: RaidCar
         lines.append(el('p', 'small', t(swept ? 'raidUi.sweptHint' : 'raidUi.stuckHint')), jump)
       }
     }
-    const next = button(t(s.phase === 'done' ? 'raidUi.toFinal' : 'raidUi.toBivouac'), 'btn start-btn')
+    const next = button(t(s.phase === 'done' ? 'raidUi.toFinal' : isMarathonNight(s) ? 'raidUi.toMarathon' : 'raidUi.toBivouac'), 'btn start-btn')
     next.addEventListener('click', () => (s.phase === 'done' ? finalScreen() : bivouacScreen()))
     show(
       head, lines,
@@ -1121,7 +1134,9 @@ export function raidPanel(store: BuildStore, saves?: RaidSaves, career?: RaidCar
     const s = state!
     // The Long One's halfway rest day (plan PR 13): a whole day in the bivouac.
     const rest = isRestDay(s)
-    const head = el('h3', 'raid-day', rest ? t('raidUi.restDay') : tf('raidUi.bivouac', { n: String(s.stage) }))
+    // Marathon stages: no crew tonight, so the driver works alone with what's on board.
+    const alone = isMarathonNight(s)
+    const head = el('h3', 'raid-day', rest ? t('raidUi.restDay') : alone ? tf('raidUi.marathonNight', { n: String(s.stage) }) : tf('raidUi.bivouac', { n: String(s.stage) }))
     const jobs = bivouacJobs(s)
     const picked = new Set<Job>()
     const hoursLine = el('p', 'readout-line')
@@ -1163,11 +1178,13 @@ export function raidPanel(store: BuildStore, saves?: RaidSaves, career?: RaidCar
       const used = chosen.reduce((sum, j) => sum + j.hours, 0)
       hoursLine.textContent = tf('raidUi.hoursUsed', { used: num(used, 2).replace(/\.?0+$/, ''), total: num(bivouacHours(s)) })
       hoursFill.style.width = `${Math.min(100, (used / bivouacHours(s)) * 100)}%`
-      const left = { ...s.spares }
+      const left = nightSpares(s)
       for (const j of chosen) if (j.spare) left[j.spare]--
       sparesLine.textContent = tf('raidUi.sparesLine', { list: sparesList(left) })
       const cashLeft = partsMoney(s) - chosen.reduce((sum, j) => sum + j.cost, 0)
-      moneyLine.textContent = inCareer
+      moneyLine.textContent = alone
+        ? t('raidUi.marathonMoney')
+        : inCareer
         ? tf('raidUi.moneyCareer', { left: money(cashLeft) })
         : tf('raidUi.moneyLine', { left: money(cashLeft), total: money(partsBudget(s)) })
       for (const { job, b, meta } of rows) {
@@ -1196,13 +1213,24 @@ export function raidPanel(store: BuildStore, saves?: RaidSaves, career?: RaidCar
       morningScreen()
     })
     sync()
+    const lead = alone
+      ? tf('raidUi.marathonLead', { hours: num(bivouacHours(s)) })
+      : tf(rest ? 'raidUi.restDayLead' : 'raidUi.bivouacLead', { hours: num(bivouacHours(s)) })
+    // On a marathon night, what helps the driver: being a mechanic, the kit's jack. And what has to wait.
+    const helps: HTMLElement[] = []
+    if (alone) {
+      if (DRIVERS[s.entry.driver].fixTime < 1) helps.push(el('p', 'small cool-text', t('raidUi.marathonMechanic')))
+      if (partIn(s.entry.build, 'recovery').jack) helps.push(el('p', 'small cool-text', t('raidUi.marathonJack')))
+      if (s.entry.extraSpares) helps.push(el('p', 'small', t('raidUi.marathonRack')))
+    }
     show(
       head,
-      el('p', 'small', tf(rest ? 'raidUi.restDayLead' : 'raidUi.bivouacLead', { hours: num(bivouacHours(s)) })),
-      ...(sweptIn(s) ? [el('p', 'small hot-text', tf('raidUi.sweptLate', { h: num(RECOVERY.sweepHours) }))] : []),
+      el('p', 'small', lead),
+      ...(sweptIn(s) ? [el('p', 'small hot-text', tf(alone ? 'raidUi.marathonSwept' : 'raidUi.sweptLate', { h: num(RECOVERY.sweepHours) }))] : []),
+      ...helps,
       counters,
-      el('p', 'small', t('raidUi.slowWearNote')),
-      jobs.length ? list : el('p', 'small', t('raidUi.noJobs')),
+      el('p', 'small', t(alone ? 'raidUi.marathonWaits' : 'raidUi.slowWearNote')),
+      jobs.length ? list : el('p', 'small', t(alone ? 'raidUi.marathonNoJobs' : 'raidUi.noJobs')),
       done, retireButton(),
     )
     focusHead(head)

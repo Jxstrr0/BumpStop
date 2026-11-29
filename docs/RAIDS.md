@@ -162,6 +162,10 @@ per part per night. Spares come from the spares kit (`carries` on each
 spares part in `src/data/parts.ts`): none, one of each, or two of each.
 They are used up through the raid, at the roadside and at the bivouac.
 
+Some nights are **marathon nights** with no crew at all (since 1.37): the
+driver works alone for four hours with only what's on board. See
+`docs/MARATHON.md`.
+
 ## Rivals
 
 Each class has three or four rival entries (team names are still proposed;

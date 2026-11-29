@@ -38,6 +38,7 @@ export const GLOSSARY = [
   { id: 'highLow', see: 'compression' },
   { id: 'independent' },
   { id: 'leaf' },
+  { id: 'marathon' },
   { id: 'limitStrap', see: 'limitStraps' },
   { id: 'monotube', see: 'damperSize' },
   { id: 'mount', see: 'mounts' },
