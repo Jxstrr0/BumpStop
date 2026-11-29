@@ -144,15 +144,26 @@ export function clipRecorder(out: Clip[], leg: number, offset: number): ClipSink
 }
 
 /**
- * The clips to show for one leg: every clip that ends on a break, and others
- * spread evenly along the leg, `max` in all (more if there were more breaks).
+ * The clips to show for one leg: every clip that ends on a break, the clip
+ * nearest each place in `must` (where you met a rival on the road, rivals
+ * on stage), and others spread evenly along the leg, `max` in all (more if
+ * there were more breaks and meetings).
  */
-export function legHighlights(clips: readonly Clip[], leg: number, max: number): Clip[] {
+export function legHighlights(clips: readonly Clip[], leg: number, max: number, must: readonly number[] = []): Clip[] {
   const mine = clips.filter((c) => c.leg === leg)
   const breaks = mine.filter((c) => c.broken)
-  const others = mine.filter((c) => !c.broken)
-  const room = Math.max(0, max - breaks.length)
   const picked: Clip[] = [...breaks]
+  // The nearest clip to each meeting that isn't a break or taken already.
+  for (const at of must) {
+    let best: Clip | null = null
+    for (const c of mine) {
+      if (c.broken || picked.includes(c)) continue
+      if (!best || Math.abs(c.at - at) < Math.abs(best.at - at)) best = c
+    }
+    if (best) picked.push(best)
+  }
+  const others = mine.filter((c) => !picked.includes(c))
+  const room = Math.max(0, max - picked.length)
   if (others.length <= room) picked.push(...others)
   else for (let k = 0; k < room; k++) picked.push(others[Math.floor(((k + 0.5) * others.length) / room)] as Clip)
   return picked.sort((a, b) => a.at - b.at)

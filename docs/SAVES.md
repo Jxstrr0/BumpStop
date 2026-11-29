@@ -36,7 +36,9 @@ nothing spent, in `readRaid`. Since 1.36.0.0 a career keeps each rival
 driver's heat against you (`grudges`, by entry id; `readGrudges` drops
 anything that isn't a team entry with heat above zero), the news may have
 `grudge` lines, and a career raid's rivals may carry their `driver` and
-`grudge`; saves from before have none, so nobody holds a grudge.
+`grudge`; saves from before have none, so nobody holds a grudge. Since 1.39.0.0 each finished stage may keep the
+rivals you rubbed doors with (`rubs`, a list of entry ids); a stage saved
+before has none and the grudges fall back to the old rule.
 
 ## Three slots
 

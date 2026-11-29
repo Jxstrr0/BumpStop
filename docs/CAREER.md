@@ -311,7 +311,11 @@ trying. Heat moves like this (`GRUDGE`):
   to squeeze past. A quarter of the time on Steady that ends in a door rub,
   half the time on Push, a tenth on Conserve. Passing a truck stopped with
   trouble doesn't count. The heat counts from the **next stage** of the
-  same raid, and the stage's results say who it was.
+  same raid, and the stage's results say who it was. Since 1.39 the
+  meetings come from where the trucks really cross on the road
+  (`src/sim/encounters.ts`, `docs/RAIDS.md` "Rivals on the road"), you see
+  the rub in the 3D, and the stage keeps who it was (`StageRecord.rubs`);
+  older saved stages keep the old rule.
 - **They beat you:** −2 (score settled).
 - **A raid where they don't meet you** (another class or tier, or you sat it
   out): −1. **A new year** halves every grudge.

@@ -54,6 +54,11 @@ import { conditionEffect, wornTruck } from '../sim/condition'
 import { groundsToCheck } from '../sim/paceCheck'
 import { driverName } from '../sim/career'
 import { dustBumps, grudgeLevel, raidGrudges } from '../sim/grudges'
+import { stageEncounters, type Encounter, type EncounterKind } from '../sim/encounters'
+import { KITS } from '../data/kit'
+import { privateerPaint, rivalPaint } from '../sim/livery'
+import type { ClassId } from '../data/classes'
+import type { RivalShow } from '../render/trackView'
 import { raidGrime } from '../sim/grime'
 import { legHighlights, type Clip } from '../sim/highlight'
 import {
@@ -199,6 +204,37 @@ function stopText(st: Stop): string {
     lost: gap(st.lost).slice(1),
   })
   return text + (st.estimated ? t('raidUi.stopLater') : '')
+}
+
+/** The stage log's line for meeting a rival on the road (rivals on stage). */
+function meetText(e: Encounter, field?: readonly Rival[]): string {
+  const what = e.trouble ? t(`raidUi.trouble.${e.trouble}` as StringKey) : ''
+  return tf(`raidUi.meet.${e.kind}` as StringKey, { km: num(e.at / 1000, 1), who: entrantName(e.id, field), what })
+}
+
+/** What the co-driver says as a meeting's clip starts. */
+const MEET_CALL: Readonly<Record<EncounterKind, RadioLine>> = {
+  pass: 'truckAhead',
+  rub: 'truckAhead',
+  passedBy: 'truckBehind',
+  stopped: 'truckStopped',
+}
+
+/**
+ * A rival truck for the 3D: its livery (the team's colours, number and name,
+ * or a privateer's own paint, `src/sim/livery.ts`), the class's stock truck
+ * (the field's own builds aren't kept with the raid), and for a stopped one
+ * what broke, on the side that faces the road.
+ */
+function rivalShowFor(e: Encounter, cls: ClassId, field: readonly Rival[] | undefined, onLevel: () => void): RivalShow {
+  const who = (field ?? RIVALS).find((x) => x.id === e.id) ?? RIVALS.find((x) => x.id === e.id)
+  const paint = who ? rivalPaint(who) : privateerPaint(Number(/\d+/.exec(e.id)?.[0] ?? 0))
+  const broken = e.kind !== 'stopped' || !e.trouble ? null
+    : e.trouble === 'tire' || e.trouble === 'axle' || e.trouble === 'mount' ? { corner: 0, kind: e.trouble }
+      : e.trouble === 'bottoming' ? { corner: 2, kind: 'mount' as const }
+        : e.trouble === 'fade' ? { corner: 2, kind: 'fade' as const }
+          : null
+  return { kind: e.kind, paint, parts: KITS[cls].stock.parts, stance: { front: 0, rear: 0 }, broken, onLevel }
 }
 
 /** How badly stuck, in a word: the shovel reaches the shallow ones, boards or a jack the middling ones. */
@@ -788,6 +824,9 @@ export function raidPanel(store: BuildStore, saves?: RaidSaves, career?: RaidCar
     let creaks = 0
     let turned = false
     let nightfall = false
+    /** Rivals met on the road so far this stage (rivals on stage), and how many are in the log. */
+    const meets: Encounter[] = []
+    let metLogged = 0
 
     /** Draw the trace up to `upTo` metres (rebuilt when the sim adds to it). */
     function draw(upTo: number): void {
@@ -842,6 +881,11 @@ export function raidPanel(store: BuildStore, saves?: RaidSaves, career?: RaidCar
         log.append(el('li', 'warm-text', iceNoteText(r.iceNotes[creaks++] as IceNote)))
         call(['creak'])
       }
+      // Rivals met on the road, as the highlight passes the place.
+      while (metLogged < meets.length && (meets[metLogged] as Encounter).at <= upTo + 1) {
+        const e = meets[metLogged++] as Encounter
+        log.append(el('li', e.kind === 'rub' ? 'warm-text' : '', meetText(e, s.entry.field)))
+      }
       // Nightfall, as the highlight passes the place.
       if (!nightfall && r.dark !== null && r.dark <= upTo + 1 && r.dark > 0) {
         nightfall = true
@@ -892,7 +936,19 @@ export function raidPanel(store: BuildStore, saves?: RaidSaves, career?: RaidCar
     async function playLeg(legStart: number): Promise<void> {
       const leg = r.leg
       const legEnd = r.at
-      const clips: Clip[] = legHighlights(r.clips, leg, CLIPS_PER_LEG)
+      // Rivals met on the road in this leg: each plays in the clip nearest to where it happened.
+      const legMeets = stageEncounters(s, r).filter((e) => e.leg === leg)
+      meets.push(...legMeets)
+      const clips: Clip[] = legHighlights(r.clips, leg, CLIPS_PER_LEG, legMeets.map((e) => e.at))
+      const meetOf = new Map<number, Encounter>()
+      for (const e of legMeets) {
+        let best = -1
+        clips.forEach((c, k) => {
+          if (c.broken || meetOf.has(k)) return
+          if (best < 0 || Math.abs(c.at - e.at) < Math.abs((clips[best] as Clip).at - e.at)) best = k
+        })
+        if (best >= 0) meetOf.set(best, e)
+      }
       skip.textContent = t(r.status === 'finished' ? 'raidUi.skipFinish' : 'raidUi.skip')
       skip.hidden = false
       await view3d.setLeg(r.truck, clips)
@@ -909,14 +965,27 @@ export function raidPanel(store: BuildStore, saves?: RaidSaves, career?: RaidCar
           endLeg()
           return
         }
+        // A rival met here: the truck in the picture, and what the co-driver says when you come level.
+        const meet = meetOf.get(i)
+        const rival = meet
+          ? {
+              show: rivalShowFor(meet, r.truck.build.cls, s.entry.field, () => {
+                if (run !== r) return
+                if (meet.kind === 'rub') call(['doors'], true)
+                else if (meet.kind === 'pass') call(['through'])
+              }),
+              caption: tf(`raidUi.viewMeet.${meet.kind}` as StringKey, { who: entrantName(meet.id, s.entry.field) }),
+            }
+          : null
         // The truck as muddy, snowy and dented as the raid has made it by this moment.
-        view3d.show(i, r.weather && weatherOn(r.weather, c.at) ? r.weather.kind : null, raidGrime(s, r, c.at), darkAt(r.dark, c.at))
+        view3d.show(i, r.weather && weatherOn(r.weather, c.at) ? r.weather.kind : null, raidGrime(s, r, c.at), darkAt(r.dark, c.at), rival)
         const span = c.poses[c.poses.length - 1]!.t - c.poses[0]!.t
         duration = c.broken ? span / BREAK_RATE + BREAK_HOLD : span
         clipStart = performance.now()
         // The co-driver reads this clip's road ahead of the truck.
-        const said = clipCall({ ground: c.ground, road: c.road, from: c.poses[0]!.x, to: c.poses[c.poses.length - 1]!.x }, calledGround)
-        if (said) {
+        const said = meet ? null : clipCall({ ground: c.ground, road: c.road, from: c.poses[0]!.x, to: c.poses[c.poses.length - 1]!.x }, calledGround)
+        if (meet) call([MEET_CALL[meet.kind]])
+        else if (said) {
           calledGround = said.ground
           call(said.lines)
         }

@@ -178,6 +178,65 @@ time on one leg. They're towed in after closing time like anyone. The same
 raid always gives the same rival results. The career (plan PR 9) gives them
 real trucks and habits that change.
 
+## Rivals on the road (v1.39)
+
+Kelbo picked it on 29 November 2026. You now see the other trucks on a
+stage: catch one and you see it in front, in its dust, pulling over to let
+you by; rub doors and you see it; pass one stopped with trouble and it's at
+the roadside with its flat tire or smoking shock; a quicker one comes up
+behind and goes past.
+
+**Where you meet them** (`src/sim/encounters.ts`, numbers in `ENCOUNTER` in
+`src/data/rivalShow.ts`). Trucks start a stage two minutes apart
+(`GRUDGE.startGap`) in the order of the standings (`startOrder` in
+`src/sim/grudges.ts`; on the first stage you start last, as the newest
+entry). A rival isn't ride-simmed: on the road it drives each leg at an
+even speed to hit its checkpoint times, and its trouble is one stop at a
+seeded place on that leg (between 15% and 85% along). Your own truck's
+place at each moment comes from the sim: `StageRun.clock` marks how far
+you'd got at each step. Comparing the two every 5 s, and finding each
+crossing to the second, gives the meetings:
+
+- **pass:** you caught a truck that started ahead and went by.
+- **rub:** the same, but it ended in a door rub (the same chances as
+  before: a quarter on Steady, half on Push, a tenth on Conserve).
+- **stopped:** you went by a truck stopped with its trouble. One that took
+  a wrong turn is off on another road, so you never see it.
+- **passedBy:** a truck that started behind caught you (only while you're
+  driving, not while you're stopped at the roadside).
+
+Each rival counts once for each kind on a stage, and two trucks swapping
+back within two minutes are just running together. It's all seeded: the
+same raid always gives the same meetings. Six career raids at Push gave
+about 45 meetings.
+
+**Door rubs are kept with the stage** (`StageRecord.rubs`), so the grudges
+(`docs/CAREER.md`) go by the rubs you actually saw. Stages saved before
+1.39 have no `rubs` and keep the old rule.
+
+**What you see.** The highlight clip nearest each meeting is always one of
+the leg's clips (`legHighlights` takes the meetings as must-haves, after
+any breaks), and the meeting plays in it. A clip is only five seconds, so
+the show is squeezed to fit (`rivalPlace` in `src/render/rivalPlace.ts`,
+numbers in `RIVAL_SHOW`): the truck you catch starts 30 m ahead, a little
+off your line so its dust is in your face, pulls over to the right and
+lifts off; a rub only moves over far enough to touch, with a jolt and a
+roll as the doors meet. The rival always keeps to the right, away from the
+camera's side (the scenery rule), and rides the road the way your truck
+rode the same stretch. It's the lighter model in its livery (team colours,
+number and name, or a privateer's own paint: `rivalPaint` in
+`src/sim/livery.ts`), on the class's stock parts, throwing its own dust.
+The camera picks a chase shot (a front shot for a truck coming past).
+
+**What you hear and read.** The caption says who ("Catching Privateer
+#47.", "Door rub with Dee Rask!"), the co-driver calls "Truck ahead. On the
+horn.", "Truck behind. Let them through." or "Truck stopped, right side."
+as the clip starts, and "Ooh, doors! They won't forget that." or "We're
+through. Nice." as you come level. The stage log gets a line for each
+meeting as the stage passes its spot ("km 23.5: rubbed doors with
+Privateer #31 going by."), even ones whose clip you skipped. Nothing in the
+show changes a result.
+
 ## The free-play raids
 
 Names picked by Kelbo on 26 November 2026 (`docs/NAMES.md`); the ids in the
@@ -308,6 +367,10 @@ Since the radio co-driver (v1.23.0.0) a clip starts up to two seconds
 before its busiest stretch (`CLIP.lead`), still five seconds long, so the
 truck is seen coming up to the jump and the co-driver has time to call it
 (`docs/SOUND.md`, "The radio co-driver").
+
+Since rivals on the road (v1.39) the clip nearest each meeting with a
+rival is always kept, after any breaks, so you see it ("Rivals on the
+road" above).
 
 ## The raid balance bot
 
