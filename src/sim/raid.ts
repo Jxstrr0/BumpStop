@@ -56,6 +56,12 @@
  * slower and rougher, in a different air, and in a whiteout the tightest
  * corner comes up unseen. The rivals slow down by the same amount.
  *
+ * Marathon stages (Kelbo picked them, 29 November 2026): on some nights
+ * (`Raid.marathonAfter`) the crew can't reach the bivouac. The driver works
+ * on the truck alone, for fewer hours, with only the spares on board and the
+ * toolbox: no parts to buy, and the crew's jobs wait (`MARATHON`). The
+ * mechanic driver and a high-lift jack make those hours go further.
+ *
  * Everything in `RaidState` is plain numbers and strings, so saves (plan PR
  * 8) can keep a raid in progress. A `StageRun` (a stage being driven) is
  * not saved: a stage is short, so a reload starts it again.
@@ -65,7 +71,7 @@ import { GROUND, WINTER_GROUND } from '../data/ground'
 import { KITS } from '../data/kit'
 import { SPARE_IDS, type SpareId } from '../data/parts'
 import {
-  CLASS_WORK, DRIVERS, RIVAL_WINTER_WEIGHT, JOB_KINDS, JOBS, PACE_SPEED, PACES, RAID, RAIDS, ROADSIDE, STEADY_KMH,
+  CLASS_WORK, DRIVERS, RIVAL_WINTER_WEIGHT, JOB_KINDS, JOBS, MARATHON, PACE_SPEED, PACES, RAID, RAIDS, ROADSIDE, STEADY_KMH,
   type DriverId, type JobKind, type JobPart, type PaceId, type Raid, type RaidGround, type RaidId, type RaidStage, type Rival,
 } from '../data/raids'
 import type { TruckBuild } from '../data/kit'
@@ -488,10 +494,53 @@ export function sweptIn(state: RaidState): boolean {
   return state.phase === 'bivouac' && !!last?.stops.some((st) => st.fix === 'sweep')
 }
 
-/** Mechanic hours at this bivouac: a rest day gives the crew a whole day; a truck the sweep truck brought in has less. */
+/** True if the night after stage number `stages` (1 for the first) is a marathon night: no crew (`Raid.marathonAfter`). */
+export function marathonAfter(raid: Raid, stages: number): boolean {
+  return !!raid.marathonAfter?.includes(stages)
+}
+
+/** Is tonight a marathon night, with the driver alone and no crew? */
+export function isMarathonNight(state: RaidState): boolean {
+  return state.phase === 'bivouac' && marathonAfter(raidOf(state), state.stage)
+}
+
+/** On the morning: does tonight's bivouac (after the stage up next) have no crew? */
+export function marathonTonight(state: RaidState): boolean {
+  return state.phase === 'morning' && marathonAfter(raidOf(state), state.stage + 1)
+}
+
+/** On the morning: was last night a marathon night (so the crew meets the truck again tonight)? */
+export function marathonLastNight(state: RaidState): boolean {
+  return state.phase === 'morning' && marathonAfter(raidOf(state), state.stage)
+}
+
+/** The rivals' trouble on stage `index` (0 for the first): more after a marathon night, when their crews couldn't help either. */
+export function rivalMarathonRisk(raid: Raid, index: number): number {
+  return marathonAfter(raid, index) ? MARATHON.rivalRisk : 1
+}
+
+/**
+ * Mechanic hours at this bivouac: a rest day gives the crew a whole day; a
+ * truck the sweep truck brought in has less. On a marathon night it's the
+ * driver's own few hours (the crew's extra hands from the garage don't count).
+ */
 export function bivouacHours(state: RaidState): number {
+  if (isMarathonNight(state)) return sweptIn(state) ? Math.max(MARATHON.minHours, MARATHON.hours - RECOVERY.sweepHours) : MARATHON.hours
   const hours = (state.entry.hours ?? RAID.bivouacHours) * (isRestDay(state) ? RAID.restDayHours : 1)
   return sweptIn(state) ? Math.max(RECOVERY.minHours, hours - RECOVERY.sweepHours) : hours
+}
+
+/**
+ * The spares the crew (or, on a marathon night, the driver) can fit tonight.
+ * On a marathon night that's only what rides on the truck: the parts truck's
+ * extra spares (the garage's late tools) are with the crew.
+ */
+export function nightSpares(state: RaidState): Record<SpareId, number> {
+  if (!isMarathonNight(state)) return { ...state.spares }
+  const rack = partIn(state.entry.build, 'spares').carries
+  const out = { ...state.spares }
+  for (const s of SPARE_IDS) out[s] = Math.min(out[s], rack[s])
+  return out
 }
 
 /** Money for parts over the whole raid (cr.). */
@@ -575,6 +624,7 @@ export function startStage(state: RaidState, fresh: BuiltTruck, pace: PaceId): S
   const dark = darkFrom(spec)
   const night = dark === null ? 0 : 1 - dark / (stageKm(spec) * 1000)
   const harsh = harshShare(spec) * (1 + covered * ((weather ? WEATHER[weather.kind].rivalRisk : 1) - 1)) * (1 + night * (NIGHT.rivalRisk - 1))
+    * rivalMarathonRisk(raid, state.stage)
   return {
     stage: state.stage,
     spec,
@@ -1137,9 +1187,17 @@ function levels(state: RaidState, part: JobPart | CondPart | UnderPart): number[
   return (part === 'frame' ? state.wear.frame : state.wear[part]).map((f) => f.damage)
 }
 
-/** Every job the crew could do tonight, worst parts first. A part can have two (a new one or a patch). */
+/**
+ * Every job the crew could do tonight, worst parts first. A part can have two
+ * (a new one or a patch). On a marathon night it's the driver's list instead:
+ * the jobs one person can do with what's on board, at the driver's speed (and
+ * quicker swaps with a high-lift jack), with nothing to pay for.
+ */
 export function bivouacJobs(state: RaidState): Job[] {
   const cls = state.entry.build.cls
+  const alone = isMarathonNight(state)
+  // A high-lift jack gets a wheel up quicker (as at the roadside); the crew has its own trolley jacks.
+  const lift = alone && partIn(state.entry.build, 'recovery').jack ? RECOVERY.jackFix : 1
   const out: Job[] = []
   for (const part of JOB_PARTS) {
     levels(state, part).forEach((damage, index) => {
@@ -1147,9 +1205,14 @@ export function bivouacJobs(state: RaidState): Job[] {
       for (const kind of JOB_KINDS) {
         const spec = JOBS[kind]
         if (spec.part !== part) continue
+        if (spec.who === (alone ? 'crew' : 'driver')) continue
+        const hours = alone
+          ? spec.hours * CLASS_WORK[cls] * MARATHON.work * DRIVERS[state.entry.driver].fixTime
+            * (part === 'tire' || part === 'bottoming' || part === 'axle' ? lift : 1)
+          : spec.hours * CLASS_WORK[cls]
         out.push({
-          kind, part, index, hours: spec.hours * CLASS_WORK[cls], spare: spec.spare,
-          cost: Math.round(spec.cost * CLASS_MONEY[cls]), damage, after: damage * spec.keep,
+          kind, part, index, hours, spare: spec.spare,
+          cost: alone ? 0 : Math.round(spec.cost * CLASS_MONEY[cls]), damage, after: damage * spec.keep,
         })
       }
     })
@@ -1176,7 +1239,8 @@ export function checkJobs(state: RaidState, jobs: readonly Job[]): JobProblem | 
     seen.add(key)
     if (j.spare) used[j.spare]++
   }
-  for (const s of SPARE_IDS) if (used[s] > state.spares[s]) return { kind: 'spare', spare: s }
+  const spares = nightSpares(state)
+  for (const s of SPARE_IDS) if (used[s] > spares[s]) return { kind: 'spare', spare: s }
   const cost = jobs.reduce((sum, j) => sum + j.cost, 0)
   const money = partsMoney(state)
   if (cost > money) return { kind: 'money', over: cost - money }
