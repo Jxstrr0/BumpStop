@@ -18,6 +18,7 @@ import type { Grime } from '../sim/grime'
 import type { Clip } from '../sim/highlight'
 import type { Pose } from '../sim/poses'
 import type { TrackView } from '../render/trackView'
+import { benchPaint } from './livery'
 import { el } from './dom'
 import { photoMode } from './photoMode'
 import { swingCamera } from './swingCamera'
@@ -117,7 +118,7 @@ export function raidView(onFail: () => void = () => {}): RaidView {
       const ride = truck.ride
       lamps = nightLamps(truck)
       try {
-        await v.setRun({ cls: truck.build.cls, stance: stanceOf(truck), parts: truck.build.parts, road: legClips.map((c) => c.road), wheelbase: ride.cgToFront + ride.cgToRear })
+        await v.setRun({ cls: truck.build.cls, stance: stanceOf(truck), parts: truck.build.parts, road: legClips.map((c) => c.road), wheelbase: ride.cgToFront + ride.cgToRear, paint: benchPaint(truck.build.cls) })
         ready = true
       } catch (err) {
         fail(err)

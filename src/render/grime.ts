@@ -21,6 +21,9 @@
  *
  * The Lite graphics tier (`grimeDetail` off) draws a simpler version: one
  * layer of the pattern, no chips, and dents as scraped paint only.
+ *
+ * The code goes into the truck's paint material (`paint.ts`), after its
+ * livery (`livery.ts`), so mud covers the stickers.
  */
 import * as THREE from 'three'
 import { GRIME, GRIME_LOOK } from '../data/grime'
@@ -251,25 +254,14 @@ const FRAGMENT_DENTS = /* glsl */ `
 #endif
 `
 
-/**
- * A grimy copy of the truck's shared material. `spin` is the wheels' copy
- * (its pattern turns with them); `lite` is the Lite tier's simpler one.
- */
-export function grimeMaterial(base: THREE.MeshStandardMaterial, u: GrimeUniforms, spin: boolean, lite: boolean): THREE.MeshStandardMaterial {
-  const m = base.clone()
-  m.name = `${base.name}-grime`
-  const defines: Record<string, string> = {}
-  if (spin) defines.GRIME_SPIN = ''
-  if (lite) defines.GRIME_LITE = ''
-  m.defines = { ...(m.defines ?? {}), ...defines }
-  m.customProgramCacheKey = () => `grime-${spin ? 's' : 'b'}-${lite ? 'l' : 'f'}`
-  m.onBeforeCompile = (shader) => {
-    Object.assign(shader.uniforms, u)
-    shader.vertexShader = VERTEX_HEAD + shader.vertexShader.replace('#include <project_vertex>', `#include <project_vertex>\n${VERTEX_BODY}`)
-    shader.fragmentShader = fragmentHead() + shader.fragmentShader
-      .replace('#include <color_fragment>', `#include <color_fragment>\n${fragmentColour()}`)
-      .replace('#include <metalnessmap_fragment>', `#include <metalnessmap_fragment>\n${FRAGMENT_FINISH}`)
-      .replace('#include <normal_fragment_maps>', `#include <normal_fragment_maps>\n${FRAGMENT_DENTS}`)
+/** The pieces of shader code the paint material adds for grime (`paint.ts` puts them in order). */
+export function grimeChunks(): { vertexHead: string; vertexBody: string; fragmentHead: string; colour: string; finish: string; normal: string } {
+  return {
+    vertexHead: VERTEX_HEAD,
+    vertexBody: VERTEX_BODY,
+    fragmentHead: fragmentHead(),
+    colour: fragmentColour(),
+    finish: FRAGMENT_FINISH,
+    normal: FRAGMENT_DENTS,
   }
-  return m
 }

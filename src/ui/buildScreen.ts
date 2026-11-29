@@ -14,6 +14,7 @@ import { t, tf, type StringKey } from '../data/strings'
 import { arePartsUnlocked, changeCost, checkBuild, minPressure, partIn, partOnSale, partsFor, type BuildProblem, type CornerGeometry } from '../sim/build'
 import { FIRST_YEAR, LAST_YEAR, readLinkAxles, withSetting, writeLinkAxles, type BuildStore, type End } from './buildStore'
 import { shareBuildBlock } from './saves'
+import { liveryBlock } from './livery'
 import { truckCardBlock } from './truckCard'
 import { el, num, oneOpenAtATime } from './dom'
 import { DEV_EVENT } from './events'
@@ -402,7 +403,7 @@ export function buildPanel(store: BuildStore, showTerm?: ShowTerm): HTMLElement 
   const devBanner = el('p', 'chip warm dev-banner', t('dev.buildBanner'))
   const yearNote = el('p', 'small', t('build.yearNote'))
   const view = truckView(store)
-  box.append(devBanner, benchLabel, classRow, blurb, view.element, yearRow, yearNote, summary, partsHolder, tuneHolder, reset, shareBuildBlock(store), truckCardBlock(store, view.garage, view.garageNow))
+  box.append(devBanner, benchLabel, classRow, blurb, view.element, liveryBlock(store), yearRow, yearNote, summary, partsHolder, tuneHolder, reset, shareBuildBlock(store), truckCardBlock(store, view.garage, view.garageNow))
   render()
   return box
 }

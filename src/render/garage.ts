@@ -12,13 +12,17 @@
 import * as THREE from 'three'
 import type { ClassId } from '../data/classes'
 import type { TruckLook } from '../data/graphics'
+import type { TruckPaint } from '../data/livery'
 import { addLights, applyLook, applyTier, cssColour, makeRenderer, onLookChange } from './look'
 import { frameTime, onTierChange } from './tiers'
+import { decalFonts } from './livery'
 import { REST_POSE, TruckModel, type FittedParts, type Stance } from './truckModel'
 
 export interface Garage {
   /** Show this class's truck at this stance, with these parts bolted on. Resolves once the model is in. */
   show(cls: ClassId, stance: Stance, parts: FittedParts): Promise<void>
+  /** The truck's livery (`src/sim/livery.ts`), kept for the next truck too; null is the factory paint. */
+  setPaint(p: TruckPaint | null): void
   /**
    * The truck from the front three-quarter, drawn at `width` × `height`
    * pixels and copied onto a plain canvas (for the truck card, plan PR 12).
@@ -66,6 +70,7 @@ export function createGarage(canvas: HTMLCanvasElement): Garage {
   const stopLook = onLookChange(look)
 
   let truck: TruckModel | null = null
+  let paint: TruckPaint | null = null
   let truckLook: TruckLook = 'truck'
   let wanted = 0
   let turn = 0.6
@@ -168,6 +173,7 @@ export function createGarage(canvas: HTMLCanvasElement): Garage {
         truck?.dispose()
         truck = next
         truck.setLook(truckLook)
+        truck.setPaint(paint)
         scene.add(truck.root)
         const reach = truck.length * 0.7
         const cam = lights.sun.shadow.camera
@@ -210,6 +216,13 @@ export function createGarage(canvas: HTMLCanvasElement): Garage {
       truckLook = next
       truck?.setLook(next)
       draw()
+    },
+    setPaint(next) {
+      paint = next
+      truck?.setPaint(next)
+      draw()
+      // The sticker font may arrive a moment later: draw again then.
+      void decalFonts().then(() => draw())
     },
     dispose() {
       cancelAnimationFrame(raf)

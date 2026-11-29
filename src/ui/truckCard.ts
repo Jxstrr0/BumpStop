@@ -20,6 +20,7 @@ import type { Garage } from '../render/garage'
 import { findPart } from '../sim/build'
 import type { BuildStore } from './buildStore'
 import { el, num } from './dom'
+import { benchPaint, onLiveryChange } from './livery'
 import { cardLines } from './logbook'
 import { cssVar, pictureName, pngFile, shareFile } from './shareImage'
 import { signedMm, stanceOf } from './truckView'
@@ -129,6 +130,24 @@ export function drawCard(store: BuildStore, shot: HTMLCanvasElement | null): HTM
   g.strokeStyle = c.line
   g.lineWidth = 2
   g.strokeRect(M + 1, shotY + 1, SHOT_W - 2, shotH - 2)
+  // The race number on a paper plate in the picture's corner, like the truck's own number boards (liveries).
+  const number = benchPaint(b.cls).number
+  if (number !== null) {
+    const label = String(number)
+    g.font = `800 64px ${HEAD}`
+    const pw = g.measureText(label).width + 40
+    const px = W - M - 20 - pw
+    const py = shotY + 20
+    g.fillStyle = '#fbfaf5'
+    g.fillRect(px, py, pw, 78)
+    g.strokeStyle = '#25272b'
+    g.lineWidth = 4
+    g.strokeRect(px + 2, py + 2, pw - 4, 74)
+    g.fillStyle = '#25272b'
+    g.textAlign = 'center'
+    g.fillText(label, px + pw / 2, py + 64)
+    g.textAlign = 'left'
+  }
 
   // Weight and ride height.
   const s = stanceOf(truck)
@@ -257,11 +276,14 @@ export function truckCardBlock(store: BuildStore, garage: () => Promise<Garage |
 
   let timer = 0
   box.addEventListener('toggle', () => void refresh())
-  store.onChange(() => {
+  const later = () => {
     if (!box.open) return
     window.clearTimeout(timer)
     timer = window.setTimeout(() => void refresh(), 400)
-  })
+  }
+  store.onChange(later)
+  // A new paint job or sticker shows on the card too.
+  onLiveryChange(later)
 
   share.addEventListener('click', () => {
     // Drawn again here and now (no waiting), so the share sheet still counts as part of the tap.

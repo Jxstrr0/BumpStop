@@ -43,6 +43,7 @@ import { PHOTO_LIFT, SWING, TRACK_CAMERA, type TruckLook } from '../data/graphic
 import { LAND, LAND_COLOUR, SHAKER_FLOOR, SKY } from '../data/scenery'
 import type { FailureKind } from '../data/wear'
 import { WEATHER_LOOK, type WeatherId } from '../data/weather'
+import type { TruckPaint } from '../data/livery'
 import type { Grime } from '../sim/grime'
 import type { Profile } from '../sim/ground'
 import type { Pose } from '../sim/poses'
@@ -135,6 +136,8 @@ export interface RunSetup {
   loop?: boolean
   /** Mud, dust, snow and dents to show on the truck (a raid's); left out for a clean truck. */
   grime?: Grime | null
+  /** The truck's livery: colours, race number and stickers (`src/sim/livery.ts`); left out for the factory paint. */
+  paint?: TruckPaint | null
   /** The road climbs this much per metre (the hill climb): only the picture tilts, the ride sim is the same. Left out for flat. */
   grade?: number
 }
@@ -998,6 +1001,7 @@ export function createTrackView(canvas: HTMLCanvasElement): TrackView {
       truck.fit(next.parts)
       truck.breakCorner(null)
       truck.setGrime(next.grime ?? null)
+      truck.setPaint(next.paint ?? null)
       clip = []
       ghostClip = []
       streamMine = streamGhost = null
