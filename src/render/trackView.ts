@@ -24,6 +24,15 @@
  * With reduced motion the camera holds one side-on view and never shakes or
  * swoops; the truck still moves as the sim says.
  *
+ * Rivals on stage (29 November 2026): a raid stage's clip can show a rival
+ * truck where your truck met one on the road (`src/sim/encounters.ts`):
+ * one you catch and pass (or rub doors with), one that catches you, or one
+ * stopped with trouble at the roadside. It's the lighter model, in its
+ * team's colours (its livery, `TruckModel.setPaint`), throwing its own dust. It always
+ * keeps to the right, away from the cameras' side, and rides the road the
+ * way your truck rode the same stretch. Where it stands is
+ * `src/render/rivalPlace.ts`.
+ *
  * The swing-around camera (v1.19): a drag on the picture hands the camera
  * to the player (`swingStart`/`swingSet`). It keeps following the truck
  * from wherever they put it, clip after clip, until `swingEnd` gives it
@@ -48,6 +57,9 @@ import type { Grime } from '../sim/grime'
 import type { Profile } from '../sim/ground'
 import type { Pose } from '../sim/poses'
 import { GHOST_LOOK } from '../data/rigs'
+import { RIVAL_SHOW } from '../data/rivalShow'
+import type { EncounterKind } from '../sim/encounters'
+import { rivalPlace } from './rivalPlace'
 import { pixelRatioFor, trackFov } from './framing'
 import { addLights, applyLook, applyTier, cssColour, isDark, makeRenderer, onLookChange } from './look'
 import { TruckLamps, type NightLamps } from './lamps'
@@ -98,6 +110,20 @@ export interface ClipOptions {
   onMark?: (mark: ClipMark) => void
   /** A live run shown as one unbroken shot instead of clips (the jump ramp, v1.28): see `ClipStream`. */
   stream?: ClipStream | null
+  /** A rival truck met on the road in this clip (raid stages, with `RunSetup.rivals`), or null for none. */
+  rival?: RivalShow | null
+}
+
+/** A rival truck in a clip: how you met it, how it looks, and who to tell when the two trucks come level. */
+export interface RivalShow {
+  kind: EncounterKind
+  paint: TruckPaint
+  parts: FittedParts
+  stance: Stance
+  /** A stopped truck: what broke on it (a flat tire, a flopped wheel, a torn mount, smoke off a cooked damper). */
+  broken?: BreakFocus | null
+  /** The moment the two trucks come level (for a rub, the moment the doors touch). */
+  onLevel?: () => void
 }
 
 /**
@@ -140,6 +166,8 @@ export interface RunSetup {
   paint?: TruckPaint | null
   /** The road climbs this much per metre (the hill climb): only the picture tilts, the ride sim is the same. Left out for flat. */
   grade?: number
+  /** Clips may show a rival truck (a raid stage): load one, the lighter model. */
+  rivals?: boolean
 }
 
 /** Photo mode's camera and moment (plan PR 12). */
@@ -322,13 +350,24 @@ export function createTrackView(canvas: HTMLCanvasElement): TrackView {
   // The jump ramp's landing marks: amber on the bump stops, red for a bottom-out.
   const amber = new Puffs(40, 0xf0ae45)
   const red = new Puffs(40, 0xff5050)
-  world.add(dust.points, smoke.points, amber.points, red.points)
+  // A rival's dust: a cloud of its own, so yours never runs short.
+  const rivalDust = new Puffs(320, 0xc8b89a)
+  world.add(dust.points, smoke.points, amber.points, red.points, rivalDust.points)
 
   let truck: TruckModel | null = null
   // The ghost truck, and its clip of the same moments.
   let ghost: TruckModel | null = null
   let ghostClip: readonly Pose[] = []
   let ghostCursor = 0
+  // A rival truck, the one in this clip (if any), and where it stands.
+  let rival: TruckModel | null = null
+  let rivalShow: RivalShow | null = null
+  /** The two bodies' half-widths added together (m): how far apart their middles are when the doors touch. */
+  let rivalWidth = 2
+  /** A stopped rival's place on the strip (m). */
+  let stoppedX = 0
+  let rivalAhead: number | null = null
+  let rivalCursor = 0
   let run: RunSetup | null = null
   let clip: readonly Pose[] = []
   // A streamed run (`ClipStream`): the clip and the ghost's grow as poses come in, and the lap the strip covers.
@@ -415,8 +454,10 @@ export function createTrackView(canvas: HTMLCanvasElement): TrackView {
   /** Dust off gravel; a white spray off snow and ice. */
   function dustColour(): void {
     const snow = !!run?.road && isWinter(run.road)
-    if (darkNow()) dust.setColour(snow ? 0x8e99a8 : 0x6b6457)
-    else dust.setColour(snow ? 0xf2f5f8 : 0xc8b89a)
+    const c = darkNow() ? (snow ? 0x8e99a8 : 0x6b6457) : (snow ? 0xf2f5f8 : 0xc8b89a)
+    dust.setColour(c)
+    // The cloud off a truck ahead is a shade darker than your own dust, so it reads against the pale road by day.
+    rivalDust.setColour(new THREE.Color(c).multiplyScalar(darkNow() ? 1 : 0.86))
   }
   const stopLook = onLookChange(look)
 
@@ -532,6 +573,75 @@ export function createTrackView(canvas: HTMLCanvasElement): TrackView {
     }
     g.root.position.set(gx, 0, 0)
     g.pose({ z: p.z, pitch: p.pitch, roll: p.roll, wheelZ: p.wheelZ, distance: p.distance })
+  }
+
+  /** The pose in the clip whose place along the road is nearest `distance` (m): how your truck rode that spot. */
+  function poseAtDistance(distance: number): Pose {
+    let k = Math.min(rivalCursor, clip.length - 1)
+    while (k < clip.length - 1 && clip[k + 1]!.distance <= distance) k++
+    while (k > 0 && clip[k]!.distance > distance) k--
+    rivalCursor = k
+    return clip[k]!
+  }
+
+  /**
+   * Put the rival truck where the meeting has it `time` seconds into the
+   * clip (after your truck has been placed), let off its dust (`dt` > 0
+   * while playing) and say when the two come level.
+   */
+  function placeRival(time: number, dt: number): void {
+    const r = rival
+    if (!r) return
+    const show = rivalShow
+    if (!show || !truck || !run?.road || clip.length < 2) {
+      r.root.visible = false
+      return
+    }
+    const length = clipLength()
+    const youX = truck.root.position.x
+    const place = rivalPlace(show.kind, length > 0 ? time / length : 0, rivalWidth, truck.length, stoppedX - youX)
+    const x = youX + place.ahead
+    r.root.position.set(x, 0, place.right)
+    r.root.visible = true
+    const p = poseAtDistance(x + origin)
+    const still = show.kind === 'stopped'
+    r.pose(still
+      ? { z: 0, pitch: 0, roll: place.roll, wheelZ: [0, 0, 0, 0], distance: 0 }
+      : { z: p.z, pitch: p.pitch, roll: p.roll + place.roll, wheelZ: p.wheelZ, distance: x + origin })
+    const before = rivalAhead
+    rivalAhead = place.ahead
+    if (dt <= 0 || before === null) return
+    // Level: its middle goes past yours (either way).
+    if ((before > 0) !== (place.ahead > 0)) {
+      show.onLevel?.()
+      if (show.kind === 'rub') rubbed()
+    }
+    const yours = clip[Math.min(cursor + 1, clip.length - 1)]!.speed
+    const speed = still ? 0 : Math.max(0, yours + (place.ahead - before) / dt)
+    if (speed > 2) emitWheelDust(r, rivalDust, speed, dt, RIVAL_SHOW.dust)
+    if (still && show.broken?.kind === 'fade' && show.broken.corner >= 0 && Math.random() < dt * 12) {
+      const c = cornerAt(r, show.broken.corner, focusPos)
+      smoke.emit({
+        x: c.x, y: c.y + r.radius * 0.7, z: c.z,
+        vx: (Math.random() - 0.5) * 0.3, vy: 0.5 + Math.random() * 0.4, vz: (Math.random() - 0.5) * 0.3,
+        life: 1.6 + Math.random(), size: r.radius * 0.5, grow: r.radius * 1.5, alpha: 0.5,
+      })
+    }
+  }
+
+  /** The doors touch: a puff of dust between the trucks, and a small shake. */
+  function rubbed(): void {
+    if (!truck || !rival) return
+    if (!reduced.matches) shake = Math.max(shake, 0.6)
+    const x = truck.root.position.x
+    const z = rival.root.position.z / 2
+    for (let i = 0; i < 14; i++) {
+      rivalDust.emit({
+        x: x + (Math.random() - 0.5) * truck.length * 0.5, y: 0.4 + Math.random() * truck.radius * 2, z: z + (Math.random() - 0.5) * 0.3,
+        vx: (Math.random() - 0.5) * 2, vy: 0.3 + Math.random() * 0.8, vz: (Math.random() - 0.5) * 1.5,
+        life: 0.8 + Math.random() * 0.5, size: truck.radius * 0.5, grow: truck.radius * 1.2, alpha: 0.6,
+      })
+    }
   }
 
   function clipLength(): number {
@@ -747,6 +857,20 @@ export function createTrackView(canvas: HTMLCanvasElement): TrackView {
     }
   }
 
+  /** Dust off a truck's wheels at `speed` (m/s): a rival's, `more` times as thick as your own. */
+  function emitWheelDust(model: TruckModel, into: Puffs, speed: number, dt: number, more: number): void {
+    const chance = Math.min(1, speed * dt * 1.2 * tierSettings().dust * more)
+    for (let i = 0; i < 4; i++) {
+      if (Math.random() > chance) continue
+      const c = cornerAt(model, i, focusPos)
+      into.emit({
+        x: c.x - model.radius * 0.8, y: Math.max(0.05, c.y - model.radius * 0.8), z: c.z,
+        vx: -speed * 0.2 + (Math.random() - 0.5), vy: 0.6 + Math.random() * 1.1, vz: (Math.random() - 0.5) * 1.6,
+        life: 2.2 + Math.random() * 1.6, size: model.radius * 1.3, grow: model.radius * 6, alpha: 0.6,
+      })
+    }
+  }
+
   function emitSmoke(focus: BreakFocus, dt: number, progress: number): void {
     if (!truck || focus.kind !== 'fade' || focus.corner < 0) return
     // A hot damper smokes more and more as the oil cooks.
@@ -799,6 +923,7 @@ export function createTrackView(canvas: HTMLCanvasElement): TrackView {
     shake = 0
     const tx = applyPose(poseAt(clipTime))
     placeGhost(clipTime)
+    placeRival(clipTime, 0)
     photoTarget(tx, camTarget)
     // The same clear space as the swing camera: it comes in rather than go into the trees.
     orbit(photo.turn, photo.lift, photoDistance * photo.zoom, camTarget, camPos)
@@ -843,6 +968,7 @@ export function createTrackView(canvas: HTMLCanvasElement): TrackView {
     const tx = applyPose(p)
     unwrapPuffs(tx)
     placeGhost(clipTime)
+    placeRival(clipTime, ended ? 0 : dt)
     if (opts.marks && clipTime > before) passMarks(clip[0]!.t + before, clip[0]!.t + clipTime)
     if (!ended) {
       emitDust(p, dt)
@@ -854,6 +980,7 @@ export function createTrackView(canvas: HTMLCanvasElement): TrackView {
     smoke.update(puffDt)
     amber.update(puffDt)
     red.update(puffDt)
+    rivalDust.update(puffDt)
     shake = Math.max(0, shake - dtReal * 2.2)
     placeCamera(run?.road ? tx : 0, progress)
     renderer.render(scene, camera)
@@ -875,7 +1002,7 @@ export function createTrackView(canvas: HTMLCanvasElement): TrackView {
   function unwrapPuffs(tx: number): void {
     if (streamLap > 0) {
       const jump = tx < lastTx - streamLap / 2 ? -streamLap : tx > lastTx + streamLap / 2 ? streamLap : 0
-      if (jump) for (const p of [dust, smoke, amber, red]) p.shift(jump)
+      if (jump) for (const p of [dust, smoke, amber, red, rivalDust]) p.shift(jump)
     }
     lastTx = tx
   }
@@ -936,12 +1063,15 @@ export function createTrackView(canvas: HTMLCanvasElement): TrackView {
     },
     setGrime(g) {
       truck?.setGrime(g)
+      // A rival has driven the same stages: about as dirty.
+      rival?.setGrime(g)
     },
     setLook(next) {
       if (next === truckLook) return
       truckLook = next
       truck?.setLook(next)
       ghost?.setLook(next)
+      rival?.setLook(next)
       if (!raf) draw(0)
     },
     setNight(next) {
@@ -981,6 +1111,27 @@ export function createTrackView(canvas: HTMLCanvasElement): TrackView {
         ghost.setLook(truckLook)
         world.add(ghost.root)
       }
+      if (next.rivals && rival?.cls !== next.cls) {
+        const model = await TruckModel.load(next.cls, true).catch(() => null)
+        if (mine !== ticket) {
+          model?.dispose()
+          return
+        }
+        rival?.dispose()
+        rival = model
+        if (rival) {
+          rival.setLook(truckLook)
+          world.add(rival.root)
+          // Doors touch when the two bodies' sides meet; the wheels stick out past the body on some.
+          const half = (m: TruckModel) => {
+            const box = m.bodyBounds()
+            return Math.max(Math.abs(box.min.z), Math.abs(box.max.z), m.track / 2 + m.radius * 0.35)
+          }
+          rivalWidth = half(truck) + half(rival)
+        }
+      }
+      rivalShow = null
+      if (rival) rival.root.visible = false
       if (ghost) {
         ghost.root.visible = false
         if (next.ghost) {
@@ -1008,6 +1159,7 @@ export function createTrackView(canvas: HTMLCanvasElement): TrackView {
       streamLap = 0
       dust.clear()
       smoke.clear()
+      rivalDust.clear()
     },
     play(next, o) {
       if (next.length === 0) return
@@ -1026,20 +1178,47 @@ export function createTrackView(canvas: HTMLCanvasElement): TrackView {
       ghostCursor = 0
       if (ghost && ghostClip.length === 0) ghost.root.visible = false
       restart()
+      rivalShow = run?.road && rival && o.rival ? o.rival : null
+      rivalAhead = null
+      rivalCursor = 0
+      if (rival) {
+        rival.root.visible = false
+        if (rivalShow) {
+          rival.stance = rivalShow.stance
+          rival.fit(rivalShow.parts)
+          rival.setPaint(rivalShow.paint)
+          rival.breakCorner(null)
+          const b = rivalShow.broken
+          if (rivalShow.kind === 'stopped' && b && b.corner >= 0) {
+            if (b.kind === 'tire') rival.breakCorner(b.corner, 'flat')
+            if (b.kind === 'axle') rival.breakCorner(b.corner, 'flop')
+            if (b.kind === 'mount') rival.breakCorner(b.corner, 'mount')
+          }
+        }
+      }
       if (o.finish) {
         shot = 'finish'
+      } else if (rivalShow && !o.focus && !o.side) {
+        // A meeting reads best from behind your truck (the one ahead in its dust), or from ahead for one coming up behind you.
+        shot = rivalShow.kind === 'passedBy' ? 'front' : 'chase'
       } else if (!o.focus && !o.side) {
         shot = SHOTS[shotIndex++ % SHOTS.length]!
       } else {
         shot = 'side'
       }
       if (!sameRoad) buildStrip()
+      if (rivalShow?.kind === 'stopped') {
+        const first = clip[0]!
+        const last = clip[clip.length - 1]!
+        stoppedX = first.distance + (last.distance - first.distance) * RIVAL_SHOW.stoppedAt - origin
+      }
       // A stream starts a moment behind the newest pose, and stays that far behind.
       if (o.stream) clipTime = Math.max(0, clipLength() - o.stream.lead)
       lastTx = truck && clip.length > 0 ? applyPose(poseAt(clipTime)) : 0
       dust.clear()
       amber.clear()
       red.clear()
+      rivalDust.clear()
       loop()
     },
     stop() {
@@ -1054,6 +1233,8 @@ export function createTrackView(canvas: HTMLCanvasElement): TrackView {
       streamMine = streamGhost = null
       truck?.breakCorner(null)
       if (ghost) ghost.root.visible = false
+      rivalShow = null
+      if (rival) rival.root.visible = false
     },
     photoStart() {
       if (!truck || clip.length < 2) return null
@@ -1154,6 +1335,8 @@ export function createTrackView(canvas: HTMLCanvasElement): TrackView {
       stopTier()
       truck?.dispose()
       ghost?.dispose()
+      rival?.dispose()
+      rivalDust.dispose()
       strip.geometry.dispose()
       hills.geometry.dispose()
       roadMat.dispose()

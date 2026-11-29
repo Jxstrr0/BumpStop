@@ -105,3 +105,8 @@ the web. The intercom sound is added live by the game (`src/audio/radio.ts`).
 | `crack.mp3` | The ice is going! Shore track! | Joe English (ElevenLabs) | Made for Bump Stop | https://elevenlabs.io/text-to-speech |
 | `creak.mp3` | Ice is creaking. Easy now. | Joe English (ElevenLabs) | Made for Bump Stop | https://elevenlabs.io/text-to-speech |
 | `hot.mp3` | Shocks are getting hot. | Joe English (ElevenLabs) | Made for Bump Stop | https://elevenlabs.io/text-to-speech |
+| `truck-ahead.mp3` | Truck ahead. On the horn. | Joe English (ElevenLabs) | Made for Bump Stop | https://elevenlabs.io/text-to-speech |
+| `truck-behind.mp3` | Truck behind. Let them through. | Joe English (ElevenLabs) | Made for Bump Stop | https://elevenlabs.io/text-to-speech |
+| `truck-stopped.mp3` | Truck stopped, right side. | Joe English (ElevenLabs) | Made for Bump Stop | https://elevenlabs.io/text-to-speech |
+| `doors.mp3` | Ooh, doors! They won’t forget that. | Joe English (ElevenLabs) | Made for Bump Stop | https://elevenlabs.io/text-to-speech |
+| `through.mp3` | We’re through. Nice. | Joe English (ElevenLabs) | Made for Bump Stop | https://elevenlabs.io/text-to-speech |

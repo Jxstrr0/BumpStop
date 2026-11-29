@@ -17,7 +17,7 @@ import type { NightLamps } from '../render/lamps'
 import type { Grime } from '../sim/grime'
 import type { Clip } from '../sim/highlight'
 import type { Pose } from '../sim/poses'
-import type { TrackView } from '../render/trackView'
+import type { RivalShow, TrackView } from '../render/trackView'
 import { benchPaint } from './livery'
 import { el } from './dom'
 import { photoMode } from './photoMode'
@@ -37,8 +37,10 @@ export interface RaidView {
    * break; `weather` sets the sky if it had turned there, and `grime` is how
    * muddy and dented the truck is by then (`src/sim/grime.ts`). `dark`
    * turns the night on, with the truck's own lamps lighting the road.
+   * `rival` is a rival truck met on the road in this clip (rivals on
+   * stage), with the words for the caption.
    */
-  show(i: number, weather?: WeatherId | null, grime?: Grime | null, dark?: boolean): void
+  show(i: number, weather?: WeatherId | null, grime?: Grime | null, dark?: boolean, rival?: { show: RivalShow; caption: string } | null): void
   stop(): void
   /** False once the phone turned out not to do WebGL. */
   works(): boolean
@@ -118,13 +120,13 @@ export function raidView(onFail: () => void = () => {}): RaidView {
       const ride = truck.ride
       lamps = nightLamps(truck)
       try {
-        await v.setRun({ cls: truck.build.cls, stance: stanceOf(truck), parts: truck.build.parts, road: legClips.map((c) => c.road), wheelbase: ride.cgToFront + ride.cgToRear, paint: benchPaint(truck.build.cls) })
+        await v.setRun({ cls: truck.build.cls, stance: stanceOf(truck), parts: truck.build.parts, road: legClips.map((c) => c.road), wheelbase: ride.cgToFront + ride.cgToRear, paint: benchPaint(truck.build.cls), rivals: true })
         ready = true
       } catch (err) {
         fail(err)
       }
     },
-    show(i, weather, grime, dark) {
+    show(i, weather, grime, dark, rival) {
       const c = clips[i]
       const p = poses[i]
       if (!view || !ready || !c || !p || p.length < 2) return
@@ -140,6 +142,10 @@ export function raidView(onFail: () => void = () => {}): RaidView {
         // What the caption is saying, for the full-page layout: plain "highlights" is left off there, the rest stays.
         box.dataset.state = 'ended'
         view.play(p, { rate: BREAK_RATE, loop: false, focus: { corner: b.corner, kind: b.kind } })
+      } else if (rival) {
+        caption.textContent = rival.caption
+        box.dataset.state = 'note'
+        view.play(p, { rate: 1, loop: false, rival: rival.show })
       } else {
         caption.textContent = weather
           ? tf('raidUi.viewWeather', { kind: t(`weather.${weather}` as StringKey) })

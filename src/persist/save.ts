@@ -193,6 +193,8 @@ function readRaid(raw: unknown): RaidState {
       for (const k of ['chance', 'from', 'to', 'at'] as const) finite(w[k], `stage ${n + 1} weather ${k}`)
       if (typeof w.comes !== 'boolean') fail(`stage ${n + 1} weather has no answer`)
     }
+    // Door rubs on the road (missing in saves from before rivals on stage, v1.37).
+    if (r.rubs !== undefined && !(Array.isArray(r.rubs) && r.rubs.every((x) => typeof x === 'string'))) fail(`stage ${n + 1} door rubs are not a list`)
     // A night stage's ruts (missing for daylight stages and in saves from before night stages).
     if (r.night !== undefined) {
       const nt = isObj(r.night) ? r.night : fail(`stage ${n + 1} night is not a night`)

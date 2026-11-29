@@ -33,6 +33,8 @@ export type RadioLine =
   | 'go' | 'goOn' | 'checkpoint' | 'finish'
   // Trouble: a stop, the shocks cooked, a rock underneath, into a snowbank, the ice cracking, the ice creaking, the oil warming up.
   | 'stop' | 'cool' | 'under' | 'slide' | 'crack' | 'creak' | 'hot'
+  // Rivals on the road (29 November 2026): catching one, one catching us, one stopped, a door rub, past.
+  | 'truckAhead' | 'truckBehind' | 'truckStopped' | 'doors' | 'through'
 
 /** Each line's file, under `public/`. */
 export const RADIO_FILES: Readonly<Record<RadioLine, string>> = {
@@ -68,6 +70,11 @@ export const RADIO_FILES: Readonly<Record<RadioLine, string>> = {
   crack: 'radio/crack.mp3',
   creak: 'radio/creak.mp3',
   hot: 'radio/hot.mp3',
+  truckAhead: 'radio/truck-ahead.mp3',
+  truckBehind: 'radio/truck-behind.mp3',
+  truckStopped: 'radio/truck-stopped.mp3',
+  doors: 'radio/doors.mp3',
+  through: 'radio/through.mp3',
 }
 
 /** Every line, in the order above. */

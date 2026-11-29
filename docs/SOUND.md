@@ -190,13 +190,17 @@ without a call. The recordings are clean; the intercom is made live: a
 band from 320 to 3,600 Hz, a touch of grit, and a click of hiss as the mic
 keys up and lets go. Numbers in `RADIO`.
 
-**The voice.** 32 lines, one take each, made for Bump Stop with ElevenLabs'
+**The voice.** 37 lines, one take each, made for Bump Stop with ElevenLabs'
 text to speech in the "Joe English" voice from its voice library (a
 Northern English voice, for Birchland's English-flavoured north), then
 trimmed, made mono 22 kHz and shrunk to 48 kbps: about 300 KB in all, in
 `public/radio/`, which the offline copy keeps like everything else. They
 cost about 600 ElevenLabs credits. "One fifty" was skipped, so 150 m
-rounds to 100 or 200.
+rounds to 100 or 200. Five more came with rivals on the road (v1.39,
+about 155 credits, 70 KB): "Truck ahead. On the horn.", "Truck behind.
+Let them through.", "Truck stopped, right side.", "Ooh, doors! They won't
+forget that." and "We're through. Nice." (`docs/RAIDS.md`, "Rivals on the
+road"). All 37 are about 400 KB.
 
 **Captions and settings.** His words show over the picture on a
 highlighter slip while he talks ("CO-DRIVER Caution. Big jump. 30."), so

@@ -118,28 +118,42 @@ function hardest(paces: readonly PaceId[]): PaceId {
 }
 
 /**
+ * The start order on stage `k` of a raid, first away first, with `'you'` in
+ * it: the overall standings after the stage before (the leader goes first).
+ * On the first stage you start behind the field, as the newest entry, and
+ * the rivals go in the order they're entered. Starters go `GRUDGE.startGap`
+ * apart. `rivals` are the stage's rival ids (the first stage's order).
+ */
+export function startOrder(state: RaidState, k: number, rivals: readonly string[]): string[] {
+  if (k === 0) return [...rivals, 'you']
+  const sums = new Map<string, number>([['you', 0]])
+  for (const prev of state.results.slice(0, k)) {
+    sums.set('you', (sums.get('you') as number) + prev.time)
+    for (const r of prev.rivals) sums.set(r.id, (sums.get(r.id) ?? 0) + r.time)
+  }
+  for (const id of rivals) if (!sums.has(id)) sums.set(id, Infinity)
+  return [...sums].sort((a, b) => a[1] - b[1]).map(([who]) => who)
+}
+
+/**
  * The named rivals your truck caught and rubbed doors with on stage `k` of a
- * career raid. The start order is the overall standings after the stage
- * before (the leader goes first); on the first stage you start behind the
- * field, as the newest entry. Starters go `GRUDGE.startGap` apart, so you
- * caught a truck if you made up the gap to it. A truck stopped with trouble
- * (or out late) is just passed. Whether it ends in a door rub is a seeded
- * chance, higher on Push.
+ * career raid.
+ *
+ * Since rivals on stage (v1.37) the stage's record says who: `rec.rubs`,
+ * worked out where your truck drew level with a rival on the road
+ * (`encounters.ts`). A stage saved before that has none, so it's worked out
+ * the old way: the start order (`startOrder`), starters `GRUDGE.startGap`
+ * apart, and you caught a truck if you made up the gap to it by the finish.
+ * A truck stopped with trouble (or out late) is just passed. Whether it ends
+ * in a door rub is a seeded chance, higher on Push.
  */
 export function dustBumps(state: RaidState, k: number): string[] {
   const rec = state.results[k]
   const field = state.entry.field
   if (!rec || rec.late || !field) return []
-  let order: string[]
-  if (k === 0) order = [...rec.rivals.map((r) => r.id), 'you']
-  else {
-    const sums = new Map<string, number>([['you', 0]])
-    for (const prev of state.results.slice(0, k)) {
-      sums.set('you', (sums.get('you') as number) + prev.time)
-      for (const r of prev.rivals) sums.set(r.id, (sums.get(r.id) ?? 0) + r.time)
-    }
-    order = [...sums].sort((a, b) => a[1] - b[1]).map(([who]) => who)
-  }
+  const named = (id: string) => field.some((x) => x.id === id && x.driver)
+  if (rec.rubs) return rec.rubs.filter(named)
+  const order = startOrder(state, k, rec.rivals.map((r) => r.id))
   const youAt = order.indexOf('you')
   const chance = GRUDGE.bumpChance[hardest(rec.paces)]
   const seed = state.entry.seed ?? 0
@@ -147,7 +161,7 @@ export function dustBumps(state: RaidState, k: number): string[] {
   for (let j = 0; j < youAt; j++) {
     const id = order[j]!
     const r = rec.rivals.find((x) => x.id === id)
-    if (!r || r.trouble || r.late || !field.some((x) => x.id === id && x.driver)) continue
+    if (!r || r.trouble || r.late || !named(id)) continue
     const caught = (youAt - j) * GRUDGE.startGap + rec.time < r.time
     if (caught && new Rng(hashString(`${seed}:${k}:${id}:dust`)).chance(chance)) out.push(id)
   }

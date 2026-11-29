@@ -151,8 +151,8 @@ function loadFile(file: string, cls: ClassId): Promise<THREE.Group> {
  * it's been seen (src/pwa/precache.ts). So if the full model can't be
  * fetched, the lite one stands in rather than showing no truck.
  */
-async function loadScene(cls: ClassId): Promise<THREE.Group> {
-  const file = modelFile(cls)
+async function loadScene(cls: ClassId, liteOnly = false): Promise<THREE.Group> {
+  const file = liteOnly ? `truck-${cls}-lite` : modelFile(cls)
   const lite = `truck-${cls}-lite`
   const scene = await loadFile(file, cls).catch((err: unknown) => {
     if (file === lite) throw err
@@ -215,8 +215,9 @@ export class TruckModel {
   /** This copy's see-through materials for Both, one per solid one, made the first time. */
   private clear = new Map<THREE.Material, THREE.Material>()
 
-  static async load(cls: ClassId): Promise<TruckModel> {
-    return new TruckModel(cls, await loadScene(cls))
+  /** `lite` always takes the lighter model, whatever the tier (a rival truck on a stage: it's only on screen for a moment). */
+  static async load(cls: ClassId, lite = false): Promise<TruckModel> {
+    return new TruckModel(cls, await loadScene(cls, lite))
   }
 
   private constructor(cls: ClassId, scene: THREE.Group) {

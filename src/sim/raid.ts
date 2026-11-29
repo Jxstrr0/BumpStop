@@ -89,6 +89,7 @@ import { detExp, detLog, detPow } from './det'
 import { clipRecorder, type Clip } from './highlight'
 import { iceReading, type IceBand } from './ice'
 import { raidGrudges } from './grudges'
+import { stageRubs } from './encounters'
 import { rivalsIn, rivalStages, type RivalStage } from './rivals'
 import { hashString, Rng } from './rng'
 import { runStage } from './stage'
@@ -195,6 +196,12 @@ export interface StageRecord {
   /** Stops to fill up with fuel, and the seconds they took (in `time` already; missing in saves from before fuel). */
   fuelStops?: number
   fuel?: number
+  /**
+   * The rivals your truck caught and rubbed doors with on the road (rivals on
+   * stage, v1.37; `encounters.ts`). Missing in saves from before: those work
+   * it out the old way (`dustBumps`).
+   */
+  rubs?: string[]
 }
 
 /** Ruts on the dark part of a stage: how many the lamps showed the driver, and how many came up unseen (estimates). */
@@ -275,6 +282,13 @@ export interface StageRun {
   trace: { distance: number[]; oil: number[]; wear: number[] }
   /** Full-detail moments for the 3D highlight. */
   clips: Clip[]
+  /**
+   * Where the truck was when (rivals on stage, v1.37): metres from the start
+   * and seconds on the clock, a point each time either moves. A stop is two
+   * points at the same place. `encounters.ts` reads it to find where you
+   * caught a rival, or one caught you.
+   */
+  clock: { at: number[]; time: number[] }
   rivals: RivalStage[]
   status: StageStatus
   late: boolean
@@ -651,6 +665,7 @@ export function startStage(state: RaidState, fresh: BuiltTruck, pace: PaceId): S
     stops: [],
     trace: { distance: [0], oil: [airTemp], wear: [worstDamage(state.wear)] },
     clips: [],
+    clock: { at: [0], time: [0] },
     rivals: rivalStages(cls, legs.map((l) => l.par), stageKm(spec), harsh, raidSeed(state) * 100 + state.stage, raidField(state), raid.season === 'winter'),
     status: 'driving',
     late: false,
@@ -807,6 +822,7 @@ export function advanceStage(state: RaidState, run: StageRun): void {
     }
     run.at += driven
     run.segDone += driven
+    clockTick(run)
     refuel(run)
     const broken = res.wear!.broken
     if (hazard && !broken && driven >= length - 1) {
@@ -822,6 +838,7 @@ export function advanceStage(state: RaidState, run: StageRun): void {
     }
     run.wear.broken = null
   }
+  clockTick(run)
   if (run.segDone >= seg.length - 1) {
     run.seg++
     run.segDone = 0
@@ -834,6 +851,14 @@ export function advanceStage(state: RaidState, run: StageRun): void {
     return
   }
   if (run.seg >= leg.segments.length) endLeg(run)
+}
+
+/** Mark where the truck is now on the stage's clock, if it has moved or the clock has run since the last mark. */
+function clockTick(run: StageRun): void {
+  const c = run.clock
+  if (c.at[c.at.length - 1] === run.at && c.time[c.time.length - 1] === run.time) return
+  c.at.push(run.at)
+  c.time.push(run.time)
 }
 
 /**
@@ -1116,6 +1141,7 @@ export function finishStage(state: RaidState, run: StageRun): StageRecord {
     leak: run.leak,
     fuelStops: run.fuelStops,
     fuel: run.fuel,
+    rubs: stageRubs(state, run),
   }
   if (run.dark !== null) record.night = { dark: run.dark, seen: run.ruts.seen, unseen: run.ruts.unseen }
   state.results.push(record)
