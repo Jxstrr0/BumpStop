@@ -17,6 +17,7 @@ import { t, tf, type StringKey } from '../data/strings'
 import { offlineState } from '../pwa/register'
 import { currentTier, graphicsChoice, onTierChange, setGraphicsChoice, tierPinned } from '../render/tiers'
 import { el } from './dom'
+import { canOpenPassport, openStoredPassport } from '../persist/passport'
 
 const CHOICES: readonly GraphicsChoice[] = ['auto', 'lite', 'full', 'ultra']
 
@@ -138,6 +139,21 @@ export function settingsPanel(): HTMLElement {
     credits.append(sound)
   }
   credits.append(el('li', '', tf('credits.radio', { voice: RADIO_CREDIT.voice, author: RADIO_CREDIT.author, source: RADIO_CREDIT.source })))
-  box.append(gHead, gLead, row, now, reloadNote, tiers, oHead, oLine, rHead, rLead, rRow, rNote, volLabel, cHead, credits)
+  // The Longlight Passport (a studio piece, persist/passport.ts): the stamp the autosave keeps, sent by link.
+  const pHead = el('h3', '', t('passport.title'))
+  const pLead = el('p', 'small', t('passport.lead'))
+  const pBtn = el('button', 'btn', t('passport.button'))
+  pBtn.type = 'button'
+  pBtn.style.borderColor = '#D97757'
+  const pNote = el('p', 'small', '')
+  pNote.hidden = true
+  // Straight from the tap: a browser only opens a new tab from one.
+  pBtn.addEventListener('click', () => {
+    const sent = openStoredPassport()
+    pNote.hidden = sent
+    if (!sent) pNote.textContent = t('passport.none')
+  })
+  const passport = canOpenPassport() ? [pHead, pLead, pBtn, pNote] : []
+  box.append(gHead, gLead, row, now, reloadNote, tiers, oHead, oLine, rHead, rLead, rRow, rNote, volLabel, ...passport, cHead, credits)
   return box
 }
