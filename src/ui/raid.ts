@@ -55,7 +55,8 @@ import { groundsToCheck } from '../sim/paceCheck'
 import { driverName } from '../sim/career'
 import { dustBumps, grudgeLevel, raidGrudges } from '../sim/grudges'
 import { stageEncounters, type Encounter, type EncounterKind } from '../sim/encounters'
-import { KITS } from '../data/kit'
+import { KITS, type TruckBuild } from '../data/kit'
+import { FAILURES } from '../data/failures'
 import { privateerPaint, rivalPaint } from '../sim/livery'
 import type { ClassId } from '../data/classes'
 import type { RivalShow } from '../render/trackView'
@@ -73,7 +74,7 @@ import type { BuildStore } from './buildStore'
 import { BAND_WORD, bandOf, lineChart, type Band, type LineChart } from './charts'
 import { raidNeedsCard } from './raidNeeds'
 import { el, num, showTabFor } from './dom'
-import { jumpTo } from './fixes'
+import { endOf, fixJump, fixUseful, jumpTo } from './fixes'
 import { paceCheckBlock } from './paceCheck'
 import { BREAK_RATE, raidView } from './raidView'
 import { readFullPage, writeFullPage } from './fullPage'
@@ -411,7 +412,8 @@ export function raidPanel(store: BuildStore, saves?: RaidSaves, career?: RaidCar
     if (restoring) return
     node.tabIndex = -1
     node.focus({ preventScroll: true })
-    box.scrollIntoView({ behavior: reducedMotion() ? 'auto' : 'smooth', block: 'start' })
+    // Next frame, once a held full page has been let go (as in shop.ts).
+    requestAnimationFrame(() => box.scrollIntoView({ behavior: reducedMotion() ? 'auto' : 'smooth', block: 'start' }))
   }
 
   // ── 1. Entry ──
@@ -718,6 +720,10 @@ export function raidPanel(store: BuildStore, saves?: RaidSaves, career?: RaidCar
       run = startStage(s, raidTruck(s, store.build()), pace)
       stageScreen()
     })
+    // The pace call and Start ride pinned above the tabs while the morning's long page scrolls
+    // (playtest of 1 Dec 2026, finding 52: Start sat 2,000 to 3,000 px down, every day).
+    const startBar = el('div', 'start-bar')
+    startBar.append(paceRow, start)
     // Grudges (career): the drivers in the field out to get you, door rubs earlier in this raid included.
     const angry = s.entry.field ? raidGrudges(s, s.entry.field).filter((r) => r.driver && grudgeLevel(r.grudge ?? 0) > 0) : []
     const grudgeLine = el('p', 'small warm-text')
@@ -731,7 +737,7 @@ export function raidPanel(store: BuildStore, saves?: RaidSaves, career?: RaidCar
       el('h4', 'raid-sub', t('raidUi.roadbook')), book, weatherBox, nightBox, iceBox,
       el('h4', 'raid-sub', t('raidUi.condition')), conditionList(s),
       el('p', 'small', tf('raidUi.sparesLine', { list: sparesList(s.spares) })), settings,
-      checkBox, el('h4', 'raid-sub', t('raidUi.paceCall')), paceRow, paceText, start, retireButton(),
+      checkBox, el('h4', 'raid-sub', t('raidUi.paceCall')), paceText, startBar, retireButton(),
     )
     focusHead(head)
   }
@@ -878,29 +884,45 @@ export function raidPanel(store: BuildStore, saves?: RaidSaves, career?: RaidCar
         call(['hot'])
       }
       set(wearGauge, `${num(wearNow)}%`, bandOf(wearNow, 50, 100))
-      // Stops come into the log as the highlight passes them.
-      while (logged < r.stops.length && (r.stops[logged] as Stop).at <= upTo + 1) addStop(r.stops[logged++] as Stop)
+      // Everything that happened up to here goes into the log in the order it happened along the road:
+      // stops, the ice creaking, rivals met, nightfall and the weather turning. When the picture jumps ahead
+      // (Skip), they used to go in kind by kind, so a door rub could land after a pass it came before
+      // (playtest of 1 Dec 2026, finding 54).
+      const due: { at: number; add: () => void }[] = []
+      while (logged < r.stops.length && (r.stops[logged] as Stop).at <= upTo + 1) {
+        const st = r.stops[logged++] as Stop
+        due.push({ at: st.at, add: () => addStop(st) })
+      }
       while (creaks < r.iceNotes.length && (r.iceNotes[creaks] as IceNote).at <= upTo + 1) {
-        log.append(el('li', 'warm-text', iceNoteText(r.iceNotes[creaks++] as IceNote)))
-        call(['creak'])
+        const note = r.iceNotes[creaks++] as IceNote
+        due.push({ at: note.at, add: () => {
+          log.append(el('li', 'warm-text', iceNoteText(note)))
+          call(['creak'])
+        } })
       }
       // Rivals met on the road, as the highlight passes the place.
       while (metLogged < meets.length && (meets[metLogged] as Encounter).at <= upTo + 1) {
         const e = meets[metLogged++] as Encounter
-        log.append(el('li', e.kind === 'rub' ? 'warm-text' : '', meetText(e, s.entry.field)))
+        due.push({ at: e.at, add: () => log.append(el('li', e.kind === 'rub' ? 'warm-text' : '', meetText(e, s.entry.field))) })
       }
       // Nightfall, as the highlight passes the place.
       if (!nightfall && r.dark !== null && r.dark <= upTo + 1 && r.dark > 0) {
         nightfall = true
-        log.append(el('li', 'warm-text', tf('raidUi.darkFalls', { km: num(r.dark / 1000, 1) })))
+        const dark = r.dark
+        due.push({ at: dark, add: () => log.append(el('li', 'warm-text', tf('raidUi.darkFalls', { km: num(dark / 1000, 1) }))) })
       }
       // The weather turning, as the highlight passes the place.
       const w = r.weather
       if (!turned && w && weatherOn(w, r.at) && w.at <= upTo + 1) {
         turned = true
-        log.append(el('li', 'warm-text', tf('raidUi.weatherTurn', { km: num(w.at / 1000, 1), kind: weatherName(w.kind), what: weatherTurn(w.kind) })))
-        call([w.kind])
+        due.push({ at: w.at, add: () => {
+          log.append(el('li', 'warm-text', tf('raidUi.weatherTurn', { km: num(w.at / 1000, 1), kind: weatherName(w.kind), what: weatherTurn(w.kind) })))
+          call([w.kind])
+        } })
       }
+      // A stable sort: things at the same place keep the order above.
+      due.sort((a, b) => a.at - b.at)
+      for (const d of due) d.add()
     }
 
     function addStop(st: Stop): void {
@@ -954,6 +976,13 @@ export function raidPanel(store: BuildStore, saves?: RaidSaves, career?: RaidCar
       }
       skip.textContent = t(r.status === 'finished' ? 'raidUi.skipFinish' : 'raidUi.skip')
       skip.hidden = false
+      // A tap on Skip while the 3D view loads and the co-driver counts down used to do nothing (playtest of
+      // 1 Dec 2026, finding 55): it's remembered now, and the leg skips as soon as it's ready.
+      let skipAsked = false
+      skip.onclick = () => {
+        skipAsked = true
+        radio.hush()
+      }
       await view3d.setLeg(r.truck, clips)
       // The truck moves off as the co-driver finishes "Three, two, one… go!" (or "Right. Off we go.").
       await radio.quiet(3500)
@@ -1021,15 +1050,20 @@ export function raidPanel(store: BuildStore, saves?: RaidSaves, career?: RaidCar
         if (r.status === 'checkpoint') checkpointCard()
         else finishCard()
       }
-      skip.onclick = () => {
+      const skipNow = () => {
         radio.hush()
         cancelAnimationFrame(raf)
         clips.length = i
         endLeg()
       }
+      skip.onclick = skipNow
       if (!clips.length) {
         draw(legStart)
         endLeg()
+        return
+      }
+      if (skipAsked) {
+        skipNow()
         return
       }
       begin()
@@ -1122,6 +1156,30 @@ export function raidPanel(store: BuildStore, saves?: RaidSaves, career?: RaidCar
     return raidTable(rows, rec, state?.entry.field, state ? t('raidUi.you') : undefined)
   }
 
+  /**
+   * Why each kind of breakage happened, and a jump to the first fix that makes sense for this truck this year,
+   * so a stop is never just a time lost (playtest of 1 Dec 2026, finding 44). Pace is left out: it isn't a part.
+   */
+  function stopWhy(stops: readonly Stop[], b: TruckBuild): HTMLElement[] {
+    const out: HTMLElement[] = []
+    const seen = new Set<string>()
+    for (const st of stops) {
+      const info = (FAILURES as Partial<Record<string, (typeof FAILURES)[keyof typeof FAILURES]>>)[st.kind]
+      if (!info || seen.has(st.kind)) continue
+      seen.add(st.kind)
+      const end = endOf(Math.max(0, st.corner))
+      out.push(el('p', 'small', tf('raidUi.stopWhy', { what: t(info.name), why: t(info.cause) })))
+      const fix = info.fixes.find((f) => f.target !== 'pace' && fixUseful(f.target, end, b, store.year()))
+      const jump = fix ? fixJump(fix.target, end, b) : null
+      if (fix && jump) {
+        const go = button(t(fix.text), 'btn small-btn')
+        go.addEventListener('click', () => jumpTo(jump))
+        out.push(go)
+      }
+    }
+    return out
+  }
+
   function resultsScreen(rec: StageRecord, late: boolean): void {
     stopTimers()
     saveRaid()
@@ -1138,6 +1196,7 @@ export function raidPanel(store: BuildStore, saves?: RaidSaves, career?: RaidCar
       const stops = el('ul', 'raid-log')
       for (const st of rec.stops) stops.append(el('li', 'hot-text', stopText(st)))
       lines.append(stops)
+      lines.append(...stopWhy(rec.stops, s.entry.build))
     }
     for (const n of rec.iceNotes ?? []) lines.append(el('p', 'small warm-text', iceNoteText(n)))
     const w = rec.weather

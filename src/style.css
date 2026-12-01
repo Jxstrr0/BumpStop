@@ -1090,6 +1090,20 @@ body.photo-open { overflow: hidden; }
   border-top: 2px solid var(--ink);
 }
 
+/* A raid morning: the pace call and "Start the stage" stay pinned above the tabs while the long page
+   (roadbook, weather, condition, pace check) scrolls (playtest of 1 Dec 2026). */
+.start-bar {
+  position: sticky;
+  bottom: var(--above-tabs);
+  z-index: 3;
+  margin: 8px -16px 0;
+  padding: 8px 16px;
+  background: var(--panel);
+  border-top: 2px solid var(--ink);
+}
+.start-bar .btn-row { margin: 0 0 8px; }
+.start-bar .start-btn { margin: 0; }
+
 /* The bivouac: hours, spares and money stay in sight while picking jobs,
    pinned like the build screen's weight and money. */
 .bivouac-counters {
@@ -1493,8 +1507,21 @@ html.page-held, html.page-held body { overflow: hidden; }
 }
 .raid-live.full.at-checkpoint .raid-gauges .corner { display: none; }
 .raid-live.full.at-checkpoint .rig-view:not(.photo-on) { align-items: flex-start; align-content: flex-start; justify-content: flex-end; }
-.raid-live.full.at-checkpoint .raid-log { grid-area: 2 / 2 / 3 / 5; align-self: start; max-width: calc(100% - 132px); }
+/* The log's box is placed by line numbers too: left on its named area, which this grid hasn't got, it added a
+   column of its own and squeezed the card into the left half of a phone (playtest of 1 Dec 2026, finding 41). */
+.raid-live.full.at-checkpoint .raid-lower { grid-area: 2 / 2 / 3 / 5; align-self: start; max-width: calc(100% - 132px); }
+.raid-live.full.at-checkpoint .raid-log li:nth-last-child(n + 2) { display: none; }
 .raid-live.full.at-checkpoint .raid-foot { grid-area: 2 / 1 / 3 / -1; align-self: end; max-height: calc(100% - 58px); }
+/* "Drive on" stays in view at the foot of the card while the card scrolls (an upright phone; wide screens
+   show the card in two columns, where it already fits). */
+@media (max-aspect-ratio: 5/4) {
+  .raid-live.full.at-checkpoint .raid-card .start-btn {
+    position: sticky;
+    bottom: 0;
+    z-index: 1;
+    box-shadow: 0 -8px 0 var(--panel-2), 0 8px 0 var(--panel-2);
+  }
+}
 
 /* A wide screen: the card's numbers on the left, the pace call and "Drive on" on the right. */
 @media (min-aspect-ratio: 5/4) {

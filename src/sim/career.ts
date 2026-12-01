@@ -906,7 +906,9 @@ export function settle(c: CareerState, state: RaidState | null, retired = false)
   }
 
   // Every class has a winner, and the teams copy what won.
+  // A class that doesn't race yet (side-by-sides before 2005) has no winner (playtest of 1 Dec 2026, finding 42).
   for (const cls of CLASSES.map((x) => x.id)) {
+    if (cls !== mineCls && !classOut(cls, c.year)) continue
     if (cls !== mineCls) out.winners[cls] = rivalsOnly(c, cls)[0] ?? ''
     const who = out.winners[cls]
     if (!who) continue

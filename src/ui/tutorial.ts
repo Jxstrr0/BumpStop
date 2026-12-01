@@ -151,7 +151,8 @@ function inView(node: HTMLElement): boolean {
 
 /** The note that pops up when a step ticks off while the guide is out of sight. */
 interface Toast {
-  show(done: string, next: string | null, open: () => void): void
+  /** `showNext` is the next step's "Show me", when it has one. */
+  show(done: string, next: string | null, open: () => void, showNext?: () => void): void
 }
 
 function makeToast(): Toast {
@@ -163,40 +164,40 @@ function makeToast(): Toast {
   const nextLine = el('p', 'small')
   const open = el('button', 'btn small-btn', t('guide.toastOpen'))
   open.type = 'button'
+  const showNextBtn = el('button', 'btn small-btn', t('guide.showMe'))
+  showNextBtn.type = 'button'
   const close = el('button', 'btn small-btn guide-toast-close', '×')
   close.type = 'button'
   close.setAttribute('aria-label', t('guide.toastClose'))
   const row = el('div', 'btn-row')
-  row.append(open, close)
+  row.append(showNextBtn, open, close)
   bar.append(kicker, doneLine, nextLine, row)
-  let timer = 0
   let onOpen = () => {}
+  let onShowNext = () => {}
+  // It stays until the player is done with it: it used to go by itself after nine seconds, often before
+  // its buttons could be tapped (playtest of 1 Dec 2026, finding 48).
   const hide = () => {
-    window.clearTimeout(timer)
     bar.hidden = true
-  }
-  // It goes by itself after a while, but not while the player is on its buttons.
-  const later = () => {
-    window.clearTimeout(timer)
-    timer = window.setTimeout(() => {
-      if (!bar.contains(document.activeElement)) hide()
-      else later()
-    }, 9000)
   }
   open.addEventListener('click', () => {
     hide()
     onOpen()
   })
+  showNextBtn.addEventListener('click', () => {
+    hide()
+    onShowNext()
+  })
   close.addEventListener('click', hide)
   return {
-    show(done, next, go) {
+    show(done, next, go, showNext) {
       if (!bar.isConnected) document.body.append(bar)
       onOpen = go
+      onShowNext = showNext ?? (() => {})
+      showNextBtn.hidden = !showNext
       doneLine.textContent = `✓ ${done}`
       nextLine.textContent = next ?? ''
       nextLine.hidden = next === null
       bar.hidden = false
-      later()
     },
   }
 }
@@ -233,7 +234,7 @@ export function firstJobGuide(showTerm: (id: GlossaryId) => void): Guide {
     const now = steps.find((x) => x.state === 'now')
     const next = now && now.id !== 'results' ? tf('guide.toastNext', { step: stepWords(now.id, c).head }) : null
     toast ??= makeToast()
-    toast.show(tf('guide.toastDone', { step: stepWords(id, c).head }), next, openGuide)
+    toast.show(tf('guide.toastDone', { step: stepWords(id, c).head }), next, openGuide, now && now.id !== 'results' ? () => showMe(now.id) : undefined)
   }
 
   // Runs and fixes in the shop count for the guide only with the privateer's truck on the bench.
