@@ -1,12 +1,15 @@
 /**
- * Weight and balance (Kelbo picked it, 27 November 2026): where the spares
- * kit and the tools ride on the truck, and how much fuel goes in the tank.
+ * Weight and balance (Kelbo picked it, 27 November 2026): where the tools
+ * ride on the truck, and how much fuel goes in the tank. (The spares kit
+ * could be placed too until 1 December 2026, when the Spares slot came off
+ * the build screen: every truck now carries the same small kit, and it
+ * weighs nothing on the build, so there's nothing to place.)
  *
  * Everything here is measured from the test mule's centre of mass, the
  * point the whole truck balances on (`cgToFront` in `src/data/ride.ts`):
  * x forward, y to the left, in metres.
  *
- * The stock load is the spares kit and the tools in the middle, right over
+ * The stock load is the tools in the middle, right over
  * that point, and a full tank. That's what every truck carried before this
  * feature, so a truck with the stock load drives exactly as it did. Moving
  * things forward or back shifts weight between the axles (one end sits
@@ -29,22 +32,20 @@ export const SPOT_ROWS: readonly SpotRow[] = ['front', 'mid', 'rear']
 export const SPOT_COLS: readonly SpotCol[] = ['left', 'centre', 'right']
 export const SPOT_IDS: readonly SpotId[] = SPOT_ROWS.flatMap((r) => SPOT_COLS.map((c) => `${r}-${c}` as SpotId))
 
-/** The two things the player moves around. */
-export type LoadItem = 'spares' | 'tools'
-export const LOAD_ITEMS: readonly LoadItem[] = ['spares', 'tools']
+/** The thing the player moves around. */
+export type LoadItem = 'tools'
 
 /** Fuel steps: a quarter of a tank up to full. */
 export const FUEL_STEPS: readonly number[] = [0.25, 0.5, 0.75, 1]
 
 /** The load on a build. Missing on a build means the stock load (`STOCK_LOAD`). */
 export interface TruckLoad {
-  spares: SpotId
   tools: SpotId
   /** Share of a full tank (one of `FUEL_STEPS`). */
   fuel: number
 }
 
-export const STOCK_LOAD: Readonly<TruckLoad> = { spares: 'mid-centre', tools: 'mid-centre', fuel: 1 }
+export const STOCK_LOAD: Readonly<TruckLoad> = { tools: 'mid-centre', fuel: 1 }
 
 export interface ClassLoad {
   /** How far forward of the centre of mass each row sits (m): the front bumper, behind the cab, the rear carrier. */

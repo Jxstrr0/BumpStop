@@ -1,11 +1,11 @@
 /**
  * The Load section of Tune (weight and balance, Kelbo picked it, 27
- * November 2026): where the spares kit and the tools ride, and how much
- * fuel goes in the tank.
+ * November 2026): where the tools ride, and how much fuel goes in the tank.
+ * (The spares kit could be placed too until 1 December 2026, when the Spares
+ * slot came off the build screen.)
  *
  * The truck is drawn from above, front at the top, as a three-by-three grid
- * of spots. Pick what you're placing (spares kit or tools), then tap a
- * spot. The weight on each wheel shows beside it, and two small gauges tip
+ * of spots. Tap a spot to move the tools there. The weight on each wheel shows beside it, and two small gauges tip
  * with the truck: one seen from the side (nose up or down) and one from
  * behind (leaning left or right). The gauges are drawn ten times steeper
  * than the truck really tips, so a fraction of a degree still shows.
@@ -15,7 +15,7 @@
  * truck, the rigs and the raid all use them.
  */
 import { LOAD_INFO } from '../data/info'
-import { BALANCE_READ, CLASS_LOAD, FUEL_STEPS, LOAD_ITEMS, SPOT_IDS, type LoadItem, type SpotId } from '../data/load'
+import { BALANCE_READ, CLASS_LOAD, FUEL_STEPS, SPOT_IDS, type LoadItem, type SpotId } from '../data/load'
 import { SIM, TEST_MULES } from '../data/ride'
 import { t, tf, type StringKey } from '../data/strings'
 import type { BuiltTruck } from '../sim/build'
@@ -68,7 +68,7 @@ export interface LoadBlock {
   update(): void
 }
 
-/** The section. `placing` remembers which item a tap moves while the screen is open. */
+/** The section. A tap on a spot moves the tools there. */
 export function loadBlock(store: BuildStore, open: boolean, showTerm?: ShowTerm): LoadBlock {
   const details = el('details', 'axle load')
   details.dataset.end = 'load'
@@ -78,24 +78,11 @@ export function loadBlock(store: BuildStore, open: boolean, showTerm?: ShowTerm)
   head.append(' ', chip)
   details.append(head, el('p', 'small', t('build.loadLead')))
 
-  // What a tap moves: the spares kit or the tools.
+  // What a tap moves: the tools (the only thing left to place).
   const placeHead = el('div', 'setting-head load-place-head')
   const placeInfo = infoButton(t('build.loadPlacing'), LOAD_INFO.place, showTerm)
   placeHead.append(el('span', 'setting-label', t('build.loadPlacing')), placeInfo.button)
-  const pickRow = el('div', 'btn-row load-pick')
-  const pickButtons = new Map<LoadItem, HTMLButtonElement>()
-  let placing: LoadItem = 'spares'
-  for (const item of LOAD_ITEMS) {
-    const b = el('button', 'btn', t(`load.${item}` as StringKey))
-    b.type = 'button'
-    b.addEventListener('click', () => {
-      placing = item
-      update()
-    })
-    pickButtons.set(item, b)
-    pickRow.append(b)
-  }
-  const noSpares = el('p', 'small', t('build.loadNoSpares'))
+  const placing: LoadItem = 'tools'
 
   // The truck from above, with a weight beside each wheel.
   const wrap = el('div', 'load-wrap')
@@ -181,7 +168,7 @@ export function loadBlock(store: BuildStore, open: boolean, showTerm?: ShowTerm)
   const corners = el('p', 'small load-corners')
   const weight = el('p', 'small load-weight')
   details.append(
-    placeHead, placeInfo.note, pickRow, noSpares, wrap, fuelRow,
+    placeHead, placeInfo.note, wrap, fuelRow,
     balHead, balInfo.note, gauges, el('p', 'small load-gauge-note', t('build.loadGaugeNote')), sits, corners, weight,
   )
 
@@ -190,18 +177,9 @@ export function loadBlock(store: BuildStore, open: boolean, showTerm?: ShowTerm)
     const cls = truck.build.cls
     const load = truck.load
     const c = CLASS_LOAD[cls]
-    const hasSpares = truck.build.parts.spares !== 'noSpares'
-    if (!hasSpares && placing === 'spares') placing = 'tools'
-    for (const [item, b] of pickButtons) {
-      b.setAttribute('aria-pressed', String(item === placing))
-      b.disabled = item === 'spares' && !hasSpares
-    }
-    noSpares.hidden = hasSpares
-
     const itemName = t(`load.${placing}` as StringKey)
     for (const [spot, b] of cells) {
       const here: string[] = []
-      if (hasSpares && load.spares === spot) here.push('spares')
       if (load.tools === spot) here.push('tools')
       b.replaceChildren(...here.map((h) => el('span', `load-tag load-tag-${h}`, t(`load.${h}Short` as StringKey))))
       b.setAttribute('aria-pressed', String(load[placing] === spot))

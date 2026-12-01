@@ -28,9 +28,8 @@ function atNight(raid: 'summerRaid' | 'winterRaid' | 'longOne', stages: number, 
   return state
 }
 
-function withKit(cls: 'light4x4', spares: string, recovery: string): TruckBuild {
+function withKit(cls: 'light4x4', recovery: string): TruckBuild {
   const b = stockBuild(cls)
-  b.parts.spares = spares
   b.parts.recovery = recovery
   return b
 }
@@ -118,28 +117,29 @@ describe('a night with no crew', () => {
 
   it('works at one person’s pace: slower than the crew, quicker for a mechanic or with a jack', () => {
     const job = (s: RaidState, kind: string) => bivouacJobs(s).find((j) => j.kind === kind)!
-    const vet = atNight('summerRaid', n, withKit('light4x4', 'lightKit', 'shovelOnly'))
+    const vet = atNight('summerRaid', n, withKit('light4x4', 'shovelOnly'))
     expect(job(vet, 'plateMount').hours).toBeCloseTo(JOBS.plateMount.hours * CLASS_WORK.light4x4 * MARATHON.work * DRIVERS.veteran.fixTime)
-    const mech = atNight('summerRaid', n, withKit('light4x4', 'lightKit', 'shovelOnly'), 'mechanic')
+    const mech = atNight('summerRaid', n, withKit('light4x4', 'shovelOnly'), 'mechanic')
     expect(job(mech, 'plateMount').hours).toBeLessThan(job(vet, 'plateMount').hours)
-    const jack = atNight('summerRaid', n, withKit('light4x4', 'lightKit', 'laddersJack'))
+    const jack = atNight('summerRaid', n, withKit('light4x4', 'laddersJack'))
     expect(job(jack, 'newTire').hours).toBeCloseTo(job(vet, 'newTire').hours * RECOVERY.jackFix)
     // The jack doesn't help with a plate.
     expect(job(jack, 'plateMount').hours).toBeCloseTo(job(vet, 'plateMount').hours)
     // The crew is quicker than one tired driver.
-    const crewed = atNight('summerRaid', n - 1, withKit('light4x4', 'lightKit', 'shovelOnly'))
+    const crewed = atNight('summerRaid', n - 1, withKit('light4x4', 'shovelOnly'))
     expect(job(crewed, 'newTire').hours).toBeLessThan(job(vet, 'newTire').hours)
   })
 
   it('can only fit the spares that ride on the truck', () => {
     const extra = { extraSpares: { tire: 2, shock: 0, cv: 0 } }
-    const night = atNight('summerRaid', n, withKit('light4x4', 'lightKit', 'shovelOnly'), 'veteran', extra)
+    const night = atNight('summerRaid', n, withKit('light4x4', 'shovelOnly'), 'veteran', extra)
     expect(night.spares.tire).toBe(3)
     expect(nightSpares(night).tire).toBe(1)
-    const crewed = atNight('summerRaid', n - 1, withKit('light4x4', 'lightKit', 'shovelOnly'), 'veteran', extra)
+    const crewed = atNight('summerRaid', n - 1, withKit('light4x4', 'shovelOnly'), 'veteran', extra)
     expect(nightSpares(crewed).tire).toBe(3)
-    // With no spares on board there's no new tire, only a patch.
-    const bare = atNight('summerRaid', n, withKit('light4x4', 'noSpares', 'shovelOnly'))
+    // With the tire on board used up there's no new tire, only a patch.
+    const bare = atNight('summerRaid', n, withKit('light4x4', 'shovelOnly'))
+    bare.spares.tire = 0
     const tire = bivouacJobs(bare).find((j) => j.kind === 'newTire')!
     expect(checkJobs(bare, [tire])).toEqual({ kind: 'spare', spare: 'tire' })
     const patch = bivouacJobs(bare).find((j) => j.kind === 'patchTire')!
@@ -147,7 +147,7 @@ describe('a night with no crew', () => {
   })
 
   it('does the jobs and leaves the rest worn for tomorrow', () => {
-    const night = atNight('summerRaid', n, withKit('light4x4', 'lightKit', 'laddersJack'), 'mechanic')
+    const night = atNight('summerRaid', n, withKit('light4x4', 'laddersJack'), 'mechanic')
     const jobs = bivouacJobs(night)
     const pick = [jobs.find((j) => j.kind === 'newTire')!, jobs.find((j) => j.kind === 'plateMount')!]
     expect(checkJobs(night, pick)).toBeNull()

@@ -18,7 +18,6 @@ import {
 /** The Summer Sprint's first stage, driven Steady, and on to the bivouac. */
 function afterStage(cond?: Partial<RaidState['cond']>): RaidState {
   const b = stockBuild('light4x4')
-  b.parts.spares = 'lightKit'
   const state = enterRaid('summerSprint', b, 'gravelAce')
   if (cond) Object.assign(state.cond, structuredClone(cond))
   const run = startStage(state, raidTruck(state), 'steady')

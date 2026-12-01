@@ -40,7 +40,6 @@ interface Outcome {
 
 function drive(cls: ClassId, pace: PaceId): Outcome {
   const b = stockBuild(cls)
-  b.parts.spares = 'lightKit'
   const state = enterRaid('summerSprint', b, 'gravelAce')
   const out: Outcome = { records: [], wear: [], overRed: [], clean: [] }
   while (state.phase !== 'done') {

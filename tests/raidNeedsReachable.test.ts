@@ -2,7 +2,9 @@
  * Every customer job can be done with everything its raid asks for (Kelbo's
  * playtest, 1 December 2026). A privateer's 1985 Winter Raid job had a
  * 26,500 cr. budget, but a light 4x4 with studs, skid plates, a jack, sand
- * ladders, lamps and the full spares kit cost at least 30,900 cr.
+ * ladders, lamps and the full spares kit cost at least 30,900 cr. (Lamps and
+ * spares came off the build screen on 1 December 2026: every truck carries
+ * them now, so the card no longer asks for them.)
  *
  * This scans every raid, class and year: a truck that ticks every ask on the
  * card must fit the class's weight window, and every customer's budget must
@@ -56,6 +58,5 @@ describe('What a raid asks for can all go on one truck', () => {
     expect(ask.mass).toBeLessThanOrEqual(CLASSES.find((c) => c.id === 'light4x4')!.maxMass)
     expect(ask.parts.tires).toBe('studdedRally')
     expect(ask.parts.recovery).toBe('laddersJack')
-    expect(ask.parts.spares).toBe('fullKit')
   })
 })

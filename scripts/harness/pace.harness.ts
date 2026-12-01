@@ -11,7 +11,7 @@ it('pace', () => {
   const classes = (process.env.P_CLASSES ?? 'light4x4,heavy,sxs').split(',') as ('light4x4' | 'heavy' | 'sxs')[]
   for (const raid of raids) for (const cls of classes) for (const driver of ['veteran', 'gravelAce'] as DriverId[]) for (const pace of ['steady', 'push'] as PaceId[]) {
     for (const seed of [11, 12]) {
-      const b = stockBuild(cls); b.parts.spares = 'lightKit'
+      const b = stockBuild(cls)
       const s = enterRaid(raid, b, driver, { seed })
       while (!driveAutoStage(s, pace));
       const par = RAIDS[raid].stages.reduce((sum, st) => sum + stageLegs(cls, st).reduce((a, l) => a + l.par, 0), 0)

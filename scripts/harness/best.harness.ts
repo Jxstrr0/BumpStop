@@ -9,7 +9,7 @@ import { RAIDS, type DriverId, type PaceId, type RaidId } from '../../src/data/r
 import { enterRaid, stageLegs } from '../../src/sim/raid'
 import { ratings } from '../../src/sim/teams'
 
-const ORDER = ['dampers', 'tires', 'frame', 'axles', 'bumpStops', 'frontSusp', 'rearSusp', 'wheels', 'protection', 'spares', 'engine', 'antiRoll'] as const
+const ORDER = ['dampers', 'tires', 'frame', 'axles', 'bumpStops', 'frontSusp', 'rearSusp', 'wheels', 'protection', 'engine', 'antiRoll'] as const
 
 /** The dearest legal part in each slot, in the bot's order, inside a budget. */
 export function bestBuild(cls: ClassId, year: number, budget: number): TruckBuild {

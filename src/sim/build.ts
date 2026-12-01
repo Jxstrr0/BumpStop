@@ -14,7 +14,7 @@
  * the limit strap if it's shorter.
  *
  * Weight and balance (27 November 2026): the load (`src/data/load.ts`, the
- * spares kit, the tools and the fuel) moves the centre of mass, so each axle
+ * tools and the fuel) moves the centre of mass, so each axle
  * carries a different share and sags to its own height; a load off to one
  * side makes the truck lean (the ride model splits each axle's weight left
  * and right, `cgLeft`). The class's weight window is for the truck as built
@@ -28,7 +28,7 @@ import { PARTS, SLOTS, type Part, type PartIn, type SlotId } from '../data/parts
 import { BUMP_STOP, SIM, TEST_MULES, type AxleSetup, type DamperSetup, type RideSetup } from '../data/ride'
 import { MULE_WEAR, type AxleWear, type FatigueSpec, type WearSetup } from '../data/wear'
 import { powInt } from './det'
-import { beamOf, type Beam } from './night'
+import { BEAM, type Beam } from './night'
 import { loadShift, tidyLoad, type KitWeights } from './load'
 import { RECOVERY } from '../data/recovery'
 
@@ -87,7 +87,7 @@ export interface BuiltTruck {
   cost: number
   /** Engine peak power (W). */
   power: number
-  /** The lamps for night stages: headlamps plus any light bar and spots (`src/sim/night.ts`). */
+  /** The lamps for night stages: the same on every truck (`BEAM` in `src/sim/night.ts`). */
   beam: Beam
   front: CornerGeometry
   rear: CornerGeometry
@@ -230,7 +230,7 @@ export function buildTruck(input: TruckBuild): BuiltTruck {
   // The load (weight and balance): weight added or taken away, and where the centre of mass ends up.
   const load = b.load ?? { ...STOCK_LOAD }
   // The recovery kit rides where it's carried: a winch on the nose, boards and jack at the back.
-  const shift = loadShift(cls, b.load, partIn(b, 'spares').mass[cls] as number, sprungMass, kitWeights(b))
+  const shift = loadShift(cls, b.load, sprungMass, kitWeights(b))
   const runSprung = sprungMass + shift.dMass
   const a0 = mule.cgToFront
   const r0 = mule.cgToRear
@@ -368,7 +368,7 @@ export function buildTruck(input: TruckBuild): BuiltTruck {
     balance: balanceOf(ride, corners, stockSag, stockLoad, runMass, sprungMass + 2 * (unsprung[0] as number) + 2 * (unsprung[1] as number)),
     cost,
     power: engine.power,
-    beam: beamOf(partIn(b, 'lightBar'), partIn(b, 'spots')),
+    beam: { ...BEAM },
     front: corners[0] as CornerGeometry,
     rear: corners[1] as CornerGeometry,
   }

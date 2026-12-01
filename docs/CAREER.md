@@ -168,16 +168,14 @@ worked out in `src/sim/raidNeeds.ts`, drawn by `src/ui/raidNeeds.ts`):
 | Skid plates or armour | 8 km or more of rock | any guards |
 | A jack or a winch | the same rock, for hang-ups | a jack or a winch |
 | Traction boards or a winch | 40 km or more of snow, for bogging | boards or a winch |
-| Lamps | any stage that runs into the dark | a light bar or spots |
-| Spares (a full kit on a marathon raid) | 4 stages or more | one of each (two of each on a marathon) |
 
 Each row has a chip with a word (Fitted, Not fitted, or From the year it
 comes out for the class) and, when something on sale would do it, a **To
 the part** button that jumps to the slot on the Build tab. It's read
 against the truck on the bench, so it follows you as you swap parts.
-Nothing here changes the sim: studs, guards, lamps, bigger shocks and
-spares already pay off in the ride, the underside, the night and the
-bivouac. The old winter "no studs" warning is now the first row.
+Nothing here changes the sim: studs, guards and bigger shocks already pay
+off in the ride and the underside. (Lamps and spares were rows too until
+v1.42; every truck carries the same ones now, so the card doesn't ask.) The old winter "no studs" warning is now the first row.
 
 ## Money
 

@@ -1,6 +1,6 @@
 // Truck, X-ray or Both (Kelbo asked, 27 November 2026): the remembered pick and its words.
 import { describe, expect, it } from 'vitest'
-import { SEE_THROUGH, TRUCK_LOOKS } from '../src/data/graphics'
+import { ALWAYS_FITTED, SEE_THROUGH, TRUCK_LOOKS } from '../src/data/graphics'
 import { SLOTS } from '../src/data/parts'
 import { t, type StringKey } from '../src/data/strings'
 import { readTruckLook, writeTruckLook } from '../src/ui/truckLook'
@@ -41,7 +41,8 @@ describe('truck, X-ray or both', () => {
   })
 
   it('only takes real slots off with the body, never the suspension', () => {
-    for (const slot of SEE_THROUGH.bodySlots) expect(SLOTS).toContain(slot)
+    // A build slot, or one of the old lamp and spares slots every truck still shows (`ALWAYS_FITTED`).
+    for (const slot of SEE_THROUGH.bodySlots) expect([...SLOTS, ...Object.keys(ALWAYS_FITTED)]).toContain(slot)
     for (const slot of ['dampers', 'springs', 'frontSusp', 'rearSusp', 'frame', 'engine', 'bumpStops', 'antiRoll']) {
       expect(SEE_THROUGH.bodySlots as readonly string[]).not.toContain(slot)
     }

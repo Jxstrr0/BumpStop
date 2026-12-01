@@ -12,7 +12,8 @@
  */
 import { t, tf, type StringKey } from '../data/strings'
 import type { WeatherId } from '../data/weather'
-import { partIn, type BuiltTruck } from '../sim/build'
+import { LAMPS } from '../data/night'
+import type { BuiltTruck } from '../sim/build'
 import type { NightLamps } from '../render/lamps'
 import type { Grime } from '../sim/grime'
 import type { Clip } from '../sim/highlight'
@@ -46,15 +47,13 @@ export interface RaidView {
   works(): boolean
 }
 
-/** The build's lamps, as the 3D draws them (`src/render/lamps.ts`). */
+/** The truck's lamps, as the 3D draws them (`src/render/lamps.ts`): the same roof bar and spots on every truck (`LAMPS`). */
 export function nightLamps(truck: BuiltTruck): NightLamps {
-  const bar = partIn(truck.build, 'lightBar')
-  const spots = partIn(truck.build, 'spots')
   return {
     reach: truck.beam.reach,
     spread: truck.beam.spread,
-    bar: bar.reach > 0 ? { reach: bar.reach, spread: bar.spread } : null,
-    spots: spots.reach > 0 ? { reach: spots.reach, spread: spots.spread } : null,
+    bar: { ...LAMPS.bar },
+    spots: { ...LAMPS.spots },
   }
 }
 

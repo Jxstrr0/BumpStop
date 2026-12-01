@@ -86,7 +86,6 @@ describe('the ground in the weather', () => {
 /** A raid stage with the weather set by hand: turning at `at` metres, or a clear day. */
 function stageWith(raid: 'summerSprint' | 'winterSprint', cls: ClassId, stage: number, kind: WeatherId | null, at = 0, studs = false): { run: StageRun; state: ReturnType<typeof enterRaid> } {
   const b = stockBuild(cls)
-  b.parts.spares = 'lightKit'
   if (studs) b.parts.tires = cls === 'heavy' ? 'studdedPly' : 'studdedRally'
   const state = enterRaid(raid, b, 'gravelAce')
   state.stage = stage
