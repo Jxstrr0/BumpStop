@@ -33,7 +33,7 @@ import {
   UPGRADES, type CalendarEvent, type QuirkId, type Sponsor, type TeamId, type Tier, type UpgradeId,
 } from '../data/career'
 import { KITS, type AxleSettings, type TruckBuild } from '../data/kit'
-import { FIRST_YEAR, LAST_YEAR, PARTS, SLOTS, SPARE_IDS, type SlotId, type SpareId } from '../data/parts'
+import { FIRST_YEAR, LAST_YEAR, PARTS, SLOTS, SPARES_CARRIED, SPARE_IDS, type SlotId, type SpareId } from '../data/parts'
 import { DRIVER_IDS, JOBS, RAID, RAIDS, type DriverId, type PaceId, type RaidId, type Rival, type Season } from '../data/raids'
 import type { ContestId } from '../data/contests'
 import type { StringKey } from '../data/strings'
@@ -481,7 +481,7 @@ export function sellShelf(c: CareerState, cls: ClassId): number {
   return sum
 }
 
-/** Put parts on a class's shelf (free parts like "no spares" aren't worth keeping) and take the ones fitted off it. */
+/** Put parts on a class's shelf (free parts like "no guards" aren't worth keeping) and take the ones fitted off it. */
 function restock(c: CareerState, cls: ClassId, off: readonly string[], on: readonly string[]): void {
   const list = (c.shelf?.[cls] ?? []).filter((id) => !on.includes(id))
   for (const id of off) {
@@ -782,8 +782,8 @@ export function repairBill(c: CareerState, state: RaidState): { repairs: number;
   // Dents under the truck left at the end (underside hits): the bivouac job that fixes each.
   const fix = { sump: 'weldSump', diff: 'sealDiff', tank: 'patchTank' } as const
   for (const part of UNDER_PARTS) repairs += (state.under[part] ?? 0) * JOBS[fix[part]].cost * CLASS_MONEY[cls]
-  const carried = partIn(b, 'spares').carries
-  // The parts truck's spares are restocked too.
+  // The spares used are restocked: every truck's own (`SPARES_CARRIED`) and the parts truck's.
+  const carried = SPARES_CARRIED
   const more = state.entry.extraSpares
   let spares = 0
   for (const s of SPARE_IDS) spares += Math.max(0, carried[s] + (more?.[s] ?? 0) - state.spares[s]) * SPARE_PRICE[s] * CLASS_MONEY[cls]

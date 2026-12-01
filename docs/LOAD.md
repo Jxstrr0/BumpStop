@@ -8,8 +8,11 @@ Tune (`src/ui/loadBlock.ts`).
 
 ## The idea
 
-The spares kit and the tools have to ride somewhere, and the tank doesn't
-have to be full. Where the weight sits decides which wheels carry it:
+The tools have to ride somewhere, and the tank doesn't have to be full.
+(Until v1.42 the spares kit could be placed too; since the Spares slot came
+off the build screen every truck carries the same spares, weighing nothing
+on the build, so only the tools are placed. An old save's spares spot is
+dropped.) Where the weight sits decides which wheels carry it:
 
 - **Front or back:** weight at one end makes that end sit lower, so it has
   less bump travel before the bump stop, and the other end rides higher.
@@ -42,7 +45,7 @@ The class's weight window still weighs the truck as built, with a full tank
 ## The stock load drives exactly as before
 
 Every part's weight was already counted at the centre of mass. The stock
-load is the spares kit and the tools **behind the cab** (right over the
+load is the tools **behind the cab** (right over the
 centre of mass) and a **full tank**, so a build with no load, or the stock
 load, gives the same ride setup to the last digit. Every balance test passes
 unchanged. Saves and build codes from before have no load, which reads as

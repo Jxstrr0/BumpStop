@@ -7,10 +7,12 @@
  * each winter raid has one stage that finishes in the dark. Summer raids
  * run under the midnight sun, so they have none.
  *
- * In the dark two things change, both from the lamps on the truck: the
- * truck's own headlamps, plus a light bar and spot lamps if it has them
- * (`LightPart` in `src/data/parts.ts`). The beam is the longest reach and the
- * widest spread of everything fitted.
+ * In the dark two things change, both from the lamps on the truck. Every
+ * truck carries the same set (`LAMPS`): its own headlamps, a halogen bar on
+ * the roof and a pair of halogen spots. (They were build slots once; Kelbo
+ * took them off the build screen on 1 December 2026, so there's nothing to
+ * buy or weigh.) The beam is the longest reach and the widest spread of the
+ * three.
  *
  * 1. **The driver only goes as fast as the lamps let them stop.** At speed
  *    `v` the truck needs `v × reaction + v² ÷ (2 × braking)` metres to stop,
@@ -27,9 +29,8 @@
  *    speed: the ride sim gets it as a real dip in the road (`RUT_SHAPE`), so
  *    the hit, the heat and the wear come out of the physics like any bump.
  *
- * The lamps draw power from the engine at night (`LightPart.draw`), and
- * they weigh something all the time. The rivals have decent lamps of their
- * era: the dark doesn't slow them, but they get into a little more trouble.
+ * The rivals have decent lamps of their era too: the dark doesn't slow
+ * them, but they get into a little more trouble.
  */
 import type { GroundId } from './ground'
 
@@ -39,6 +40,19 @@ export const HEADLAMPS = {
   reach: 60,
   /** Share of the road and the corners they light. */
   spread: 0.35,
+}
+
+/**
+ * The lamps every truck carries on top of its headlamps (1 December 2026):
+ * a halogen bar on the roof, wide but not far, and a pair of halogen spots
+ * on the bull bar, far but narrow. Period lamps for 1985 that still do the
+ * job in 2025. Same set, free and weightless, on every truck.
+ */
+export const LAMPS = {
+  /** The roof bar: lights most of the road and into the corners. */
+  bar: { reach: 110, spread: 0.75 },
+  /** The spots: a narrow beam a long way down the road. */
+  spots: { reach: 190, spread: 0.3 },
 }
 
 export const NIGHT = {

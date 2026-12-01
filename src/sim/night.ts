@@ -7,28 +7,22 @@
  * use it; the det.ts versions are only for sin, exp and friends.
  */
 import { GROUND, type GroundId } from '../data/ground'
-import { HEADLAMPS, NIGHT, RUTS_PER_KM } from '../data/night'
-import type { LightPart } from '../data/parts'
+import { HEADLAMPS, LAMPS, NIGHT, RUTS_PER_KM } from '../data/night'
 import type { RaidStage } from '../data/raids'
 import { SIM } from '../data/ride'
 
 /** The truck's lamps, all together. */
 export interface Beam {
-  /** The furthest anything fitted lights well enough to brake for (m). */
+  /** The furthest any of them lights well enough to brake for (m). */
   reach: number
-  /** The widest share of the road and corners anything fitted lights (0 to 1). */
+  /** The widest share of the road and corners any of them lights (0 to 1). */
   spread: number
-  /** Electric power they draw at night (W). */
-  draw: number
 }
 
-/** The headlamps plus a light bar and spots (either may be "none"). */
-export function beamOf(bar: LightPart, spots: LightPart): Beam {
-  return {
-    reach: Math.max(HEADLAMPS.reach, bar.reach, spots.reach),
-    spread: Math.max(HEADLAMPS.spread, bar.spread, spots.spread),
-    draw: bar.draw + spots.draw,
-  }
+/** Every truck's beam: the headlamps plus the roof bar and spots every truck carries (`LAMPS`). */
+export const BEAM: Readonly<Beam> = {
+  reach: Math.max(HEADLAMPS.reach, LAMPS.bar.reach, LAMPS.spots.reach),
+  spread: Math.max(HEADLAMPS.spread, LAMPS.bar.spread, LAMPS.spots.spread),
 }
 
 /** Hardest the truck can brake here (m/s²): the tire grip (studs or not, and any weather) times gravity times `brakeShare`. */

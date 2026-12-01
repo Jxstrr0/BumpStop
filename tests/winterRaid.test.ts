@@ -19,7 +19,6 @@ const KMH = 1 / 3.6
 function truckOn(cls: ClassId, tires: string) {
   const b = stockBuild(cls)
   b.parts.tires = tires
-  b.parts.spares = 'lightKit'
   return b
 }
 

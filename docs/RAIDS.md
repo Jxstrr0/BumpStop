@@ -158,9 +158,11 @@ finale's rest day at halfway (plan PR 13). Every part 5% worn or more gets jobs:
 | Weld and gusset the frame | 3 | | 40% |
 
 Hours are times 1.5 on a heavy truck and 0.8 on a side-by-side. One job
-per part per night. Spares come from the spares kit (`carries` on each
-spares part in `src/data/parts.ts`): none, one of each, or two of each.
-They are used up through the raid, at the roadside and at the bivouac.
+per part per night. Every truck carries the same spares: a tire, a shock
+and a CV joint (`SPARES_CARRIED` in `src/data/parts.ts`, since v1.42; before
+that a build slot chose none, one of each or two of each), plus any the
+parts truck brings. They are used up through the raid, at the roadside and
+at the bivouac, and restocked at the garage's cost after it.
 
 Some nights are **marathon nights** with no crew at all (since 1.37): the
 driver works alone for four hours with only what's on board. See

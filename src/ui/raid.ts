@@ -34,7 +34,7 @@ import { getRadio } from '../audio/radio'
 import { CLASSES } from '../data/classes'
 import type { RadioLine } from '../data/radio'
 import type { GroundId } from '../data/ground'
-import { SPARE_IDS, type SpareId } from '../data/parts'
+import { SPARES_CARRIED, SPARE_IDS, type SpareId } from '../data/parts'
 import { DRIVER_IDS, DRIVERS, FREE_RAID_IDS, JOBS, PACES, RAID, RAIDS, RIVALS, type DriverId, type PaceId, type RaidId, type Rival } from '../data/raids'
 import { t, tf, type StringKey } from '../data/strings'
 import { COND_PARTS, type CondPart } from '../data/condition'
@@ -455,13 +455,12 @@ export function raidPanel(store: BuildStore, saves?: RaidSaves, career?: RaidCar
 
     const truck = store.truck()
     const cls = CLASSES.find((c) => c.id === store.cls())!
-    const carries = partIn(truck.build, 'spares').carries
     const truckLines = el('div')
     truckLines.append(
       el('p', 'small', tf('raidUi.truckLine', { cls: t(cls.name).toLowerCase() })),
-      el('p', 'small', tf('raidUi.sparesLine', { list: sparesList({ ...carries }) })),
+      // Every truck carries the same spares (the Spares slot came off the build screen, 1 December 2026).
+      el('p', 'small', tf('raidUi.sparesLine', { list: sparesList({ ...SPARES_CARRIED }) })),
     )
-    if (SPARE_IDS.every((s) => carries[s] === 0)) truckLines.append(el('p', 'small warm-text', t('raidUi.noSparesWarn')))
     const problems = checkBuild(truck.build, store.rules())
     const enter = button(t('raidUi.enter'), 'btn start-btn')
     if (problems.length) {
@@ -671,6 +670,7 @@ export function raidPanel(store: BuildStore, saves?: RaidSaves, career?: RaidCar
     }
 
     // After dark: how far the lamps reach, what that does to the speed, and how many ruts they should show.
+    // Every truck has the same lamps, so the pace call is the one thing to change here.
     const nightBox = el('div')
     const outlook = nightOutlook(spec, wornTruck(truck, s.cond), s.entry.driver, 'steady')
     if (outlook) {
@@ -686,8 +686,6 @@ export function raidPanel(store: BuildStore, saves?: RaidSaves, career?: RaidCar
         tf('raidUi.nightRuts', { ruts: num(outlook.ruts), seen: num(outlook.seen) }), ' ',
         el('span', `chip ${band}`, BAND_WORD[band]),
       )
-      const lampsJump = button(t('raidUi.toLights'), 'btn small-btn')
-      lampsJump.addEventListener('click', () => jumpTo({ kind: 'slot', slot: 'lightBar' }))
       nightBox.append(
         el('h4', 'raid-sub', t('raidUi.nightHead')),
         el('p', 'readout-line', outlook.dark <= 0 ? tf('raidUi.nightAll', { dark: darkKmNow }) : tf('raidUi.nightFrom', { km: num(outlook.dark / 1000), dark: darkKmNow })),
@@ -697,7 +695,6 @@ export function raidPanel(store: BuildStore, saves?: RaidSaves, career?: RaidCar
           : tf('raidUi.nightFast', { pace: t('pace.steady').toLowerCase() })),
         ruts,
         el('p', 'small', t('raidUi.nightNote')),
-        lampsJump,
       )
     }
 
@@ -1211,16 +1208,12 @@ export function raidPanel(store: BuildStore, saves?: RaidSaves, career?: RaidCar
       if (r?.driver) lines.append(el('p', 'small warm-text', tf('raidUi.dustBump', { driver: t(r.driver), who: teamAndNumber(r), spray })))
     }
     if (bumped.length && rec.paces.includes('push')) lines.append(el('p', 'small', t('raidUi.dustPush')))
-    // Night: what the lamps showed, and the way to the lamps if ruts came up unseen.
+    // Night: what the lamps showed.
     const nt = rec.night
     if (nt) {
       const unseen = Math.round(nt.unseen)
-      if (unseen >= 1) {
-        lines.append(el('p', 'small warm-text', tf('raidUi.resNight', { seen: num(nt.seen), unseen: num(unseen) })))
-        const jump = button(t('raidUi.toLights'), 'btn small-btn')
-        jump.addEventListener('click', () => jumpTo({ kind: 'slot', slot: 'lightBar' }))
-        lines.append(jump)
-      } else lines.append(el('p', 'small cool-text', tf('raidUi.resNightClean', { seen: num(nt.seen) })))
+      if (unseen >= 1) lines.append(el('p', 'small warm-text', tf('raidUi.resNight', { seen: num(nt.seen), unseen: num(unseen) })))
+      else lines.append(el('p', 'small cool-text', tf('raidUi.resNightClean', { seen: num(nt.seen) })))
     }
     // Underside hits: what the guards took, what the leaks cost, and where to fix it for next time.
     const guards = guardWords(raidTruck(s))

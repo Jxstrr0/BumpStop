@@ -367,7 +367,6 @@ input[type='range'] {
  */
 .load > summary .chip { font-size: 12px; text-transform: none; vertical-align: middle; }
 .load-place-head { margin: 4px 0 6px; }
-.load-pick { margin: 0 0 8px; }
 .load-wrap { display: grid; grid-template-columns: 1fr minmax(150px, 190px) 1fr; gap: 6px; margin: 4px 0 14px; }
 .load-map {
   display: flex;
@@ -399,7 +398,7 @@ input[type='range'] {
 }
 .load-cell[aria-pressed='true'] { border: 2px solid var(--accent-text); box-shadow: inset 0 0 0 2px var(--accent); }
 .load-tag { font: 600 10px/1.2 var(--mono); padding: 1px 4px; border-radius: 999px; border: 1.5px solid var(--ink); background: var(--panel); }
-.load-tag-spares { background: var(--accent); color: var(--on-accent); border-color: var(--accent); }
+.load-tag-tools { background: var(--accent); color: var(--on-accent); border-color: var(--accent); }
 .load-tank {
   position: absolute;
   z-index: 0;

@@ -35,7 +35,7 @@
  */
 import * as THREE from 'three'
 import type { ClassId } from '../data/classes'
-import { SEE_THROUGH, type TruckLook } from '../data/graphics'
+import { ALWAYS_FITTED, SEE_THROUGH, type TruckLook } from '../data/graphics'
 import { DENT_PLACES } from '../data/grime'
 import { KITS } from '../data/kit'
 import type { SlotId } from '../data/parts'
@@ -298,7 +298,8 @@ export class TruckModel {
   /** Show the build's own parts and hide the rest, and hang the shocks on the suspension's own mounts. */
   fit(parts: FittedParts): void {
     for (const f of this.fits) {
-      const part = parts[f.slot as SlotId]
+      // A build slot's own part, or the lamps and spares every truck carries (`ALWAYS_FITTED`).
+      const part = parts[f.slot as SlotId] ?? ALWAYS_FITTED[f.slot]
       f.node.visible = part !== undefined && f.parts.includes(part)
     }
     this.fitted = new Set(this.fits.filter((f) => f.node.visible).map((f) => f.node))

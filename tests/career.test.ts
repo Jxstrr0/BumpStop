@@ -7,7 +7,7 @@ import { describe, expect, it } from 'vitest'
 import { CALENDAR, CAREER, CLASS_MONEY, DRIVER_TERMS, QUIRKS, SPARE_PRICE, TEAMS, TIERS, UPGRADES } from '../src/data/career'
 import { CLASSES } from '../src/data/classes'
 import type { TruckBuild } from '../src/data/kit'
-import { SLOTS } from '../src/data/parts'
+import { SLOTS, SPARES_CARRIED } from '../src/data/parts'
 import { RAID, RAIDS, type RaidId } from '../src/data/raids'
 import { SAVE } from '../src/data/save'
 import { readSave, newSave } from '../src/persist/save'
@@ -548,7 +548,7 @@ describe('the shop', () => {
     c.money = 1_000_000
     c.rep = 1000
     buyTruck(c, 'light4x4')
-    const carries = partIn(c.own!, 'spares').carries
+    const carries = SPARES_CARRIED
     // Without them a raid is as it always was.
     const before = enterOwn(c, 'veteran')
     expect(before.entry.extraSpares).toBeUndefined()
@@ -670,11 +670,10 @@ describe('the career in the save (format 2)', () => {
 })
 
 describe('career raids get the truck home', () => {
-  // The balance check for the career's new raids: a stock truck with a
-  // light spares kit, Steady all the way, is never towed in.
+  // The balance check for the career's new raids: a stock truck with the
+  // spares every truck carries, Steady all the way, is never towed in.
   const check = (raid: RaidId, cls: 'light4x4' | 'heavy' | 'sxs') => {
     const b = stockBuild(cls)
-    b.parts.spares = 'lightKit'
     const state = enterRaid(raid, b, 'veteran')
     driveAuto(state)
     expect(state.results.filter((r) => r.late).length, `${raid} ${cls}`).toBe(0)

@@ -803,14 +803,14 @@ export function contestPanel(store: BuildStore, career?: EventCareer): HTMLEleme
 const EVENT_FUEL = 0.25
 
 /**
- * What a truck carries to a one-day event that only slows it down: the spares and recovery kits, the lamps
- * (the events run by day), fuel past a quarter tank, and studs on summer ground. Lines for the result card,
+ * What a truck carries to a one-day event that only slows it down: the recovery kit, fuel past a quarter
+ * tank, and studs on summer ground. (Lamps and spares come free and weigh nothing on the build since 1.42.) Lines for the result card,
  * none when there's nothing worth saying.
  */
 export function deadWeightLines(b: TruckBuild, c: Contest): string[] {
   const items: string[] = []
   let kg = 0
-  for (const slot of ['spares', 'recovery', 'lightBar', 'spots'] as const) {
+  for (const slot of ['recovery'] as const) {
     const p = partIn(b, slot)
     const m = p.mass[b.cls] ?? 0
     if (m >= 1) {
