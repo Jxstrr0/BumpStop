@@ -1255,8 +1255,10 @@ body.photo-open .tabs { display: none; }
 }
 /* Photo mode opens out of this box, so the box goes on top with it. */
 body.photo-open .live.full { z-index: 950; }
-/* The page behind stays put while the run has the screen (only while the Test tab is the one showing). */
-body:has(.tab-page:not([hidden]) .live.full) { overflow: hidden; }
+/* The page behind stays put while the run has the screen, only while its own
+   tab is showing. `tabs.ts` sets `page-held` on <html>; a CSS :has() rule
+   here didn't let go on the iPhone after leaving the Test tab (v1.40.1.0). */
+html.page-held, html.page-held body { overflow: hidden; }
 .live.full .traces { display: none; }
 /* The numbers' own boxes drop away, so each piece can take its place round the edge. */
 .live.full .live-hud,

@@ -135,6 +135,8 @@ export function makeTabs(app: HTMLElement, pages: Record<TabId, HTMLElement[]>):
     }
     current = id
     writeTab(id)
+    // Let go of the page first if the run that held it is on the tab we just left.
+    document.documentElement.classList.toggle('page-held', app.querySelector(`#tab-${id} .live.full`) !== null)
     // Back where the player left this tab (the top the first time).
     window.scrollTo(0, scrolled.get(id) ?? 0)
   }
@@ -149,7 +151,20 @@ export function makeTabs(app: HTMLElement, pages: Record<TabId, HTMLElement[]>):
     }
   })
 
+  // A full-page 3D run (test track, one-day event or raid stage) holds the
+  // page still behind it, but only while its own tab is the one showing.
+  // This used to be a CSS `body:has(...)` rule, but some phone browsers
+  // (Safari on the iPhone) didn't notice when the tab changed, so the page
+  // stayed frozen after going from Test back to Build (Kelbo, 1 Dec 2026).
+  // Now the game checks whenever a tab, a run's size or a screen changes.
+  const holdPage = (): void => {
+    const held = app.querySelector('.tab-page:not([hidden]) .live.full') !== null
+    document.documentElement.classList.toggle('page-held', held)
+  }
+  new MutationObserver(holdPage).observe(app, { subtree: true, childList: true, attributes: true, attributeFilter: ['class', 'hidden'] })
+
   show(readTab())
+  holdPage()
   return { bar, show }
 }
 
