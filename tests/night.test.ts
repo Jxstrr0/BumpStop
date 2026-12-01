@@ -1,56 +1,36 @@
 /**
- * Night stages (Kelbo, 27 November 2026): lamps you can buy, the speed the
- * beam allows, hidden ruts that only show up inside it, and the raid stages
- * that run into the dark.
+ * Night stages (Kelbo, 27 November 2026): the speed the beam allows, hidden
+ * ruts that only show up inside it, and the raid stages that run into the
+ * dark. Since 1 December 2026 every truck carries the same lamps (the light
+ * bar and spot lamps slots came off the build screen).
  */
 import { describe, expect, it } from 'vitest'
-import { HEADLAMPS, RUTS_PER_KM } from '../src/data/night'
-import { PARTS, type LightPart } from '../src/data/parts'
+import { HEADLAMPS, LAMPS, RUTS_PER_KM } from '../src/data/night'
 import { RAIDS } from '../src/data/raids'
 import { CLEAR } from '../src/data/weather'
 import { buildTruck, stockBuild } from '../src/sim/build'
 import { buildProfile } from '../src/sim/ground'
-import { beamOf, braking, darkFrom, sightSpeed, stopDistance, unseenShare } from '../src/sim/night'
+import { BEAM, braking, darkFrom, sightSpeed, stopDistance, unseenShare } from '../src/sim/night'
 import { driveStage, enterRaid, finishStage, nightOutlook, raidTruck, startStage, type RaidState, type StageRecord } from '../src/sim/raid'
 import { Rng } from '../src/sim/rng'
 import { readSave, newSave } from '../src/persist/save'
 
-const lamp = (id: string) => PARTS.find((p) => p.id === id) as LightPart
-
 describe('the lamps', () => {
-  it('every truck starts with its headlamps only, so stock builds are unchanged', () => {
+  it('every truck carries the same lamps, and they are not a build slot any more', () => {
     for (const cls of ['light4x4', 'heavy', 'sxs'] as const) {
       const b = stockBuild(cls)
-      expect(b.parts.lightBar).toBe('noLightBar')
-      expect(b.parts.spots).toBe('noSpots')
-      expect(buildTruck(b).beam).toEqual({ reach: HEADLAMPS.reach, spread: HEADLAMPS.spread, draw: 0 })
+      expect(Object.keys(b.parts)).not.toContain('lightBar')
+      expect(Object.keys(b.parts)).not.toContain('spots')
+      expect(buildTruck(b).beam).toEqual(BEAM)
     }
   })
 
-  it('a bar lights wide, spots reach far, and the beam takes the best of each', () => {
-    const bar = lamp('halogenBar')
-    const spots = lamp('halogenSpots')
-    expect(bar.spread).toBeGreaterThan(spots.spread)
-    expect(spots.reach).toBeGreaterThan(bar.reach)
-    expect(beamOf(bar, spots)).toEqual({ reach: spots.reach, spread: bar.spread, draw: bar.draw + spots.draw })
-  })
-
-  it('newer lamps reach further and draw less, and every lamp weighs something', () => {
-    expect(lamp('ledBar').reach).toBeGreaterThan(lamp('halogenBar').reach)
-    expect(lamp('ledBar').draw).toBeLessThan(lamp('halogenBar').draw)
-    expect(lamp('hidSpots').reach).toBeGreaterThan(lamp('halogenSpots').reach)
-    expect(lamp('ledSpots').reach).toBeGreaterThan(lamp('hidSpots').reach)
-    for (const p of PARTS.filter((x) => (x.slot === 'lightBar' || x.slot === 'spots') && (x as LightPart).reach > 0)) {
-      for (const cls of ['light4x4', 'heavy', 'sxs'] as const) expect(p.mass[cls], `${p.id} ${cls}`).toBeGreaterThan(0)
-    }
-  })
-
-  it('fitting lamps adds their weight to the truck', () => {
-    const b = stockBuild('light4x4')
-    const before = buildTruck(b).mass
-    b.parts.lightBar = 'halogenBar'
-    b.parts.spots = 'halogenSpots'
-    expect(buildTruck(b).mass).toBe(before + (lamp('halogenBar').mass.light4x4 as number) + (lamp('halogenSpots').mass.light4x4 as number))
+  it('the bar lights wide, the spots reach far, and the beam takes the best of each', () => {
+    expect(LAMPS.bar.spread).toBeGreaterThan(LAMPS.spots.spread)
+    expect(LAMPS.spots.reach).toBeGreaterThan(LAMPS.bar.reach)
+    expect(BEAM).toEqual({ reach: LAMPS.spots.reach, spread: LAMPS.bar.spread })
+    expect(BEAM.reach).toBeGreaterThan(HEADLAMPS.reach)
+    expect(BEAM.spread).toBeGreaterThan(HEADLAMPS.spread)
   })
 })
 
@@ -75,8 +55,8 @@ describe('seeing in the dark', () => {
 
   it('a wider beam shows more ruts, and so does slowing down', () => {
     const brake = braking('rough', false)
-    const head = beamOf(lamp('noLightBar'), lamp('noSpots'))
-    const bar = beamOf(lamp('halogenBar'), lamp('noSpots'))
+    const head = { reach: HEADLAMPS.reach, spread: HEADLAMPS.spread }
+    const bar = BEAM
     expect(unseenShare(bar, 15, brake)).toBeLessThan(unseenShare(head, 15, brake))
     // Too fast to stop in the beam: even the ruts in it come too late.
     expect(unseenShare(head, 30, brake)).toBeGreaterThan(unseenShare(head, 15, brake))
@@ -125,26 +105,20 @@ describe('night stages in the raids', () => {
     }
   })
 
-  it('the morning roadbook shows what headlamps cost on the big lake, and what lamps buy back', () => {
+  it('the morning roadbook says what the dark costs on the big lake', () => {
     const spec = RAIDS.winterSprint.stages[2]!
-    const stock = buildTruck({ ...stockBuild('light4x4'), parts: { ...stockBuild('light4x4').parts, tires: 'studdedRally' } })
-    const lit = buildTruck({ ...stock.build, parts: { ...stock.build.parts, lightBar: 'halogenBar', spots: 'halogenSpots' } })
-    const a = nightOutlook(spec, stock, 'gravelAce', 'steady')!
-    const b = nightOutlook(spec, lit, 'gravelAce', 'steady')!
-    expect(a.lost).toBeGreaterThan(5 * 60)
-    expect(a.slowed.some((x) => x.ground === 'ice')).toBe(true)
-    expect(b.lost).toBeLessThan(a.lost / 5)
-    expect(b.seen).toBeGreaterThan(a.seen * 1.8)
-    expect(a.ruts).toBeCloseTo(b.ruts, 6)
-    expect(nightOutlook(RAIDS.winterSprint.stages[0]!, stock, 'gravelAce', 'steady')).toBeNull()
+    const truck = buildTruck(stockBuild('light4x4'))
+    const o = nightOutlook(spec, truck, 'gravelAce', 'steady')!
+    // The lamps reach far enough for the lake, but the ruts off to the sides still come up unseen.
+    expect(o.ruts).toBeGreaterThan(10)
+    expect(o.seen).toBeCloseTo(o.ruts * BEAM.spread, 6)
+    expect(nightOutlook(RAIDS.winterSprint.stages[0]!, truck, 'gravelAce', 'steady')).toBeNull()
   })
 
-  /** Drive the Winter Sprint's big-lake stage (it gets dark halfway) with these lamps. */
-  function bigLake(lightBar: string, spots: string): StageRecord {
+  /** Drive the Winter Sprint's big-lake stage (it gets dark halfway). */
+  function bigLake(): StageRecord {
     const b = stockBuild('light4x4')
     b.parts.tires = 'studdedRally'
-    b.parts.lightBar = lightBar
-    b.parts.spots = spots
     const state: RaidState = enterRaid('winterSprint', b, 'gravelAce')
     state.stage = 2
     const run = startStage(state, raidTruck(state), 'steady')
@@ -152,14 +126,12 @@ describe('night stages in the raids', () => {
     return finishStage(state, run)
   }
 
-  it('in the dark, lamps make the stage quicker and show the driver more of the ruts', () => {
-    const head = bigLake('noLightBar', 'noSpots')
-    const lit = bigLake('halogenBar', 'halogenSpots')
-    expect(head.night).toBeDefined()
-    expect(head.night!.dark).toBeCloseTo(darkFrom(RAIDS.winterSprint.stages[2]!)!, 6)
-    expect(lit.night!.unseen).toBeLessThan(head.night!.unseen / 2)
-    expect(lit.night!.seen + lit.night!.unseen).toBeCloseTo(head.night!.seen + head.night!.unseen, 0)
-    expect(lit.time).toBeLessThan(head.time - 5 * 60)
+  it('in the dark, the lamps show the driver most of the ruts, and the rest are hit', () => {
+    const rec = bigLake()
+    expect(rec.night).toBeDefined()
+    expect(rec.night!.dark).toBeCloseTo(darkFrom(RAIDS.winterSprint.stages[2]!)!, 6)
+    expect(rec.night!.unseen).toBeGreaterThan(0)
+    expect(rec.night!.seen).toBeGreaterThan(rec.night!.unseen)
     // About as many ruts as the ground in the dark holds.
     const spec = RAIDS.winterSprint.stages[2]!
     const dark = darkFrom(spec)!
@@ -170,7 +142,7 @@ describe('night stages in the raids', () => {
       pos += s.km * 1000
       if (pos > from) expected += (RUTS_PER_KM[s.ground] * (pos - from)) / 1000
     }
-    expect(head.night!.seen + head.night!.unseen).toBeGreaterThan(expected * 0.8)
+    expect(rec.night!.seen + rec.night!.unseen).toBeGreaterThan(expected * 0.8)
   }, 120_000)
 
   it('a daytime stage keeps no night record, and a save keeps a night one', () => {
@@ -186,12 +158,19 @@ describe('night stages in the raids', () => {
     expect(back.raid?.results[0]?.night).toEqual({ dark: 50_000, seen: 12.5, unseen: 4.25 })
   }, 60_000)
 
-  it('an old build without lamps loads with none fitted', () => {
-    const save = newSave() as unknown as { builds: Record<string, { parts: Record<string, string> }> }
-    delete save.builds.light4x4!.parts.lightBar
-    delete save.builds.light4x4!.parts.spots
+  it('an old build with lamps and spares fitted still loads, without them', () => {
+    const save = newSave() as unknown as { builds: Record<string, { parts: Record<string, string>; load?: Record<string, unknown> }> }
+    const old = save.builds.light4x4!
+    old.parts.lightBar = 'ledBar'
+    old.parts.spots = 'hidSpots'
+    old.parts.spares = 'fullKit'
+    old.load = { spares: 'rear-left', tools: 'front-centre', fuel: 0.5 }
     const back = readSave(JSON.parse(JSON.stringify(save)))
-    expect(back.builds.light4x4.parts.lightBar).toBe('noLightBar')
-    expect(back.builds.light4x4.parts.spots).toBe('noSpots')
+    const parts = back.builds.light4x4.parts as Record<string, string>
+    expect(parts.lightBar).toBeUndefined()
+    expect(parts.spots).toBeUndefined()
+    expect(parts.spares).toBeUndefined()
+    expect(back.builds.light4x4.load).toEqual({ tools: 'front-centre', fuel: 0.5 })
+    expect(buildTruck(back.builds.light4x4).beam).toEqual(BEAM)
   })
 })

@@ -17,14 +17,14 @@ import { flatRoad } from './helpers/flat'
 
 const AIR = fromCelsius(20)
 
-function loaded(cls: ClassId, load: Partial<TruckLoad>, kit = 'fullKit'): TruckBuild {
+function loaded(cls: ClassId, load: Partial<TruckLoad>): TruckBuild {
   const b = stockBuild(cls)
-  return { ...b, parts: { ...b.parts, spares: kit }, load: { ...STOCK_LOAD, ...load } }
+  return { ...b, load: { ...STOCK_LOAD, ...load } }
 }
 
 describe('weight and balance', () => {
   it.each(CLASSES)('$id with the stock load drives exactly as a build with no load', (c) => {
-    const bare = { ...stockBuild(c.id), parts: { ...stockBuild(c.id).parts, spares: 'fullKit' } }
+    const bare = stockBuild(c.id)
     const plain = buildTruck(bare)
     const stock = buildTruck({ ...bare, load: { ...STOCK_LOAD } })
     expect(stock.ride).toEqual(plain.ride)
@@ -33,9 +33,9 @@ describe('weight and balance', () => {
     expect(stock.balance.roll).toBe(0)
   })
 
-  it.each(CLASSES)('$id: spares on the tail sit the rear down and the nose up', (c) => {
+  it.each(CLASSES)('$id: tools on the tail sit the rear down and the nose up', (c) => {
     const mid = buildTruck(loaded(c.id, {}))
-    const tail = buildTruck(loaded(c.id, { spares: 'rear-centre' }))
+    const tail = buildTruck(loaded(c.id, { tools: 'rear-centre' }))
     expect(tail.rear.sag).toBeGreaterThan(mid.rear.sag)
     expect(tail.front.sag).toBeLessThan(mid.front.sag)
     expect(tail.rear.bumpTravel).toBeLessThan(mid.rear.bumpTravel)
@@ -47,7 +47,7 @@ describe('weight and balance', () => {
   })
 
   it.each(CLASSES)('$id: tools on the left lean it left, so the left corners have less bump travel', (c) => {
-    const t = buildTruck(loaded(c.id, { tools: 'mid-left', spares: 'mid-left' }))
+    const t = buildTruck(loaded(c.id, { tools: 'mid-left' }))
     expect(t.ride.cgLeft).toBeGreaterThan(0)
     expect(t.balance.roll).toBeLessThan(0) // left side down
     expect(t.balance.left).toBeGreaterThan(0.5)
@@ -64,7 +64,7 @@ describe('weight and balance', () => {
   })
 
   it.each(CLASSES)('$id sits still at rest on flat ground with a lopsided load', (c) => {
-    const t = buildTruck(loaded(c.id, { spares: 'rear-right', tools: 'front-left', fuel: 0.25 }))
+    const t = buildTruck(loaded(c.id, { tools: 'front-left', fuel: 0.25 }))
     const p = rideParams(t.ride)
     const s = restingState(AIR)
     const road = flatRoad()
@@ -77,7 +77,7 @@ describe('weight and balance', () => {
   })
 
   it('keeps its energy with the dampers off when leaning', () => {
-    const t = buildTruck(loaded('light4x4', { tools: 'rear-left', spares: 'rear-left' }))
+    const t = buildTruck(loaded('light4x4', { tools: 'rear-left' }))
     const setup = structuredClone(t.ride)
     for (const ax of [setup.front, setup.rear]) {
       ax.damper = { ...ax.damper, compLow: 0, compHigh: 0, rebLow: 0, rebHigh: 0 }
@@ -122,7 +122,7 @@ describe('weight and balance', () => {
 
   it('a raid stage on a quarter tank stops for fuel; on a full one it does not', () => {
     const run = (fuel: number) => {
-      const state = enterRaid('summerSprint', loaded('light4x4', { fuel }, 'lightKit'), 'veteran')
+      const state = enterRaid('summerSprint', loaded('light4x4', { fuel }), 'veteran')
       const r = startStage(state, raidTruck(state), 'steady')
       driveStage(state, r, ['steady', 'steady', 'steady'])
       return { r, km: stageKm(RAIDS.summerSprint.stages[0]!) }
@@ -143,9 +143,9 @@ describe('weight and balance', () => {
   })
 
   it('loadShift is zero for the stock load and keeps the centre where the weights balance', () => {
-    expect(loadShift('heavy', undefined, 500, 7000)).toEqual({ dMass: 0, dx: 0, dy: 0, dPitch: 0, dRoll: 0 })
-    const s = loadShift('heavy', { ...STOCK_LOAD, spares: 'front-centre' }, 500, 7000)
-    expect(s.dx).toBeCloseTo((500 * CLASS_LOAD.heavy.rowX.front) / 7000, 9)
+    expect(loadShift('heavy', undefined, 7000)).toEqual({ dMass: 0, dx: 0, dy: 0, dPitch: 0, dRoll: 0 })
+    const s = loadShift('heavy', { ...STOCK_LOAD, tools: 'front-centre' }, 7000)
+    expect(s.dx).toBeCloseTo((CLASS_LOAD.heavy.tools * CLASS_LOAD.heavy.rowX.front) / 7000, 9)
     expect(s.dy).toBe(0)
   })
 })
@@ -157,24 +157,29 @@ describe('saves keep the load', () => {
   })
 
   it('a build with a load reads back the same', () => {
-    const b = loaded('sxs', { spares: 'rear-left', tools: 'front-right', fuel: 0.75 })
+    const b = loaded('sxs', { tools: 'front-right', fuel: 0.75 })
     expect(readBuild(JSON.parse(JSON.stringify(b)))).toEqual(tidyBuild(b))
   })
 
   it('a load with junk in it goes back to stock where it has to', () => {
-    const raw = { ...stockBuild('heavy'), load: { spares: 'roof', tools: 'rear-left', fuel: 0.6 } }
+    const raw = { ...stockBuild('heavy'), load: { tools: 'roof', fuel: 0.6 } }
     const b = readBuild(JSON.parse(JSON.stringify(raw)))
-    expect(b.load).toEqual({ spares: STOCK_LOAD.spares, tools: 'rear-left', fuel: 0.5 })
+    expect(b.load).toEqual({ tools: STOCK_LOAD.tools, fuel: 0.5 })
     expect(SPOT_IDS).toContain(b.load!.tools)
+  })
+
+  it('an old save\'s spares spot (before the Spares slot came off, 1 December 2026) is dropped', () => {
+    const raw = { ...stockBuild('light4x4'), load: { spares: 'rear-left', tools: 'front-right', fuel: 1 } }
+    expect(readBuild(JSON.parse(JSON.stringify(raw))).load).toEqual({ tools: 'front-right', fuel: 1 })
   })
 })
 
 describe('the Load section reads the balance', () => {
   it('calls the stock load even, and names a tail-heavy or leaning load', () => {
     expect(balanceChip(buildTruck(loaded('light4x4', {}))).word).toBe('load.chipEven')
-    expect(balanceChip(buildTruck(loaded('light4x4', { spares: 'rear-centre' }))).word).toBe('load.chipTail')
-    expect(balanceChip(buildTruck(loaded('light4x4', { spares: 'front-centre' }))).word).toBe('load.chipNose')
-    expect(balanceChip(buildTruck(loaded('sxs', { spares: 'mid-right', tools: 'mid-right' }))).word).toBe('load.chipRight')
+    expect(balanceChip(buildTruck(loaded('light4x4', { tools: 'rear-centre' }))).word).toBe('load.chipTail')
+    expect(balanceChip(buildTruck(loaded('light4x4', { tools: 'front-centre' }))).word).toBe('load.chipNose')
+    expect(balanceChip(buildTruck(loaded('sxs', { tools: 'mid-right' }))).word).toBe('load.chipRight')
   })
 
   it('has words for every fuel step', () => {

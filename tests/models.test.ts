@@ -22,6 +22,7 @@ import { gunzipSync } from 'node:zlib'
 import { describe, expect, it } from 'vitest'
 import { CLASSES } from '../src/data/classes'
 import { PARTS, SLOTS, type SlotId } from '../src/data/parts'
+import { ALWAYS_FITTED } from '../src/data/graphics'
 import { TEST_MULES } from '../src/data/ride'
 
 interface GltfNode {
@@ -57,7 +58,7 @@ function gltfJson(path: string): Gltf {
 const CORNERS = ['FL', 'FR', 'RL', 'RR']
 
 /** Parts with nothing to bolt on, so nothing to draw. */
-const NOTHING_TO_SEE = new Set(['noGuards', 'noSpares', 'noBars', 'noLightBar', 'noSpots', 'shovelOnly'])
+const NOTHING_TO_SEE = new Set(['noGuards', 'noBars', 'shovelOnly'])
 /** Slots drawn once per corner. */
 const PER_CORNER: readonly SlotId[] = ['dampers', 'wheels', 'tires']
 
@@ -162,6 +163,8 @@ describe.each(MODELS)('the $cls model ($build)', ({ cls, build }) => {
   it('names only real slots and parts for this class', () => {
     expect(fits.length).toBeGreaterThan(0)
     for (const f of fits) {
+      // The old lamp and spares slots (off the build screen since 1 December 2026): one choice of each always shows.
+      if (Object.hasOwn(ALWAYS_FITTED, f.slot)) continue
       expect(SLOTS, f.slot).toContain(f.slot)
       for (const id of f.parts) {
         const part = PARTS.find((p) => p.id === id)
@@ -169,6 +172,12 @@ describe.each(MODELS)('the $cls model ($build)', ({ cls, build }) => {
         expect(part!.slot === f.slot || (f.slot.endsWith('Susp') && part!.slot.endsWith('Susp')), `${f.slot} ${id}`).toBe(true)
         expect(part!.mass[cls], `${id} in ${cls}`).toBeDefined()
       }
+    }
+  })
+
+  it('has the lamps and spares every truck carries', () => {
+    for (const [slot, id] of Object.entries(ALWAYS_FITTED)) {
+      expect(fits.some((f) => f.slot === slot && f.parts.includes(id)), `${slot} ${id}`).toBe(true)
     }
   })
 

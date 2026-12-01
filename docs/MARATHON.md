@@ -10,8 +10,8 @@ Code: `isMarathonNight`, `bivouacHours`, `bivouacJobs` and `nightSpares` in
 On a real rally raid a marathon stage is two days with no service in
 between: the drivers reach a bivouac their crews can't get to, and fix
 their own trucks with whatever they carried. In Bump Stop some raids now
-have a night like that. It makes the spares kit and the recovery kit
-choices count for more: whatever breaks on a marathon stage, the truck
+have a night like that. It makes the recovery kit (and, until v1.42, the
+spares kit) count for more: whatever breaks on a marathon stage, the truck
 starts the next day on the driver's roadside fixes.
 
 ## Which raids

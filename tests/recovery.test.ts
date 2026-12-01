@@ -84,9 +84,9 @@ describe('where the kit rides (weight and balance)', () => {
   })
 
   it('no kit moves nothing; a winch pulls the balance forward of boards alone', () => {
-    expect(loadShift('light4x4', undefined, 0, 1500, { front: 0, rear: 0 })).toEqual({ dMass: 0, dx: 0, dy: 0, dPitch: 0, dRoll: 0 })
-    const back = loadShift('light4x4', undefined, 0, 1500, { front: 0, rear: 37 })
-    const both = loadShift('light4x4', undefined, 0, 1500, { front: 38, rear: 37 })
+    expect(loadShift('light4x4', undefined, 1500, { front: 0, rear: 0 })).toEqual({ dMass: 0, dx: 0, dy: 0, dPitch: 0, dRoll: 0 })
+    const back = loadShift('light4x4', undefined, 1500, { front: 0, rear: 37 })
+    const both = loadShift('light4x4', undefined, 1500, { front: 38, rear: 37 })
     expect(back.dMass).toBe(0)
     expect(back.dx).toBeLessThan(0)
     expect(both.dx).toBeGreaterThan(back.dx)

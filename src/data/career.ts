@@ -180,7 +180,7 @@ export interface Upgrade {
   hours: number
   /** Taken off `CAREER.repairShare` after a raid. */
   repair: number
-  /** Extra spares carried on every raid you enter yourself, on top of what the truck's spares part carries. */
+  /** Extra spares carried on every raid you enter yourself, on top of the spares every truck carries (`SPARES_CARRIED`). */
   spares?: Readonly<Record<SpareId, number>>
   /** Shock oil tires this many times as fast over a raid (below 1 is slower; see `src/data/condition.ts`). */
   oilWear?: number
@@ -361,7 +361,7 @@ export const TEAMS: Readonly<Record<TeamId, TeamSpec>> = {
     classes: [{ cls: 'heavy', from: 1985, number: 501 }, { cls: 'light4x4', from: 2000, number: 21 }],
     tiers: ['regional', 'national', 'long'],
     pace: 0.94, hardness: 0.6, buy: 'strong',
-    priority: ['frame', 'axles', 'tires', 'protection', 'bumpStops', 'spares', 'dampers'],
+    priority: ['frame', 'axles', 'tires', 'protection', 'bumpStops', 'dampers'],
     budget: 0.95, copy: 0.2, trouble: ['tire', 'stuck'],
   },
   jackrabbit: {

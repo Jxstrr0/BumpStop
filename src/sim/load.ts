@@ -2,13 +2,13 @@
  * Weight and balance (Kelbo picked it, 27 November 2026): what the load on
  * a build (`src/data/load.ts`) does to the body the springs hold up.
  *
- * Each thing that moves (the spares kit, the tools, the fuel) is a weight
+ * Each thing that moves (the tools, the fuel) is a weight
  * at a spot. Against the stock load, a build's load:
  *
  * - adds or takes away weight (only the fuel can: a part-full tank),
  * - moves the centre of mass forward or back, left or right, and
  * - changes how hard the body is to start nodding (pitch) or rolling, by
- *   how far each weight sits from the centre (a spare on the tail is a long
+ *   how far each weight sits from the centre (a toolbox on the tail is a long
  *   lever, so the nose bobs slower and settles slower).
  *
  * `src/sim/build.ts` puts this into the ride setup; the ride model
@@ -49,15 +49,18 @@ function tidySpot(v: unknown, fallback: SpotId): SpotId {
   return typeof v === 'string' && (SPOT_IDS as readonly string[]).includes(v) ? (v as SpotId) : fallback
 }
 
-/** A load with every value valid: unknown spots go back to stock, fuel onto its steps. */
+/**
+ * A load with every value valid: unknown spots go back to stock, fuel onto
+ * its steps. An old save's spares spot (before 1 December 2026) is dropped.
+ */
 export function tidyLoad(raw: Partial<Record<keyof TruckLoad, unknown>>): TruckLoad {
   const fuel = typeof raw.fuel === 'number' && Number.isFinite(raw.fuel) ? snapFuel(raw.fuel) : STOCK_LOAD.fuel
-  return { spares: tidySpot(raw.spares, STOCK_LOAD.spares), tools: tidySpot(raw.tools, STOCK_LOAD.tools), fuel }
+  return { tools: tidySpot(raw.tools, STOCK_LOAD.tools), fuel }
 }
 
 /** True if this is the stock load (or no load at all). */
 export function isStockLoad(load: TruckLoad | undefined): boolean {
-  return !load || (load.spares === STOCK_LOAD.spares && load.tools === STOCK_LOAD.tools && load.fuel === STOCK_LOAD.fuel)
+  return !load || (load.tools === STOCK_LOAD.tools && load.fuel === STOCK_LOAD.fuel)
 }
 
 /** Fuel in the tank (kg). */
@@ -95,21 +98,17 @@ export const NO_KIT: Readonly<KitWeights> = { front: 0, rear: 0 }
 
 /**
  * The weights that move, now and in the stock load: each with its mass (kg)
- * and place. `sparesMass` is the build's spares kit (0 with no spares), and
- * `kit` the recovery kit's weight (counted at the centre in the stock load,
+ * and place. `kit` is the recovery kit's weight (counted at the centre in the stock load,
  * where the build's mass already has it).
  */
 export function loadWeights(
-  cls: ClassId, load: TruckLoad, sparesMass: number, kit: Readonly<KitWeights> = NO_KIT,
+  cls: ClassId, load: TruckLoad, kit: Readonly<KitWeights> = NO_KIT,
 ): { item: LoadItem | 'fuel' | 'winch' | 'kit'; m: number; x: number; y: number; m0: number; x0: number; y0: number }[] {
   const c = CLASS_LOAD[cls]
   const at = (spot: SpotId) => spotPlace(cls, spot)
-  const sNow = at(load.spares)
-  const s0 = at(STOCK_LOAD.spares)
   const tNow = at(load.tools)
   const t0 = at(STOCK_LOAD.tools)
   return [
-    { item: 'spares', m: sparesMass, x: sNow.x, y: sNow.y, m0: sparesMass, x0: s0.x, y0: s0.y },
     { item: 'tools', m: c.tools, x: tNow.x, y: tNow.y, m0: c.tools, x0: t0.x, y0: t0.y },
     { item: 'fuel', m: fuelMass(cls, load.fuel), x: c.tankX, y: c.tankY, m0: fuelMass(cls, STOCK_LOAD.fuel), x0: c.tankX, y0: c.tankY },
     { item: 'winch', m: kit.front, x: c.rowX.front, y: 0, m0: kit.front, x0: 0, y0: 0 },
@@ -123,7 +122,7 @@ export function loadWeights(
  * enough for a spare wheel or a tool box.
  */
 export function loadShift(
-  cls: ClassId, load: TruckLoad | undefined, sparesMass: number, sprungMass: number, kit: Readonly<KitWeights> = NO_KIT,
+  cls: ClassId, load: TruckLoad | undefined, sprungMass: number, kit: Readonly<KitWeights> = NO_KIT,
 ): LoadShift {
   if (isStockLoad(load) && kit.front === 0 && kit.rear === 0) return { ...NO_SHIFT }
   let dMass = 0
@@ -131,7 +130,7 @@ export function loadShift(
   let sy = 0
   let sxx = 0
   let syy = 0
-  for (const w of loadWeights(cls, load ?? STOCK_LOAD, sparesMass, kit)) {
+  for (const w of loadWeights(cls, load ?? STOCK_LOAD, kit)) {
     dMass += w.m - w.m0
     sx += w.m * w.x - w.m0 * w.x0
     sy += w.m * w.y - w.m0 * w.y0

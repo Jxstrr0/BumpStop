@@ -212,9 +212,13 @@ describe('the rules', () => {
     const fat = withChange('light4x4', (b) => {
       b.parts.frame = 'boxedLadder'
       b.parts.protection = 'fullArmour'
-      b.parts.spares = 'fullKit'
       b.parts.engine = 'petrolV8'
       b.parts.recovery = 'cableWinch'
+      b.parts.axles = 'heavyDutyAxles'
+      b.parts.tires = 'studdedPly'
+      b.parts.wheels = 'beadlocks'
+      b.parts.frontSusp = 'solidAxleLeaf'
+      b.parts.rearSusp = 'leafAxle'
     })
     const problems = checkBuild(fat, shopRules('light4x4', 1985))
     const heavy = problems.find((p) => p.kind === 'tooHeavy')

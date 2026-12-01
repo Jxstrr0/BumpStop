@@ -69,7 +69,7 @@
 import type { ClassId } from '../data/classes'
 import { GROUND, WINTER_GROUND } from '../data/ground'
 import { KITS } from '../data/kit'
-import { SPARE_IDS, type SpareId } from '../data/parts'
+import { SPARES_CARRIED, SPARE_IDS, type SpareId } from '../data/parts'
 import {
   CLASS_WORK, DRIVERS, RIVAL_WINTER_WEIGHT, JOB_KINDS, JOBS, MARATHON, PACE_SPEED, PACES, RAID, RAIDS, ROADSIDE, STEADY_KMH,
   type DriverId, type JobKind, type JobPart, type PaceId, type Raid, type RaidGround, type RaidId, type RaidStage, type Rival,
@@ -466,7 +466,6 @@ export function nightOutlook(spec: RaidStage, truck: BuiltTruck, driver: DriverI
   const dark = darkFrom(spec)
   if (dark === null) return null
   const out: NightOutlook = { dark, length: 0, lost: 0, ruts: 0, seen: 0, slowed: [] }
-  const lit = powerFactor({ ...truck, power: truck.power - truck.beam.draw })
   let pos = 0
   for (const seg of spec.segments) {
     const from = Math.max(pos, dark)
@@ -475,7 +474,7 @@ export function nightOutlook(spec: RaidStage, truck: BuiltTruck, driver: DriverI
     if (m <= 0) continue
     const day = groundSpeed(truck, driver, seg.ground, pace)
     const brake = braking(seg.ground, truck.wear.front.tire.studded)
-    const night = Math.min(groundSpeed(truck, driver, seg.ground, pace, lit), sightSpeed(truck.beam.reach, brake) * PACE_SPEED[pace])
+    const night = Math.min(day, sightSpeed(truck.beam.reach, brake) * PACE_SPEED[pace])
     const unseen = unseenShare(truck.beam, night, brake)
     out.length += m
     out.lost += m / night - m / day
@@ -551,9 +550,8 @@ export function bivouacHours(state: RaidState): number {
  */
 export function nightSpares(state: RaidState): Record<SpareId, number> {
   if (!isMarathonNight(state)) return { ...state.spares }
-  const rack = partIn(state.entry.build, 'spares').carries
   const out = { ...state.spares }
-  for (const s of SPARE_IDS) out[s] = Math.min(out[s], rack[s])
+  for (const s of SPARE_IDS) out[s] = Math.min(out[s], SPARES_CARRIED[s])
   return out
 }
 
@@ -581,7 +579,8 @@ export function enterRaid(
   extra?: Pick<RaidEntry, 'seed' | 'field' | 'hours' | 'budget' | 'extraSpares' | 'oilWear' | 'springSag'>,
 ): RaidState {
   const b = structuredClone(build)
-  const carries = partIn(b, 'spares').carries
+  // Every truck carries the same spares (`SPARES_CARRIED`), plus any the parts truck brings.
+  const carries = SPARES_CARRIED
   const entry: RaidEntry = { raid, build: b, driver }
   if (extra?.seed !== undefined) entry.seed = extra.seed
   if (extra?.field) entry.field = structuredClone(extra.field)
@@ -744,14 +743,12 @@ export function advanceStage(state: RaidState, run: StageRun): void {
     if (run.dark !== null && !night && run.dark < run.at + length) length = run.dark - run.at
     const weatherMod = wet ? groundMod(w!.kind, ground) : undefined
     let speed = groundSpeed(run.truck, driver, ground, currentPace(run)) * (wet ? weatherSpeed(w!.kind, run.truck.build.cls, ground) : 1)
-    // In the dark: the lamps draw on the engine, the driver goes no faster than the truck can stop in the beam,
+    // In the dark: the driver goes no faster than the truck can stop in the beam,
     // and the ruts the beam doesn't show come up unseen.
     let unseen = 0
     if (night) {
-      const lit = { ...run.truck, power: run.truck.power - run.truck.beam.draw }
-      const day = groundSpeed(run.truck, driver, ground, currentPace(run), powerFactor(lit)) * (wet ? weatherSpeed(w!.kind, run.truck.build.cls, ground) : 1)
       const brake = braking(ground, run.truck.wear.front.tire.studded, weatherMod?.grip ?? 1)
-      speed = Math.min(day, sightSpeed(run.truck.beam.reach, brake) * PACE_SPEED[currentPace(run)])
+      speed = Math.min(speed, sightSpeed(run.truck.beam.reach, brake) * PACE_SPEED[currentPace(run)])
       unseen = unseenShare(run.truck.beam, speed, brake)
     }
     const blind = wet ? WEATHER[w!.kind].corner : 1

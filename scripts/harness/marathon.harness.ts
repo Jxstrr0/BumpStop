@@ -1,7 +1,7 @@
 /**
  * Marathon stages (after 1.36): what a night with no crew costs. Drives the
  * free-play raids that have one, on Steady with the bot's bivouac jobs, for
- * each class with the stock spares kit and with a full kit and a jack, and
+ * each class stock and with a jack (every truck carries the same spares), and
  * prints the raid time, the stops and the place in class, with the marathon
  * and without it.
  *
@@ -25,7 +25,6 @@ const list = <T extends string>(v: string | undefined, all: readonly T[]) => (v 
 function drive(raid: RaidId, cls: ClassId, kit: 'stock' | 'full'): RaidState {
   const b = stockBuild(cls)
   if (kit === 'full') {
-    b.parts.spares = 'fullKit'
     b.parts.recovery = 'laddersJack'
   }
   const state = enterRaid(raid, b, 'veteran')
@@ -55,7 +54,6 @@ it('marathon stages', async () => {
   }
   if (process.env.X_CODE) {
     const b = stockBuild('light4x4')
-    b.parts.spares = 'lightKit'
     const state = enterRaid('summerRaid', b, 'mechanic')
     const n = RAIDS.summerRaid.marathonAfter![0]!
     // The bivouac the night before (the next morning is the marathon stage), then the marathon bivouac.

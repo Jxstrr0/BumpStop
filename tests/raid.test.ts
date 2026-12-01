@@ -5,6 +5,7 @@
  */
 import { describe, expect, it } from 'vitest'
 import { CLASS_WORK, DRIVERS, PACE_SPEED, RAID, RAIDS, ROADSIDE, STEADY_KMH, } from '../src/data/raids'
+import { SPARES_CARRIED } from '../src/data/parts'
 import { buildTruck, stockBuild } from '../src/sim/build'
 import { CLIP, clipRecorder, legHighlights, type Clip } from '../src/sim/highlight'
 import {
@@ -125,16 +126,19 @@ describe('stages, legs and speeds', () => {
   })
 })
 
-/** A raid whose only stage is short, for quick tests. */
-function shortRaid(spares: string, driver: 'veteran' | 'mechanic' = 'veteran'): RaidState {
-  const b = stockBuild('light4x4')
-  b.parts.spares = spares
-  return enterRaid('summerSprint', b, driver)
+/**
+ * A raid whose only stage is short, for quick tests. Every truck carries
+ * the same spares (`SPARES_CARRIED`); 'none' starts with them used up.
+ */
+function shortRaid(spares: 'carried' | 'none', driver: 'veteran' | 'mechanic' = 'veteran'): RaidState {
+  const state = enterRaid('summerSprint', stockBuild('light4x4'), driver)
+  if (spares === 'none') state.spares = { tire: 0, shock: 0, cv: 0 }
+  return state
 }
 
 describe('driving a stage', { timeout: 60_000 }, () => {
   it('stops at each checkpoint for the next pace call, then finishes', () => {
-    const state = shortRaid('lightKit')
+    const state = shortRaid('carried')
     const run = startStage(state, raidTruck(state), 'steady')
     let guard = 0
     while (run.status === 'driving' && guard++ < 100) advanceStage(state, run)
@@ -152,7 +156,7 @@ describe('driving a stage', { timeout: 60_000 }, () => {
 
   it('is the same every time for the same entry and pace calls', () => {
     const go = () => {
-      const state = shortRaid('lightKit')
+      const state = shortRaid('carried')
       const run = startStage(state, raidTruck(state), 'push')
       driveStage(state, run, ['push', 'steady', 'push'])
       return finishStage(state, run)
@@ -161,7 +165,7 @@ describe('driving a stage', { timeout: 60_000 }, () => {
   })
 
   it('a clean stage takes the time the speeds say, the weather included', () => {
-    const state = shortRaid('lightKit')
+    const state = shortRaid('carried')
     const truck = raidTruck(state)
     const run = startStage(state, truck, 'conserve')
     // The Summer Sprint's first day has a thaw that comes in: this checks the slow-down past the turn too.
@@ -185,7 +189,7 @@ describe('driving a stage', { timeout: 60_000 }, () => {
 
 describe('roadside fixes', { timeout: 60_000 }, () => {
   /** Drive a stage with a truck so fragile it's sure to break. */
-  function fragile(spares: string, driver: 'veteran' | 'mechanic' = 'veteran') {
+  function fragile(spares: 'carried' | 'none', driver: 'veteran' | 'mechanic' = 'veteran') {
     const state = shortRaid(spares, driver)
     state.stage = 1 // Rock country: sharp rocks for the tires.
     const truck = raidTruck(state)
@@ -199,7 +203,7 @@ describe('roadside fixes', { timeout: 60_000 }, () => {
   }
 
   it('fits a spare when there is one, then bodges', () => {
-    const { run } = fragile('lightKit')
+    const { run } = fragile('carried')
     const tires = run.stops.filter((s) => s.kind === 'tire')
     expect(tires.length).toBeGreaterThanOrEqual(2)
     expect(tires[0]!.fix).toBe('spare')
@@ -210,13 +214,13 @@ describe('roadside fixes', { timeout: 60_000 }, () => {
   })
 
   it('the mechanic fixes things quicker', () => {
-    const a = fragile('noSpares', 'veteran').run.stops[0]!
-    const b = fragile('noSpares', 'mechanic').run.stops[0]!
+    const a = fragile('none', 'veteran').run.stops[0]!
+    const b = fragile('none', 'mechanic').run.stops[0]!
     expect(b.lost / a.lost).toBeCloseTo(DRIVERS.mechanic.fixTime, 6)
   })
 
   it('eases off a pace call after each stop, and limps in after too many', () => {
-    const { run } = fragile('noSpares')
+    const { run } = fragile('none')
     const firstLeg = run.stops.filter((s) => s.leg === 0)
     expect(firstLeg.length).toBeGreaterThan(0)
     expect(firstLeg.length).toBeLessThanOrEqual(RAID.maxStopsPerLeg)
@@ -224,7 +228,7 @@ describe('roadside fixes', { timeout: 60_000 }, () => {
   })
 
   it('a faded damper is left to cool for as long as the physics says', () => {
-    const state = shortRaid('noSpares')
+    const state = shortRaid('none')
     const run = startStage(state, raidTruck(state), 'steady')
     const d = run.truck.ride.front.damper
     run.oil = [d.redLine + 5, run.airTemp, run.airTemp, run.airTemp]
@@ -238,7 +242,7 @@ describe('roadside fixes', { timeout: 60_000 }, () => {
   })
 
   it('a stage that runs past closing time is towed in with a penalty', () => {
-    const state = shortRaid('noSpares')
+    const state = shortRaid('none')
     const run = startStage(state, raidTruck(state), 'steady')
     run.time = closingTime(run) + 1
     advanceStage(state, run)
@@ -250,7 +254,7 @@ describe('roadside fixes', { timeout: 60_000 }, () => {
 })
 
 describe('the bivouac', { timeout: 60_000 }, () => {
-  function afterStage(spares: string): RaidState {
+  function afterStage(spares: 'carried' | 'none'): RaidState {
     const state = shortRaid(spares)
     const run = startStage(state, raidTruck(state), 'push')
     driveStage(state, run, ['push', 'push', 'push'])
@@ -263,7 +267,7 @@ describe('the bivouac', { timeout: 60_000 }, () => {
   }
 
   it('lists jobs for worn parts, worst first, with the class hours', () => {
-    const state = afterStage('lightKit')
+    const state = afterStage('carried')
     const jobs = bivouacJobs(state)
     expect(jobs.length).toBeGreaterThan(0)
     for (let k = 1; k < jobs.length; k++) expect(jobs[k]!.damage).toBeLessThanOrEqual(jobs[k - 1]!.damage)
@@ -273,7 +277,7 @@ describe('the bivouac', { timeout: 60_000 }, () => {
   })
 
   it('checks hours, spares and one job per part', () => {
-    const state = afterStage('noSpares')
+    const state = afterStage('none')
     const jobs = bivouacJobs(state)
     const newTire = jobs.find((j) => j.kind === 'newTire')!
     expect(checkJobs(state, [newTire])).toEqual({ kind: 'spare', spare: 'tire' })
@@ -285,7 +289,7 @@ describe('the bivouac', { timeout: 60_000 }, () => {
   })
 
   it('does the jobs: new parts start fresh, welds and patches leave some wear, spares get used', () => {
-    const state = afterStage('lightKit')
+    const state = afterStage('carried')
     const jobs = bivouacJobs(state)
     const pick = [
       jobs.find((j) => j.kind === 'newTire' && j.index === 0)!,
@@ -302,14 +306,14 @@ describe('the bivouac', { timeout: 60_000 }, () => {
   })
 
   it('what is left worn carries into the next stage', () => {
-    const state = afterStage('noSpares')
+    const state = afterStage('none')
     doJobs(state, [])
     const run = startStage(state, raidTruck(state), 'steady')
     expect(fatigueOf(run.wear, 'tire', 0).damage).toBe(0.8)
   })
 
   it('retuned settings drive the next stage, but the parts stay locked', () => {
-    const state = shortRaid('lightKit')
+    const state = shortRaid('carried')
     const other = stockBuild('light4x4')
     other.parts.engine = 'petrolV8'
     other.front.tirePressure += 40000
@@ -345,7 +349,7 @@ describe('rivals and standings', () => {
   })
 
   it('adds up the class standings over the stages', () => {
-    const state = shortRaid('lightKit')
+    const state = shortRaid('carried')
     const run = startStage(state, raidTruck(state), 'steady')
     driveStage(state, run, ['steady', 'steady', 'steady'])
     const rec = finishStage(state, run)
@@ -356,10 +360,10 @@ describe('rivals and standings', () => {
     expect(state.phase).toBe('bivouac')
   })
 
-  it('a new raid starts with fresh parts and the spares kit', () => {
-    const state = shortRaid('fullKit')
+  it('a new raid starts with fresh parts and the spares every truck carries', () => {
+    const state = shortRaid('carried')
     expect(state.wear).toEqual(newWearState())
-    expect(state.spares).toEqual({ tire: 2, shock: 2, cv: 2 })
+    expect(state.spares).toEqual({ ...SPARES_CARRIED })
   })
 })
 

@@ -1,9 +1,9 @@
 /**
  * The truck's lamps on a night stage (Kelbo, 27 November 2026): real
  * spotlights hung on the body, so the road, the ruts and the trees only show
- * where the beam falls. They follow what the build has fitted
- * (`src/sim/night.ts`): the headlamps always, a wide light bar from the roof,
- * and a pair of long, narrow spots from the front.
+ * where the beam falls. Every truck has the same set (`LAMPS` in
+ * `src/data/night.ts`): the headlamps, a wide light bar from the roof, and a
+ * pair of long, narrow spots from the front.
  *
  * Two lights at most, so a phone can draw them: one wide (the headlamps or
  * the bar) and one long (the spots). The lite graphics tier gets one light
@@ -16,7 +16,7 @@ import { NIGHT_LOOK } from '../data/graphics'
 import type { TruckModel } from './truckModel'
 import { tierSettings } from './tiers'
 
-/** What the 3D needs to know about the build's lamps. */
+/** What the 3D needs to know about the truck's lamps. */
 export interface NightLamps {
   /** The beam's reach (m) and spread (0 to 1), as the sim has them. */
   reach: number

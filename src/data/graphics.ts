@@ -162,6 +162,20 @@ export const NIGHT_LOOK = {
 export type TruckLook = 'truck' | 'xray' | 'both'
 export const TRUCK_LOOKS: readonly TruckLook[] = ['truck', 'xray', 'both']
 
+/**
+ * Bolt-ons every truck shows that aren't build slots any more (1 December
+ * 2026): the lamps and the spares kit came off the build screen, and every
+ * truck carries the same ones (`LAMPS` in `src/data/night.ts`,
+ * `SPARES_CARRIED` in `src/data/parts.ts`). The truck models still have a
+ * `Fit_<slot>_<part>` node for each old choice; these are the ones shown:
+ * the model's slot name and part id.
+ */
+export const ALWAYS_FITTED: Readonly<Record<string, string>> = {
+  lightBar: 'halogenBar',
+  spots: 'halogenSpots',
+  spares: 'lightKit',
+}
+
 export const SEE_THROUGH = {
   /**
    * What counts as "the body" and goes in X-ray: the shell (cab, bed,

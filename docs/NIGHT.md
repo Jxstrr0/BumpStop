@@ -3,9 +3,13 @@
 Kelbo picked it on 27 November 2026: "Night stages with lights: you choose
 the light bar and spots, and hidden ruts only show up inside the beam."
 
-The numbers live in `src/data/night.ts`, the maths in `src/sim/night.ts`, the
-lamps themselves in `src/data/parts.ts` (`LightPart`), and the 3D lamps in
-`src/render/lamps.ts`.
+**Since v1.42 (Kelbo, 1 December 2026) the lamps aren't on the build screen
+any more:** every truck carries the same set, free and weighing nothing on
+the build. The dark still slows the driver where the beam runs out and
+hides the ruts outside it; there's just nothing to buy.
+
+The numbers live in `src/data/night.ts` (`HEADLAMPS`, `LAMPS`), the maths in
+`src/sim/night.ts` (`BEAM`), and the 3D lamps in `src/render/lamps.ts`.
 
 ## Which stages run into the dark
 
@@ -25,10 +29,26 @@ under the lamps after it.
 
 ## The lamps
 
-Every truck has its headlamps (60 m, a third of the road). Two new slots,
-**Light bar** and **Spot lamps**, sit after the engine in the build. Both
-start empty, so stock builds and old saves are unchanged (a save without
-them loads with nothing fitted).
+Every truck has its headlamps (60 m, a third of the road), a **halogen bar**
+on the roof (110 m, three quarters of the road) and a pair of **halogen
+spots** on the bull bar (190 m, a narrow beam). The beam is the longest reach
+and the widest spread of the three: 190 m and 75% of the road. Period lamps
+for 1985 that still do the job in 2025, on every truck in every year. They
+take no power off the engine.
+
+With that set the driver can stop in the beam at Steady on every ground,
+even bare ice, so the dark rarely costs time. What it costs is the quarter
+of the ruts off to the sides and round the corners: those are hit at full
+speed, so a night stage is harder on the truck.
+
+Old saves and build codes that had lamps fitted load fine: the lamp parts
+are dropped (as are any on the parts shelf) and the truck gets the standard
+set.
+
+### Before v1.42: the Light bar and Spot lamps slots
+
+From v1.24 to v1.41 the lamps were two build slots, both empty on a stock
+truck:
 
 | Part | From | Reach | Spread | Draw | Mass (4x4 / heavy / SxS) | Cost (cr.) |
 | --- | --- | --- | --- | --- | --- | --- |
@@ -38,10 +58,7 @@ them loads with nothing fitted).
 | HID spots | 1996 | 280 m | 0.32 | 110 W | 6 / 10 / 3 kg | 1,800 / 3,000 / 1,200 |
 | LED spots | 2012 | 360 m | 0.38 | 90 W | 4 / 7 / 2 kg | 2,400 / 3,800 / 1,500 |
 
-The beam is the longest reach and the widest spread of everything fitted:
-a bar lights wide, spots reach far, and the best night setup has both. The
-lamps weigh something all the time (the ride and the load see it like any
-other part) and take their draw off the engine's power in the dark.
+The sweep below is from then, with headlamps only against a bar and spots.
 
 ## What the dark does
 
@@ -83,11 +100,11 @@ other part) and take their draw off the engine's power in the dark.
   dark, and an **After dark** box under the weather says what the lamps
   reach, where they'll slow the driver and by how much, and how many of the
   ruts the driver won't see (Normal, Warm or Over the limit, always with
-  the word). **Look at the lamps** jumps to the Light bar slot.
+  the word). (Until v1.42 a **Look at the lamps** button jumped to the
+  Light bar slot.)
 - **The stage log** says when it gets dark.
 - **The results** say how many ruts the lamps showed and how many were hit
-  blind, with the same jump to the lamps.
-- The **i** buttons on the two slots explain the trade.
+  blind.
 
 ## The 3D
 
@@ -95,19 +112,20 @@ At the dark point the stage's 3D view switches to night whatever the
 phone's theme: dim moonlight, dark blue fog close in, the night sky (and the
 northern lights where the scenery has them), and real spotlights hung on
 the truck body. The road, the ruts and the trees only show where the beam
-falls. There are two lights at most: one wide (the bar from the roof, or
-the headlamps) and one long (the spots from the front). The Lite tier gets
+falls. There are two lights: one wide (the bar from the roof) and one long
+(the spots from the front). The Lite tier gets
 one light that does both, so phones keep their frame rate. The numbers are
 `NIGHT_LOOK` in `src/data/graphics.ts`.
 
-The light bar and spots show on the truck models when fitted: a bar on the
-roof of all three, spots on the pickup's bull bar, on the heavy truck's
-bumper and on the side-by-side's front roof tube (`make-trucks.py`,
-`light_bars` and `spot_lamps`).
+The halogen bar and spots show on every truck model: a bar on the roof of
+all three, spots on the pickup's bull bar, on the heavy truck's bumper and
+on the side-by-side's front roof tube (`make-trucks.py`, `light_bars` and
+`spot_lamps`; `ALWAYS_FITTED` in `src/data/graphics.ts` picks them). The
+LED and HID models are still in the files but never shown.
 
 ## Tests
 
-`tests/night.test.ts`: the lamp data, the sight speed against the stopping
-distance, the unseen share, day roads unchanged and night ruts digging in,
-the raid calendar's dark stages, the morning outlook, driving the big lake
-with and without lamps, and saves.
+`tests/night.test.ts`: every truck's beam, the sight speed against the
+stopping distance, the unseen share, day roads unchanged and night ruts
+digging in, the raid calendar's dark stages, the morning outlook, driving
+the big lake in the dark, and old saves with lamps fitted.

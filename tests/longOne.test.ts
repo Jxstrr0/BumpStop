@@ -133,7 +133,6 @@ describe('every class gets home on the Long One', () => {
   // every class, not just the light 4x4.
   it.each(['heavy', 'sxs'] as const)('%s', (cls) => {
     const b = stockBuild(cls)
-    b.parts.spares = 'lightKit'
     const state = enterRaid('longOne', b, 'veteran')
     driveAuto(state)
     expect(state.results.filter((r) => r.late).length).toBe(0)

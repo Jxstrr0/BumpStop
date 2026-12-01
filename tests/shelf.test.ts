@@ -19,12 +19,12 @@ describe('the parts shelf', () => {
     c.money = 200_000
     buyTruck(c, 'light4x4')
     const stock = c.own!
-    const winter = { ...stock, parts: { ...stock.parts, tires: 'studdedRally', spares: 'lightKit' } }
+    const winter = { ...stock, parts: { ...stock.parts, tires: 'studdedRally', recovery: 'sandLadders' } }
     const studs = partIn(winter, 'tires').cost.light4x4!
-    const plates = partIn(winter, 'spares').cost.light4x4!
-    expect(fitOwn(c, winter)).toBe(studs + plates)
-    // The stock tires went on the shelf; "no spares" costs nothing, so it isn't kept.
-    expect(stock.parts.spares).toBe('noSpares')
+    const ladders = partIn(winter, 'recovery').cost.light4x4!
+    expect(fitOwn(c, winter)).toBe(studs + ladders)
+    // The stock tires went on the shelf; the shovel alone costs nothing, so it isn't kept.
+    expect(stock.parts.recovery).toBe('shovelOnly')
     expect(shelfOf(c, 'light4x4')).toEqual([stock.parts.tires])
     // Summer: back to the stock tires (free), studs onto the shelf.
     const summer = { ...c.own!, parts: { ...c.own!.parts, tires: stock.parts.tires } }
@@ -126,14 +126,15 @@ describe('what a raid asks for', () => {
     expect(needs.some((n) => n.id === 'gravelTires')).toBe(false)
   })
 
-  it('asks for plain tires, guards and lamps where the roads call for them', () => {
+  it('asks for plain tires and guards where the roads call for them, never lamps or spares', () => {
     const autumn = raidNeeds(RAIDS.autumnRaid, 'light4x4', { ...light, parts: { ...light.parts, tires: 'studdedRally' } })
-    const ids = autumn.map((n) => n.id)
-    expect(ids).toEqual(expect.arrayContaining(['gravelTires', 'guards', 'lamps', 'spares']))
+    const ids: string[] = autumn.map((n) => n.id)
+    expect(ids).toEqual(expect.arrayContaining(['gravelTires', 'guards']))
     expect(ids).not.toContain('studs')
+    // Every truck carries the same lamps and spares (1 December 2026), so the card never asks for them.
+    expect(ids).not.toContain('lamps')
+    expect(ids).not.toContain('spares')
     expect(autumn.find((n) => n.id === 'gravelTires')!.fitted).toBe(false)
-    // A marathon night asks for the full kit.
-    expect(autumn.find((n) => n.id === 'spares')!.title).toBe('need.fullSpares')
   })
 
   it('says when a part that does the job first comes out', () => {

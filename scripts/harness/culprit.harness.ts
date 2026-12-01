@@ -26,7 +26,7 @@ it('culprit', () => {
     }
     run('stock', stock)
     for (const slot of SLOTS) for (const p of partsFor(cls, slot)) {
-      if (p.id === stock.parts[slot] || slot === 'spares') continue
+      if (p.id === stock.parts[slot]) continue
       run(`+${p.id}`, tidyBuild({ ...stock, parts: { ...stock.parts, [slot]: p.id } }))
     }
   }
