@@ -1449,6 +1449,33 @@ html.page-held, html.page-held body { overflow: hidden; }
   .live.full .end-bar .controls > .btn { flex: 0 0 auto; padding-left: 14px; padding-right: 14px; white-space: nowrap; }
 }
 
+/* ── Slimmer readouts on a phone (polish pack, 1 December 2026) ──
+   Held upright, the corner cards and buttons used to cover more than half of
+   the picture. The cards drop to three short lines (the name; the oil and its
+   word; travel and wear side by side) and the run buttons stay on one line. */
+@media (max-aspect-ratio: 5/4) and (max-width: 600px) {
+  .live.full { row-gap: 4px; }
+  .live.full .corner { padding: 2px 6px; gap: 0 6px; }
+  .live.full .corner-name { font-size: 10px; letter-spacing: 0.04em; }
+  .live.full .corner-oil { font-size: 15px; }
+  .live.full .corner .chip { font-size: 10px; line-height: 1.5; }
+  .live.full .corner-line { flex-basis: auto; font-size: 11px; }
+  .live.full .live-headbox { padding-top: calc(4px + env(safe-area-inset-top, 0px)); padding-bottom: 4px; }
+  .live.full .live-progress { margin-top: 4px; }
+  .live.full .controls,
+  .live.full .end-bar { padding-top: 6px; padding-bottom: 6px; }
+  /* Fast, Skip to the end and Stop on one line: each as wide as its words, the spare room shared out. */
+  .live.full .controls { flex-wrap: nowrap; }
+  .live.full .controls > .btn { flex: 1 1 auto; max-width: none; padding-left: 8px; padding-right: 8px; white-space: nowrap; }
+}
+/* A phone on its side is short: while a run has the whole screen the tabs step
+   aside and the picture takes their room. "Traces" (or the run ending) brings
+   the page and the tabs back. */
+@media (min-aspect-ratio: 5/4) and (max-height: 500px) {
+  html.page-held .tabs { display: none; }
+  html.page-held .live.full { bottom: 0; padding-bottom: env(safe-area-inset-bottom, 0px); }
+}
+
 /* ── The raid stage, full page (v1.18.0.0) ──
    The same whole page for a raid's stage highlight (Kelbo asked): the leg
    along the top, the hottest oil and the most worn part under it, the last
