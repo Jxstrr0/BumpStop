@@ -1160,6 +1160,11 @@ export function createTrackView(canvas: HTMLCanvasElement): TrackView {
       dust.clear()
       smoke.clear()
       rivalDust.clear()
+      // Get the shaders for what's now in the scene ready before its first frame. Where the
+      // phone can (KHR_parallel_shader_compile) that happens off the main thread, so the
+      // picture doesn't stall when the run starts (polish pack, 1 December 2026). Only a
+      // head start: if it fails, the first frame compiles them as before.
+      await renderer.compileAsync(scene, camera).catch(() => undefined)
     },
     play(next, o) {
       if (next.length === 0) return

@@ -14,6 +14,7 @@ import '@fontsource/big-shoulders/latin-800.css'
 import '@fontsource/overpass-mono/latin-400.css'
 import '@fontsource/overpass-mono/latin-600.css'
 import './style.css'
+import type { ClassId } from './data/classes'
 import { t } from './data/strings'
 import { buildPanel } from './ui/buildScreen'
 import { careerPanel } from './ui/career'
@@ -105,6 +106,23 @@ function gameScreen(app: HTMLElement, garage: Garage): void {
   app.append(footer(), tabs.bar)
 }
 
+/**
+ * A moment after the game is up, when the phone has nothing else to do, get
+ * the 3D ready (`src/render/preload.ts`) so the first truck or run on screen
+ * doesn't stall while it loads. Skipped when the phone asks to save data.
+ */
+function warmUp3d(cls: ClassId): void {
+  const connection = (navigator as Navigator & { connection?: { saveData?: boolean } }).connection
+  if (connection?.saveData) return
+  const go = () => {
+    import('./render/preload').then((m) => m.preload3d(cls)).catch(() => {
+      // Only a head start: the views load what they need themselves.
+    })
+  }
+  if ('requestIdleCallback' in window) window.requestIdleCallback(go, { timeout: 4000 })
+  else globalThis.setTimeout(go, 1500)
+}
+
 async function boot(): Promise<void> {
   try {
     const app = document.getElementById('app')
@@ -116,6 +134,7 @@ async function boot(): Promise<void> {
     loading.progress(0.6)
     gameScreen(app, garage)
     loading.done()
+    warmUp3d(garage.store.cls())
     // Offline play (plan PR 12): a new version waits for the player, and the garage saves before it swaps in.
     startOffline(() => garage.flush())
   } catch (err) {

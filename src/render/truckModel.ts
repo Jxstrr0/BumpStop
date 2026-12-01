@@ -152,13 +152,25 @@ function loadFile(file: string, cls: ClassId): Promise<THREE.Group> {
  * fetched, the lite one stands in rather than showing no truck.
  */
 async function loadScene(cls: ClassId, liteOnly = false): Promise<THREE.Group> {
+  return (await loadShared(cls, liteOnly)).clone(true)
+}
+
+/** The shared, unposed model (with the lite stand-in if the full one can't be fetched). */
+function loadShared(cls: ClassId, liteOnly = false): Promise<THREE.Group> {
   const file = liteOnly ? `truck-${cls}-lite` : modelFile(cls)
   const lite = `truck-${cls}-lite`
-  const scene = await loadFile(file, cls).catch((err: unknown) => {
+  return loadFile(file, cls).catch((err: unknown) => {
     if (file === lite) throw err
     return loadFile(lite, cls)
   })
-  return scene.clone(true)
+}
+
+/**
+ * Fetch and unpack a class's model for the tier in play without making a
+ * copy, so the first 3D view to need it has it at once (`preload.ts`).
+ */
+export async function preloadTruck(cls: ClassId): Promise<void> {
+  await loadShared(cls)
 }
 
 const DOWN = new THREE.Vector3(0, -1, 0)

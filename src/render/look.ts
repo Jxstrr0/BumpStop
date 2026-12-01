@@ -36,6 +36,10 @@ export function makeRenderer(canvas: HTMLCanvasElement): THREE.WebGLRenderer {
   renderer.shadowMap.enabled = true
   renderer.shadowMap.type = THREE.PCFShadowMap
   renderer.setPixelRatio(Math.min(window.devicePixelRatio || 1, tier.pixelRatioCap))
+  // Checking each shader for mistakes makes the phone wait for every one to finish
+  // compiling before the first frame. The game's shaders don't change once built, so
+  // the live game skips the check; `npm run dev` keeps it (polish pack, 1 December 2026).
+  renderer.debug.checkShaderErrors = import.meta.env.DEV
   return renderer
 }
 

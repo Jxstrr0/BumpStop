@@ -180,6 +180,10 @@ export function createGarage(canvas: HTMLCanvasElement): Garage {
         cam.left = cam.bottom = -reach
         cam.right = cam.top = reach
         cam.updateProjectionMatrix()
+        // Get the new truck's shaders ready before its first frame (off the main thread where
+        // the phone can), so the Build tab's picture doesn't stall (polish pack, 1 December 2026).
+        await renderer.compileAsync(scene, camera).catch(() => undefined)
+        if (ticket !== wanted) return
       }
       truck.stance = stance
       truck.fit(parts)
