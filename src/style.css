@@ -128,6 +128,21 @@ h3 { font-size: 22px; font-weight: 700; }
 .note { margin: 16px 0; }
 
 /* The loop */
+/* The loop folds to one line once a career is under way (main.ts). Shut, the
+   panel is just its heading; the summary keeps the h2 look. */
+.loop-fold > summary {
+  min-height: 44px;
+  padding: 6px 0;
+  font-family: var(--head);
+  font-size: 26px;
+  font-weight: 800;
+  text-transform: uppercase;
+  cursor: pointer;
+}
+.loop-fold[open] > summary { margin-bottom: 8px; }
+.loop-panel:has(.loop-fold:not([open])) { padding-block: 4px; }
+/* One-day events fold to their heading and a note while a raid is on (contest.ts). */
+.contest.waiting > .lead, .contest.waiting > .contest-body { display: none; }
 .loop { margin: 0; padding: 0; list-style: none; counter-reset: step; display: grid; gap: 10px; }
 .loop li {
   counter-increment: step;

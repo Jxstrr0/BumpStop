@@ -6,12 +6,13 @@ import { describe, expect, it } from 'vitest'
 import { KITS } from '../src/data/kit'
 import { SAVE } from '../src/data/save'
 import { stockBuild, tidyBuild } from '../src/sim/build'
+import { newCareer } from '../src/sim/career'
 import { bivouacJobs, checkJobs, doJobs, driveStage, enterRaid, finishStage, raidTruck, startStage, type RaidState } from '../src/sim/raid'
 import {
   BUILD_CODE_PREFIX, checksum, decodeBuildCode, decodeSaveCode, encodeBuildCode, encodeSaveCode, SAVE_CODE_PREFIX, SaveCodeError, toBase64Url,
 } from '../src/persist/code'
 import { backupAgeDays, backupFileName, backupReminderDue } from '../src/persist/safety'
-import { hasProgress, leanSave, newSave, readBuild, readSave, SaveFormatError } from '../src/persist/save'
+import { hasProgress, leanSave, newSave, readBuild, readSave, SaveFormatError, worthBackingUp } from '../src/persist/save'
 import { deleteSlot, listSlots, localStore, slotSummary, viewOf, writeSlot } from '../src/persist/slots'
 
 /** A pretend localStorage for the slot fallback. */
@@ -60,6 +61,16 @@ describe('the garage save', () => {
     expect(hasProgress({ ...newSave(), year: 1990 })).toBe(true)
     expect(hasProgress({ ...newSave(), ghosts: { 'sxs:shaker': {} } })).toBe(true)
     expect(hasProgress({ ...newSave(), raid: enterRaid('summerSprint', stockBuild('sxs'), 'veteran') })).toBe(true)
+  })
+
+  it('waits for a finished job before a career is worth a backup reminder', () => {
+    expect(worthBackingUp(newSave())).toBe(false)
+    expect(worthBackingUp({ ...newSave(), ghosts: { 'sxs:shaker': {} } })).toBe(true)
+    expect(worthBackingUp({ ...newSave(), raid: enterRaid('summerSprint', stockBuild('sxs'), 'veteran') })).toBe(true)
+    const career = newCareer(1)
+    expect(worthBackingUp({ ...newSave(), career })).toBe(false)
+    expect(worthBackingUp({ ...newSave(), career: { ...career, stats: { ...career.stats, contracts: 1 } } })).toBe(true)
+    expect(worthBackingUp({ ...newSave(), career: { ...career, stats: { ...career.stats, raids: 1 } } })).toBe(true)
   })
 
   it('leaves the ghosts out of what a save code carries', () => {

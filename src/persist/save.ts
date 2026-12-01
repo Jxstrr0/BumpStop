@@ -104,6 +104,19 @@ export function hasProgress(save: GarageSave): boolean {
   return CLASS_IDS.some((c) => JSON.stringify(save.builds[c]) !== JSON.stringify(stockBuild(c)))
 }
 
+/**
+ * Whether the garage holds enough to be worth a backup reminder: a career
+ * that has finished its first job (a raid of its own or a privateer's), or,
+ * in free play, a raid under way or a best run kept as a ghost. Less than
+ * that (a career just started, a few sliders moved) isn't worth nagging
+ * about yet (polish pack, 1 December 2026). `hasProgress` still guards
+ * against overwriting anything at all.
+ */
+export function worthBackingUp(save: GarageSave): boolean {
+  if (save.career) return save.career.stats.raids + save.career.stats.contracts > 0
+  return save.raid !== null || Object.keys(save.ghosts).length > 0
+}
+
 // ── Checking ──
 
 function fail(why: string): never {
