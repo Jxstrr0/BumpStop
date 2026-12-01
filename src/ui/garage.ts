@@ -13,6 +13,7 @@
  * can't be read is never written over: the game starts fresh in memory and
  * the saves panel offers Delete or another slot.
  */
+import { syncPassport } from '../persist/passport'
 import { SAVE } from '../data/save'
 import { hasProgress, newSave, type GarageSave } from '../persist/save'
 import { keepStorage } from '../persist/safety'
@@ -85,6 +86,8 @@ export async function openGarage(): Promise<Garage> {
     const save = current()
     const ok = await writeSlot(slot, save)
     setStatus(ok ? { kind: 'saved', at: Date.now() } : { kind: 'failed' })
+    // The Longlight Passport stamp follows every save (persist/passport.ts).
+    if (ok) syncPassport(save.career)
     // Once there's something worth keeping, ask the browser to keep our storage (once per load).
     if (ok && !asked && hasProgress(save)) {
       asked = true
