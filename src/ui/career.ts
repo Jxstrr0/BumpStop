@@ -49,7 +49,7 @@ import { setAlbumHook } from './album'
 import { hallBlock, type HallBlock } from './hall'
 import type { GlossaryId } from '../data/glossary'
 import type { BuildStore } from './buildStore'
-import { el, num, reveal } from './dom'
+import { countTo, el, num, reveal } from './dom'
 import { DEV_EVENT } from './events'
 import type { EventCareer } from './contest'
 import { raidNeedsCard } from './raidNeeds'
@@ -255,6 +255,8 @@ export function careerPanel(store: BuildStore, saves?: CareerSaves, showTerm: (i
   let driver: DriverId = 'veteran'
   /** The goodbye line after selling a truck, shown until the next change. */
   let farewell = ''
+  /** The money the status line showed last, so a change counts to the new figure. */
+  let shownMoney: number | null = null
 
   const save = () => saves?.onCareer(c ? structuredClone(c) : null)
   /** The One-day events panel, told when the career changes here. */
@@ -382,9 +384,13 @@ export function careerPanel(store: BuildStore, saves?: CareerSaves, showTerm: (i
   function statusBlock(career: CareerState): HTMLElement {
     const wrap = el('div', 'career-status')
     const line = el('p', 'readout-line')
+    const cash = el('span', `chip ${isBroke(career) ? 'hot' : 'cool'}`, money(career.money))
+    // Money that came in or went out since the last look counts up or down to the new figure.
+    if (shownMoney !== null && shownMoney !== career.money) countTo(cash, shownMoney, career.money, money)
+    shownMoney = career.money
     line.append(
       el('span', 'label', dateText(career.year, career.day)), ' ', String(career.year), ' · ',
-      el('span', `chip ${isBroke(career) ? 'hot' : 'cool'}`, money(career.money)), ' · ',
+      cash, ' · ',
       tf('career.rep', { n: String(career.rep) }),
     )
     wrap.append(line)

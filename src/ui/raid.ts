@@ -1153,7 +1153,10 @@ export function raidPanel(store: BuildStore, saves?: RaidSaves, career?: RaidCar
   // ── 4. Results ──
 
   function standingsTable(rows: { who: string; time: number }[], rec: StageRecord | null): HTMLElement {
-    return raidTable(rows, rec, state?.entry.field, state ? t('raidUi.you') : undefined)
+    const table = raidTable(rows, rec, state?.entry.field, state ? t('raidUi.you') : undefined)
+    // The places come in one after another, from the top (style.css, `.raid-table.reveal`).
+    table.classList.add('reveal')
+    return table
   }
 
   /**

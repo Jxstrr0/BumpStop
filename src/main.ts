@@ -33,6 +33,9 @@ import { shopPanel } from './ui/shop'
 import { makeTabs } from './ui/tabs'
 
 const loading = bindLoadingScreen()
+// Safari on the iPhone only shows a button's pressed look (`:active` in style.css)
+// when the page listens for touches. This listener does nothing else.
+document.addEventListener('touchstart', () => {}, { passive: true })
 
 /** The studio credit line and version (a studio piece: Space Grotesk, plain link). */
 function footer(): HTMLElement {
