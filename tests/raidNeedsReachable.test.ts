@@ -53,7 +53,7 @@ describe('What a raid asks for can all go on one truck', () => {
 
   it('the 1985 Winter Raid job Kelbo hit now has room', () => {
     const ask = cheapestAskBuild(RAIDS.winterRaid, 'light4x4', 1985)!
-    expect(ask.mass).toBeLessThanOrEqual(2100)
+    expect(ask.mass).toBeLessThanOrEqual(CLASSES.find((c) => c.id === 'light4x4')!.maxMass)
     expect(ask.parts.tires).toBe('studdedRally')
     expect(ask.parts.recovery).toBe('laddersJack')
     expect(ask.parts.spares).toBe('fullKit')

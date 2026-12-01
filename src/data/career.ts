@@ -58,9 +58,10 @@ export const CAREER = {
    * truck soon (Kelbo's playtest, 1 December 2026: it was 10,000, and 8,000
    * before 26 November, which kept a new garage in stock parts for three
    * seasons). With the first season's contracts it buys a truck and a few
-   * parts that suit the next raid.
+   * parts that suit the next raid. 32,500 since 1 December 2026 (Kelbo: "a
+   * bit more forgiving for parts and budgets by like 5-10%"; it was 30,000).
    */
-  startMoney: 30000,
+  startMoney: 32500,
   /** The career starts on this day of 1985, a few weeks before the first raid (the Cold Start 300). */
   startDay: 15,
   /** Selling a part back gets this share of its price; so does a truck that has raced a lot (`truckResale`). */
@@ -229,15 +230,19 @@ export const UPGRADES: readonly Upgrade[] = [
 export const CONTRACTS = {
   /** Offers at each raid. The first is always open to anyone, so a broke garage can get going again. */
   perEvent: 3,
-  /** The privateer's budget, as a share of the class's test budget (`KITS`): the least and the most. */
-  budget: [0.62, 0.95] as const,
+  /**
+   * The privateer's budget, as a share of the class's test budget (`KITS`): the least and the most.
+   * 8% more since 1 December 2026 (Kelbo: "a bit more forgiving"; it was 0.62 to 0.95).
+   */
+  budget: [0.67, 1.03] as const,
   /**
    * Room on top of the cheapest truck that ticks everything on the raid's
    * "asks for" card: a budget is never set below that cost times 1 plus
    * this (`cheapestAskBuild` in `src/sim/raidNeeds.ts`), so every job can
-   * be done with everything the card asks for.
+   * be done with everything the card asks for, with room for a slightly
+   * better part or two.
    */
-  askRoom: 0.05,
+  askRoom: 0.1,
   /**
    * Your fee, paid when you hand the truck over, as a share of their budget.
    * Was 0.11, with bonuses of 0.3, 0.8 and 1.5: an untouched stock truck
