@@ -214,11 +214,12 @@ describe('the rules', () => {
       b.parts.protection = 'fullArmour'
       b.parts.spares = 'fullKit'
       b.parts.engine = 'petrolV8'
+      b.parts.recovery = 'cableWinch'
     })
     const problems = checkBuild(fat, shopRules('light4x4', 1985))
     const heavy = problems.find((p) => p.kind === 'tooHeavy')
     expect(heavy).toBeDefined()
-    expect(massAndCost(fat).mass - 2100).toBe(heavy?.kind === 'tooHeavy' ? heavy.by : NaN)
+    expect(massAndCost(fat).mass - 2200).toBe(heavy?.kind === 'tooHeavy' ? heavy.by : NaN)
   })
 
   it('flag going over budget', () => {

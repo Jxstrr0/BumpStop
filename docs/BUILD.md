@@ -90,9 +90,9 @@ budget in the shop.
 
 | Class | Stock weight | Window | Stock cost | Test budget |
 | --- | --- | --- | --- | --- |
-| Light 4x4 | 1,950 kg | 1,800–2,100 kg | 25,100 cr. | 40,000 cr. |
-| Heavy truck | 9,200 kg | 8,500–10,000 kg | 87,200 cr. | 140,000 cr. |
-| Side-by-side | 1,000 kg | 900–1,100 kg | 14,350 cr. | 22,000 cr. |
+| Light 4x4 | 1,950 kg | 1,800–2,200 kg | 25,100 cr. | 40,000 cr. |
+| Heavy truck | 9,200 kg | 8,500–10,500 kg | 87,200 cr. | 140,000 cr. |
+| Side-by-side | 1,000 kg | 900–1,150 kg | 14,350 cr. | 22,000 cr. |
 
 ## What changed for the side-by-side
 
