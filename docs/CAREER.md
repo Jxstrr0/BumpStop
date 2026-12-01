@@ -215,7 +215,13 @@ because the rivals' budgets grow and better parts come out.
   times how worn it was (a quarter of the set for one corner), and every
   spare used is bought again.
 - **Contracts:** the privateer's budget is 62% to 95% of the class's test
-  budget (more at bigger raids). Your fee is 8% of it; the bonus is 25%,
+  budget (more at bigger raids), but never less than the cheapest truck
+  that ticks everything on the raid's **What this raid asks for** card,
+  plus 5% (`cheapestAskBuild` in `src/sim/raidNeeds.ts`, `askRoom`; since
+  1.40.2.0). `tests/raidNeedsReachable.test.ts` checks every raid, class
+  and year has such a truck inside the weight window, and that every
+  budget covers it. Your fee is 8% of the budget they first offered (a
+  lifted budget doesn't lift the fee); the bonus is 25%,
   60% or 100% of the fee. Their own changes (`QUIRKS`): tires let well
   down or pumped up hard, the shortest bump stops, or the softest springs
   with no preload. **Back to stock** on the build screen undoes them all.

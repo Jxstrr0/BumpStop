@@ -232,6 +232,13 @@ export const CONTRACTS = {
   /** The privateer's budget, as a share of the class's test budget (`KITS`): the least and the most. */
   budget: [0.62, 0.95] as const,
   /**
+   * Room on top of the cheapest truck that ticks everything on the raid's
+   * "asks for" card: a budget is never set below that cost times 1 plus
+   * this (`cheapestAskBuild` in `src/sim/raidNeeds.ts`), so every job can
+   * be done with everything the card asks for.
+   */
+  askRoom: 0.05,
+  /**
    * Your fee, paid when you hand the truck over, as a share of their budget.
    * Was 0.11, with bonuses of 0.3, 0.8 and 1.5: an untouched stock truck
    * paid more than your own truck's podium (playtest, 26 November 2026).
