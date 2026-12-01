@@ -6,8 +6,9 @@
  * - every class has a rival quicker than par at every raid, and the quickest team in
  *   each class sits where a well-prepared truck on Push can beat it, while a
  *   stock truck on Steady can't (the player's Steady time is about par);
- * - reputation opens the Long One in the third or fourth season of podiums, and
- *   the works deal a couple of seasons after;
+ * - reputation opens the Long One in the second season of podiums, and the
+ *   works deal a season or two after (Kelbo's playtest, 1 December 2026: it
+ *   was the third or fourth season, which felt like a grind);
  * - the 1990s long-travel suspension isn't a trap on its factory settings.
  */
 import { describe, expect, it } from 'vitest'
@@ -57,15 +58,16 @@ describe('reputation', () => {
   // A podium at every raid of a season, Long One left out.
   const season = CALENDAR.filter((e) => e.tier !== 'long').reduce((sum, e) => sum + TIERS[e.tier].repFor.podium, 0)
 
-  it('opens the Long One in the third or fourth season of podiums', () => {
-    expect(season * 2).toBeLessThan(TIERS.long.rep)
-    expect(season * 4).toBeGreaterThanOrEqual(TIERS.long.rep)
+  it('opens the Long One in the second season of podiums', () => {
+    expect(season).toBeLessThan(TIERS.long.rep)
+    expect(season * 2).toBeGreaterThanOrEqual(TIERS.long.rep)
   })
 
-  it('brings the works deal a couple of seasons after that', () => {
+  it('brings the works deal a season or two after that', () => {
     const works = SPONSORS[SPONSORS.length - 1]!
     expect(works.discount).toBeGreaterThan(0)
-    expect(works.rep).toBeGreaterThanOrEqual(TIERS.long.rep + season * 2)
+    expect(works.rep).toBeGreaterThanOrEqual(TIERS.long.rep + season)
+    expect(works.rep).toBeLessThanOrEqual(TIERS.long.rep + season * 2)
   })
 })
 

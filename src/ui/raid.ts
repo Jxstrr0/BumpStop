@@ -71,6 +71,7 @@ import { forecastAt, forecastWord, weatherOn, type StageWeather } from '../sim/w
 import { darkAt, darkFrom } from '../sim/night'
 import type { BuildStore } from './buildStore'
 import { BAND_WORD, bandOf, lineChart, type Band, type LineChart } from './charts'
+import { raidNeedsCard } from './raidNeeds'
 import { el, num, showTabFor } from './dom'
 import { jumpTo } from './fixes'
 import { paceCheckBlock } from './paceCheck'
@@ -428,12 +429,14 @@ export function raidPanel(store: BuildStore, saves?: RaidSaves, career?: RaidCar
     }
     const raidText = el('p', 'small')
     const rockBox = el('div')
-    const studsText = el('p', 'small warm-text', t('raidUi.winterNoStuds'))
+    // What the raid asks for, ticked against the truck on the build screen (Kelbo's playtest, 1 December 2026).
+    const needsBox = el('div')
     const driverText = el('p', 'small')
     const syncText = () => {
       const raid = RAIDS[raidId]
       raidText.textContent = `${t(raid.text)} ${tf('raidUi.stagesLine', { n: String(raid.stages.length), km: num(raid.stages.reduce((s, st) => s + stageKm(st), 0)) })}${marathonWords(raid)}`
-      studsText.hidden = raid.season !== 'winter' || partIn(store.truck().build, 'tires').studded
+      const needs = raidNeedsCard(raid, store.cls(), store.build(), store.year())
+      needsBox.replaceChildren(...(needs ? [needs] : []))
       rockBox.replaceChildren(raidRockLine(store.truck(), raid), raidStuckLine(store.truck(), raid))
       driverText.textContent = tf('driver.about', { trade: t(DRIVERS[driver].name), text: t(DRIVERS[driver].text) })
     }
@@ -469,7 +472,7 @@ export function raidPanel(store: BuildStore, saves?: RaidSaves, career?: RaidCar
       morningScreen()
     })
     show(
-      el('h3', 'raid-sub', t('raidUi.pickRaid')), raidRow, raidText, rockBox, studsText,
+      el('h3', 'raid-sub', t('raidUi.pickRaid')), raidRow, raidText, needsBox, rockBox,
       el('h3', 'raid-sub', t('raidUi.pickDriver')), driverRow, driverText,
       truckLines, enter,
     )

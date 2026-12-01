@@ -31,11 +31,11 @@ import type { TruckBuild } from '../data/kit'
 import { SLOTS, SPARE_IDS } from '../data/parts'
 import { DRIVER_IDS, DRIVERS, RAIDS, type DriverId } from '../data/raids'
 import { t, tf, type StringKey } from '../data/strings'
-import { changeCost, checkBuild, findPart, partIn, shopRules, stockBuild, tidyBuild, type BuildProblem } from '../sim/build'
+import { checkBuild, findPart, partIn, shopRules, stockBuild, tidyBuild, type BuildProblem } from '../sim/build'
 import {
-  buyTruck, buyUpgrade, cheapestBuild, contractProblems, contractRaid, contractRules, discountOf, driveAutoStage, driverFee, driverName,
-  dropContract, entryFee, fieldSize, tierPrizes, entryProblems, enterOwn, eventDays, fitOwn, garageSpares, isBroke, longOneRoad, newCareer, nextEvent, offers, ownRules,
-  sellTruck, setContractBuild, settle, sponsorName, sponsorOf, sponsorPay, takeContract, truckPrice, truckValue, upgradeProblem,
+  buyTruck, buyUpgrade, cheapestBuild, contractProblems, contractRaid, contractRules, driveAutoStage, driverFee, driverName,
+  dropContract, entryFee, fieldSize, tierPrizes, entryProblems, enterOwn, eventDays, fitCost, fitOwn, garageSpares, isBroke, longOneRoad, newCareer, nextEvent, offers, ownRules,
+  sellShelfPart, sellTruck, setContractBuild, settle, shelfOf, shelfValue, sponsorName, sponsorOf, sponsorPay, takeContract, truckPrice, truckValue, upgradeProblem,
   type CareerState, type Contract, type EntryProblem, type LongOneStory, type NewsItem, type Settlement,
 } from '../sim/career'
 import { ownLog } from '../sim/logbook'
@@ -52,6 +52,7 @@ import type { BuildStore } from './buildStore'
 import { el, num, reveal } from './dom'
 import { DEV_EVENT } from './events'
 import type { EventCareer } from './contest'
+import { raidNeedsCard } from './raidNeeds'
 import { marathonWords, ordinal, raidRockLine, raidStuckLine, raidTable, sparesList, type RaidCareer } from './raid'
 import { farewellText, logbookBlock, oldTrucksBlock } from './logbook'
 import { firstJobGuide } from './tutorial'
@@ -332,7 +333,7 @@ export function careerPanel(store: BuildStore, saves?: CareerSaves, showTerm: (i
   function ownNote(career: CareerState, b: TruckBuild): { text: string; button?: { text: string; run(): void } } | null {
     if (!career.own || sameParts(career.own, b)) return null
     if (career.job?.kind === 'own') return { text: t('career.partsLocked') }
-    const cost = changeCost(career.own, b, CAREER.resale, discountOf(career))
+    const cost = fitCost(career, b)
     const problems = checkBuild(b, ownRules(career)).filter((p) => p.kind === 'overBudget' || p.kind === 'notYet')
     if (problems.length) return { text: t('career.cantBuy') }
     return {
@@ -448,6 +449,10 @@ export function careerPanel(store: BuildStore, saves?: CareerSaves, showTerm: (i
     }))
     jobHolder.append(head, facts, el('p', 'small', `${t(raid.text)}${marathonWords(raid)}`))
     const job = career.job
+    // What the raid's roads ask for, ticked against the truck on the bench: the privateer's, or your own (Kelbo's playtest, 1 December 2026).
+    const bench = job?.kind === 'contract' ? job.build : career.own && store.build().cls === career.own.cls ? store.build() : career.own
+    const needs = bench ? raidNeedsCard(raid, bench.cls, bench, career.year) : null
+    if (needs) jobHolder.append(needs)
     const live = career.events?.live
     if (live) {
       // At a one-day event today: it has to finish before anything else.
@@ -600,10 +605,7 @@ export function careerPanel(store: BuildStore, saves?: CareerSaves, showTerm: (i
     lines.append(el('p', 'readout-line', tf('career.entryTotal', { n: money(fees - pay) })))
     const prizes = tierPrizes(tier, fieldSize(career, cls)).map((p) => money(p * CLASS_MONEY[cls])).join(' · ')
     lines.append(el('p', 'small', tf('career.prizes', { list: prizes })))
-    // A winter raid on plain tires is allowed, just slower: say so before the fees are paid.
-    if (RAIDS[nextEvent(career).raid].season === 'winter' && !partIn(store.build(), 'tires').studded) {
-      lines.append(el('p', 'small warm-text', t('raidUi.winterNoStuds')))
-    }
+    // (A winter raid on plain tires is allowed, just slower: "What this raid asks for" above says so.)
     // Underside hits: how rocky the raid is for this truck's guards, before the fees are paid.
     lines.append(raidRockLine(store.truck(), RAIDS[nextEvent(career).raid]))
     // Getting stuck: how often, and how many tows the kit (or the shovel alone) would leave for the sweep truck.
@@ -770,13 +772,15 @@ export function careerPanel(store: BuildStore, saves?: CareerSaves, showTerm: (i
     if (log) wrap.append(log)
     if (old) wrap.append(old)
     if (career.job?.kind === 'own') return wrap
+    const shelf = shelfBlock(career)
+    if (shelf) wrap.append(shelf)
     if (isBroke(career)) {
       const cheap = cheapestBuild(own, career.year)
-      const back = -changeCost(own, cheap, CAREER.resale, discountOf(career))
+      const back = -fitCost(career, cheap, { sell: true })
       if (back > 0) {
         const b = button(tf('career.sellDown', { n: money(back) }))
         b.addEventListener('click', () => {
-          fitOwn(career, cheap)
+          fitOwn(career, cheap, { sell: true })
           save()
           store.setBench(store.bench(), career.own!)
           render()
@@ -793,6 +797,39 @@ export function careerPanel(store: BuildStore, saves?: CareerSaves, showTerm: (i
       render()
     }))
     return wrap
+  }
+
+  /**
+   * The parts shelf (Kelbo's playtest, 1 December 2026): the parts the garage
+   * owns that aren't on the truck, free to fit again on the Build tab. Each
+   * can be sold for half; null when the shelf is empty.
+   */
+  function shelfBlock(career: CareerState): HTMLElement | null {
+    const own = career.own
+    if (!own) return null
+    const ids = shelfOf(career, own.cls)
+    if (!ids.length) return null
+    const fold = el('details', 'shelf')
+    fold.append(el('summary', '', tf('career.shelf', { n: String(ids.length) })))
+    fold.append(el('p', 'small', t('career.shelfText')))
+    const list = el('ul', 'job-list')
+    for (const id of ids) {
+      const part = findPart(id)
+      if (!part) continue
+      const li = el('li', 'shelf-row')
+      li.append(el('span', 'shelf-part', `${t(`slot.${part.slot}` as StringKey)}: ${t(part.name)}`))
+      const sell = sureButton(tf('career.shelfSell', { n: money(shelfValue(own.cls, id)) }), t('career.shelfSellSure'), () => {
+        sellShelfPart(career, own.cls, id)
+        save()
+        store.setBench(store.bench(), store.build())
+        render()
+      })
+      sell.disabled = career.job?.kind === 'own'
+      li.append(sell)
+      list.append(li)
+    }
+    fold.append(list)
+    return fold
   }
 
   // ── The shop ──

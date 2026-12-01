@@ -15,7 +15,7 @@ import { changeCost, checkBuild, massAndCost, partIn, partsFor, stockBuild } fro
 import {
   buyTruck, buyUpgrade, cheapestBuild, contractProblems, contractRaid, crewHours, driveAuto, enterOwn, entryProblems, eventSeed,
   fitOwn, garageCare, garageSpares, isBroke, newCareer, nextEvent, offers, repairBill, repairShare, sellTruck, setContractBuild, settle,
-  takeContract, fieldSize, tierPrizes, truckPrice, truckValue, upgradeProblem, type CareerState,
+  sellShelfPart, shelfOf, takeContract, fieldSize, tierPrizes, truckPrice, truckValue, upgradeProblem, type CareerState,
 } from '../src/sim/career'
 import { enterRaid, type RaidState, type StageRecord } from '../src/sim/raid'
 import { Rng } from '../src/sim/rng'
@@ -169,8 +169,9 @@ describe('prep contracts', () => {
 })
 
 describe('your own truck', () => {
-  it('is bought at its stock price, sells for half, and upgrades cost the new part less half the old one', () => {
+  it('is bought at its stock price, and a new part costs its price while the old one goes on the shelf', () => {
     const c = newCareer(1)
+    c.money = 1000
     expect(() => buyTruck(c, 'light4x4')).toThrow()
     c.money = 100_000
     buyTruck(c, 'light4x4')
@@ -179,9 +180,17 @@ describe('your own truck', () => {
     const better = { ...own, parts: { ...own.parts, bumpStops: 'urethane' } }
     const before = c.money
     const cost = fitOwn(c, better)
-    expect(cost).toBe(partIn(better, 'bumpStops').cost.light4x4! - partIn(own, 'bumpStops').cost.light4x4! * CAREER.resale)
-    expect(cost).toBeGreaterThan(0)
+    expect(cost).toBe(partIn(better, 'bumpStops').cost.light4x4!)
     expect(c.money).toBe(before - cost)
+    expect(shelfOf(c, 'light4x4')).toEqual([own.parts.bumpStops])
+    // Back on from the shelf: free, and the urethane stops go on the shelf in its place.
+    expect(fitOwn(c, own)).toBe(0)
+    expect(shelfOf(c, 'light4x4')).toEqual(['urethane'])
+    // Sold off the shelf for half.
+    const m = c.money
+    expect(sellShelfPart(c, 'light4x4', 'urethane')).toBe(partIn(better, 'bumpStops').cost.light4x4! * CAREER.resale)
+    expect(c.money).toBe(m + partIn(better, 'bumpStops').cost.light4x4! * CAREER.resale)
+    expect(shelfOf(c, 'light4x4')).toEqual([])
     // Settings are free.
     expect(fitOwn(c, { ...c.own!, front: { ...c.own!.front, tirePressure: c.own!.front.tirePressure + 0.1e5 } })).toBe(0)
     // A part that isn't out yet can't be fitted, and a truck can't change class.
@@ -486,7 +495,7 @@ describe('broke: the soft landing', () => {
     expect(() => fitOwn(c, { ...c.own!, parts: { ...c.own!.parts, wheels: 'beadlocks' } })).toThrow()
     // Selling parts down brings money back.
     const money = c.money
-    const refund = -fitOwn(c, cheapestBuild(c.own!, c.year))
+    const refund = -fitOwn(c, cheapestBuild(c.own!, c.year), { sell: true })
     expect(refund).toBeGreaterThan(0)
     expect(c.money).toBe(money + refund)
     expect(checkBuild(c.own!, { year: c.year, budget: Infinity })).toEqual([])
@@ -499,13 +508,13 @@ describe('broke: the soft landing', () => {
 describe('the shop', () => {
   it('sells crew and tools in order, for reputation and money', () => {
     const c = newCareer(1)
-    expect(upgradeProblem(c, 'secondMechanic')).toBe('rep')
-    c.rep = 100
+    expect(upgradeProblem(c, 'press')).toBe('rep')
+    c.rep = 50
     c.money = 5000
     expect(upgradeProblem(c, 'secondMechanic')).toBe('money')
     c.money = 1_000_000
     expect(upgradeProblem(c, 'thirdMechanic')).toBe('needs')
-    for (const u of UPGRADES.filter((x) => x.rep <= 100)) buyUpgrade(c, u.id)
+    for (const u of UPGRADES.filter((x) => x.rep <= 50)) buyUpgrade(c, u.id)
     expect(crewHours(c)).toBe(RAID.bivouacHours + 4)
     expect(upgradeProblem(c, 'press')).toBe('owned')
     expect(upgradeProblem(c, 'nightShift')).toBe('rep')
@@ -514,8 +523,9 @@ describe('the shop', () => {
   it('keeps the late crew and tools for late in a career, for real money', () => {
     const late = UPGRADES.filter((u) => ['partsTruck', 'dyno', 'springRig', 'nightShift', 'machineShop'].includes(u.id))
     expect(late).toHaveLength(5)
+    // Since 1 December 2026 reputation gates are low (money is the wait), but these still need a season or so of results.
     for (const u of late) {
-      expect(u.rep).toBeGreaterThanOrEqual(50)
+      expect(u.rep).toBeGreaterThanOrEqual(25)
       expect(u.cost).toBeGreaterThanOrEqual(35_000)
     }
     // Together they're a real place for late money to go (a light 4x4 bot banks about 294,000 after eight seasons).

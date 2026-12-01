@@ -439,7 +439,17 @@ export interface BuildRules {
    * nothing, a change costs the new part (less any works discount) minus
    * what the old one sells for, and `budget` is the money in the bank.
    */
-  owned?: { build: TruckBuild; resale: number; discount: number }
+  owned?: {
+    build: TruckBuild
+    resale: number
+    discount: number
+    /**
+     * The garage's parts shelf (after 1.39): parts it owns that aren't on the
+     * truck. With a shelf, a part taken off goes onto it instead of being
+     * sold, and a part from it goes back on for nothing (`changeCost`).
+     */
+    shelf?: readonly string[]
+  }
   /**
    * A truck whose parts are already bought: they may stay on even if the year
    * says they aren't out yet. This keeps garages saved before the real-history
@@ -452,22 +462,33 @@ export interface BuildRules {
 
 /** Is this part already on the truck the rules keep (`kept`, or the career's own truck)? */
 function alreadyOn(rules: BuildRules, slot: SlotId, id: string): boolean {
-  return rules.kept?.parts[slot] === id || rules.owned?.build.parts[slot] === id
+  return rules.kept?.parts[slot] === id || rules.owned?.build.parts[slot] === id || (rules.owned?.shelf?.includes(id) ?? false)
 }
 
 /**
  * What changing a truck's parts from `from` to `to` costs: each new part's
  * price (less the discount) minus what the old one sells for. Below 0 is
  * money back. Settings are free. Both builds must be the same class.
+ *
+ * With a `shelf` (the career's parts shelf, after 1.39), parts taken off are
+ * kept on it rather than sold, so they bring nothing back, and parts already
+ * on the shelf go back on for nothing.
  */
-export function changeCost(from: TruckBuild, to: TruckBuild, resale: number, discount = 0): number {
+export function changeCost(from: TruckBuild, to: TruckBuild, resale: number, discount = 0, shelf?: readonly string[]): number {
   if (from.cls !== to.cls) throw new RangeError(`Can't change a ${from.cls} into a ${to.cls}`)
   let sum = 0
   for (const slot of SLOTS) {
     if (from.parts[slot] === to.parts[slot]) continue
-    sum += (partIn(to, slot).cost[to.cls] as number) * (1 - discount) - (partIn(from, slot).cost[from.cls] as number) * resale
+    const fitted = partIn(to, slot)
+    if (!shelf?.includes(fitted.id)) sum += (fitted.cost[to.cls] as number) * (1 - discount)
+    if (!shelf) sum -= (partIn(from, slot).cost[from.cls] as number) * resale
   }
   return sum
+}
+
+/** The parts a change takes off the truck (`from` to `to`), in slot order: the ones that go onto the shelf. */
+export function partsTakenOff(from: TruckBuild, to: TruckBuild): string[] {
+  return SLOTS.filter((slot) => from.parts[slot] !== to.parts[slot]).map((slot) => from.parts[slot])
 }
 
 /**
@@ -506,7 +527,7 @@ export function checkBuild(b: TruckBuild, rules: BuildRules): BuildProblem[] {
   const { mass, cost } = massAndCost(b)
   if (mass > cls.maxMass) out.push({ kind: 'tooHeavy', by: mass - cls.maxMass, limit: cls.maxMass })
   if (mass < cls.minMass) out.push({ kind: 'tooLight', by: cls.minMass - mass, limit: cls.minMass })
-  const spend = rules.owned ? changeCost(rules.owned.build, b, rules.owned.resale, rules.owned.discount) : cost
+  const spend = rules.owned ? changeCost(rules.owned.build, b, rules.owned.resale, rules.owned.discount, rules.owned.shelf) : cost
   if (spend > 0 && spend > rules.budget) out.push({ kind: 'overBudget', by: spend - rules.budget, budget: rules.budget })
   for (const slot of SLOTS) {
     const p = partIn(b, slot)
