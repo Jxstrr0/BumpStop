@@ -78,3 +78,30 @@ export function reveal(node: Element, options: ScrollIntoViewOptions = {}): void
 export function showTabFor(node: Element): void {
   showTabOf(node)
 }
+
+/**
+ * Count the number shown in `node` from `from` up (or down) to `to` over a
+ * moment, easing out, so a change of money is seen happening (polish pack,
+ * 1 December 2026). Straight to the end for anyone who asks for less motion,
+ * and it stops if the node leaves the page.
+ */
+export function countTo(node: HTMLElement, from: number, to: number, format: (n: number) => string, ms = 700): void {
+  const reduced = window.matchMedia('(prefers-reduced-motion: reduce)').matches
+  if (reduced || from === to) {
+    node.textContent = format(to)
+    return
+  }
+  // Screen readers get the end figure straight away, not every step on the way.
+  node.setAttribute('aria-label', format(to))
+  const start = performance.now()
+  const step = (now: number): void => {
+    if (!node.isConnected) return
+    const k = Math.min(1, (now - start) / ms)
+    const eased = 1 - (1 - k) * (1 - k) * (1 - k)
+    node.textContent = format(k >= 1 ? to : from + (to - from) * eased)
+    if (k < 1) requestAnimationFrame(step)
+    else node.removeAttribute('aria-label')
+  }
+  node.textContent = format(from)
+  requestAnimationFrame(step)
+}

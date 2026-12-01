@@ -127,6 +127,13 @@ export function makeTabs(app: HTMLElement, pages: Record<TabId, HTMLElement[]>):
     if (id === current) return
     if (current) scrolled.set(current, window.scrollY)
     for (const [key, page] of boxes) page.hidden = key !== id
+    // A short fade in (style.css, `.tab-in`), started again on every change of tab.
+    const page = boxes.get(id)
+    if (page && current !== null) {
+      page.classList.remove('tab-in')
+      void page.offsetWidth
+      page.classList.add('tab-in')
+    }
     for (const [key, b] of buttons) {
       const on = key === id
       b.setAttribute('aria-selected', String(on))
