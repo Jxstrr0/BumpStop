@@ -809,6 +809,7 @@ const STRINGS = {
   'contest.jumpOff.text': 'A jump contest at the Sawbuck fall fair: one big tabletop in front of the grandstand, the same jump as the test track’s jump ramp. You call the approach speed. The judges score the landing out of 100, and the crowd gives 4 points for every metre flown, so faster flies further but lands harder. Three jumps, and the best one counts.',
   'contest.shortCourse.name': 'Gravel Pit Derby',
   'contest.shortCourse.text': 'A short-course race in a gravel pit outside Sawbuck: six laps of whoops, jumps and churned-up gravel against the clock. The laps add up the heat, so a pace that’s quickest for two laps can cook the dampers by the sixth. Two heats, and the better one counts.',
+  'contestUi.raidOn': 'A raid is under way. The one-day events open again once it’s over.',
   'contestUi.title': 'One-day events',
   'contestUi.lead': 'Short contests that each test one side of the truck. Same truck, same driver, one sharp question.',
   'contestUi.careerLead': 'In the career each event runs three rounds a year between the raids: a small series, with prize money. Your own truck goes, as it is on the build screen.',

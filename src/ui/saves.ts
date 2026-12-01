@@ -4,8 +4,10 @@
  * - `savesPanel`: the three garage slots, how the last save went, whether
  *   the browser promised to keep our storage, backups (copy a save code,
  *   save a backup file) and loading a garage from a code or a file.
- * - `backupReminder`: a quiet bar at the top of the page when there's
- *   progress and no backup in 14 days (`src/persist/safety.ts`).
+ * - `backupReminder`: a quiet bar at the top of the page when the garage
+ *   holds something worth keeping (`worthBackingUp`: a career past its
+ *   first job, or a free-play raid or ghost) and no backup in 14 days
+ *   (`src/persist/safety.ts`).
  * - `shareBuildBlock`: copy this truck's build code, or paste one in, on
  *   the build screen.
  *
@@ -18,7 +20,7 @@ import { decodeBuildCode, decodeSaveCode, encodeBuildCode, encodeSaveCode, SaveC
 import {
   backupAgeDays, backupReminderDue, lastBackupAt, markBackedUp, readBackupFile, saveBackupFile, storageProtected,
 } from '../persist/safety'
-import { hasProgress } from '../persist/save'
+import { hasProgress, worthBackingUp } from '../persist/save'
 import { clearSlotPhotos } from '../persist/album'
 import { deleteSlot, slotSummary, type SlotView } from '../persist/slots'
 import type { BuildStore } from './buildStore'
@@ -314,7 +316,7 @@ export function savesPanel(garage: Garage): HTMLElement {
 /** The quiet bar at the top of the page, or null when no backup is due. */
 export function backupReminder(garage: Garage): HTMLElement | null {
   const last = lastBackupAt()
-  if (!backupReminderDue(hasProgress(garage.current()), last, Date.now())) return null
+  if (!backupReminderDue(worthBackingUp(garage.current()), last, Date.now())) return null
   const bar = el('aside', 'save-banner')
   bar.setAttribute('aria-label', t('remind.label'))
   const days = backupAgeDays(last, Date.now())

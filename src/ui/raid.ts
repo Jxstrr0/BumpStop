@@ -74,6 +74,7 @@ import type { BuildStore } from './buildStore'
 import { BAND_WORD, bandOf, lineChart, type Band, type LineChart } from './charts'
 import { raidNeedsCard } from './raidNeeds'
 import { el, num, showTabFor } from './dom'
+import { setRaidUnderWay } from './events'
 import { endOf, fixJump, fixUseful, jumpTo } from './fixes'
 import { paceCheckBlock } from './paceCheck'
 import { BREAK_RATE, raidView } from './raidView'
@@ -403,6 +404,8 @@ export function raidPanel(store: BuildStore, saves?: RaidSaves, career?: RaidCar
 
   function show(...nodes: Node[]): void {
     body.replaceChildren(...nodes)
+    // Every screen goes through here, so this is where the rest of the page hears whether a raid is on.
+    setRaidUnderWay(state !== null && state.phase !== 'done')
   }
 
   /** True while putting a saved raid back on screen at page load: no focus jump or scroll then. */

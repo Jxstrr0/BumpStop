@@ -52,6 +52,7 @@ import { el, num, reveal } from './dom'
 import { endOf, jumpTo } from './fixes'
 import { readFullPage, writeFullPage } from './fullPage'
 import { gradeChip, landingSummary } from './landingText'
+import { RAID_EVENT, raidUnderWay } from './events'
 import { dateText, eventProblemText, grudgeBand, grudgeText } from './career'
 import { entrantName, ordinal } from './raid'
 import { crewNote, fixButtons, traceBlock, whereText } from './report'
@@ -167,7 +168,10 @@ export function contestPanel(store: BuildStore, career?: EventCareer): HTMLEleme
   box.id = 'contest'
   box.append(el('h2', '', t('contestUi.title')), el('p', 'lead', t('contestUi.lead')))
   const body = el('div', 'contest-body')
-  box.append(body)
+  // While a raid is under way the events fold down to one line, so the raid has the tab (polish pack, 1 December 2026).
+  const waitNote = el('p', 'small contest-wait', t('contestUi.raidOn'))
+  waitNote.hidden = true
+  box.append(waitNote, body)
 
   let contestId: ContestId = CONTEST_IDS[0]!
   let driver: DriverId = 'veteran'
@@ -175,6 +179,13 @@ export function contestPanel(store: BuildStore, career?: EventCareer): HTMLEleme
   /** The jump contest's approach speed (km/h), from the event's list. */
   let kmh = 54
   let entry: Entry | null = null
+  /** Fold to the one-line note while a raid is under way, unless an event is already open here. */
+  const syncWait = () => {
+    const wait = raidUnderWay() && entry === null
+    box.classList.toggle('waiting', wait)
+    waitNote.hidden = !wait
+  }
+  window.addEventListener(RAID_EVENT, syncWait)
   /** The career round picked on the entry screen (a place in `ROUNDS`). */
   let round = -1
   let live: Live | null = null
@@ -796,6 +807,7 @@ export function contestPanel(store: BuildStore, career?: EventCareer): HTMLEleme
     if (!entry && !live) entryScreen()
   })
   entryScreen()
+  syncWait()
   return box
 }
 

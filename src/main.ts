@@ -42,9 +42,16 @@ function footer(): HTMLElement {
   return foot
 }
 
-function loopPanel(help: HTMLElement): HTMLElement {
-  const box = el('section', 'panel')
-  box.append(el('h2', '', t('loop.title')))
+/**
+ * The loop: the game in four steps, for someone new. It folds away to one line
+ * once a career is under way, so the career sits near the top of its tab
+ * (Kelbo picked the polish pack, 1 December 2026); a tap opens it again.
+ */
+function loopPanel(help: HTMLElement): { element: HTMLElement; fold: HTMLDetailsElement } {
+  const box = el('section', 'panel loop-panel')
+  const fold = el('details', 'loop-fold')
+  fold.open = true
+  fold.append(el('summary', '', t('loop.title')))
   const list = el('ol', 'loop')
   const steps = [
     ['loop.build', 'loop.buildText'],
@@ -62,8 +69,9 @@ function loopPanel(help: HTMLElement): HTMLElement {
   const go = el('button', 'btn small-btn', t('help.toHelp'))
   go.type = 'button'
   go.addEventListener('click', () => reveal(help, { behavior: 'smooth', block: 'start' }))
-  box.append(list, pointer, go)
-  return box
+  fold.append(list, pointer, go)
+  box.append(fold)
+  return { element: box, fold }
 }
 
 function gameScreen(app: HTMLElement, garage: Garage): void {
@@ -76,9 +84,19 @@ function gameScreen(app: HTMLElement, garage: Garage): void {
   // The career goes first: it sets the bench (the build screen's truck and year) before the build screen draws.
   const help = helpPanel(store)
   const career = careerPanel(store, garage.career, help.showTerm)
+  const loop = loopPanel(help.element)
+  // Fold the loop away when a career starts, and open it again if the career ends.
+  let hadCareer: boolean | null = null
+  const foldLoop = () => {
+    const has = career.events.state() !== null
+    if (has !== hadCareer) loop.fold.open = !has
+    hadCareer = has
+  }
+  foldLoop()
+  career.events.listen(foldLoop)
   // The bottom tabs: one area of the game on screen at a time (Kelbo asked, 26 November 2026).
   const tabs = makeTabs(app, {
-    career: [head, ...(reminder ? [reminder] : []), loopPanel(help.element), career.element],
+    career: [head, ...(reminder ? [reminder] : []), loop.element, career.element],
     build: [buildPanel(store, help.showTerm)],
     test: [shopPanel(store, garage.shop)],
     raid: [raidPanel(store, garage.raid, career.raid), contestPanel(store, career.events)],
