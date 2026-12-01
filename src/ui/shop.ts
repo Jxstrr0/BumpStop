@@ -383,7 +383,9 @@ export function shopPanel(store: BuildStore, saves?: ShopSaves): HTMLElement {
     const head = report?.querySelector<HTMLElement>('.report-head')
     head?.after(view3d.element)
     head?.focus({ preventScroll: true })
-    report?.scrollIntoView({ behavior: reducedMotion() ? 'auto' : 'smooth', block: 'start' })
+    // Scroll on the next frame: leaving full page lets go of the held page (tabs.ts watches for the change),
+    // and until then the page can't scroll, so the report stayed 1,300 px down (playtest of 1 Dec 2026, finding 43).
+    requestAnimationFrame(() => report?.scrollIntoView({ behavior: reducedMotion() ? 'auto' : 'smooth', block: 'start' }))
   }
 
   // --- The bar that brings the player back after a fix jump ---

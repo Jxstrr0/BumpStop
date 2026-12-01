@@ -31,7 +31,9 @@ import { FAILURES } from '../data/failures'
 import { DRIVER_IDS, DRIVERS, PACES, RAIDS, type DriverId, type PaceId, type Rival } from '../data/raids'
 import { RIG_VIEW, VIEW_3D, type RigPiece } from '../data/rigs'
 import { t, tf, type StringKey } from '../data/strings'
-import { checkBuild, type BuiltTruck } from '../sim/build'
+import { checkBuild, partIn, type BuiltTruck } from '../sim/build'
+import { fuelMass } from '../sim/load'
+import type { TruckBuild } from '../data/kit'
 import { driverName, nextEvent, type CareerState } from '../sim/career'
 import {
   addEventRun, benchMatches, enterEvent, eventDriverFee, eventEntryFee, eventField, eventProblems, roundNo, roundRivals, roundsBeforeRaid,
@@ -234,7 +236,8 @@ export function contestPanel(store: BuildStore, career?: EventCareer): HTMLEleme
     ended = false
     layout()
     body.querySelector<HTMLElement>('.contest-result')?.focus({ preventScroll: true })
-    box.scrollIntoView({ behavior: reducedMotion() ? 'auto' : 'smooth', block: 'start' })
+    // Next frame, once the held page has been let go (as in shop.ts).
+    requestAnimationFrame(() => box.scrollIntoView({ behavior: reducedMotion() ? 'auto' : 'smooth', block: 'start' }))
   })
   const endRow = el('div', 'btn-row controls')
   endRow.append(endGo)
@@ -583,6 +586,8 @@ export function contestPanel(store: BuildStore, career?: EventCareer): HTMLEleme
       if (run.bottomOuts > 0) block.append(el('p', 'small', tf('contestUi.bottomOuts', { n: String(run.bottomOuts), s: num(run.lost, 1) })))
       else if (run.score !== null) block.append(el('p', 'small', t('contestUi.noBottomOuts')))
     }
+    // A short event carries what a raid needs for nothing: say so, so a slow run has a reason (playtest of 1 Dec 2026, finding 46).
+    for (const line of deadWeightLines(store.truck().build, c)) block.append(el('p', 'small warm-text', line))
     if (report) block.append(report)
     return block
   }
@@ -792,4 +797,35 @@ export function contestPanel(store: BuildStore, career?: EventCareer): HTMLEleme
   })
   entryScreen()
   return box
+}
+
+/** Least fuel worth carrying to a one-day event: a quarter of a tank covers any of their courses many times over. */
+const EVENT_FUEL = 0.25
+
+/**
+ * What a truck carries to a one-day event that only slows it down: the recovery kit, fuel past a quarter
+ * tank, and studs on summer ground. (Lamps and spares come free and weigh nothing on the build since 1.42.) Lines for the result card,
+ * none when there's nothing worth saying.
+ */
+export function deadWeightLines(b: TruckBuild, c: Contest): string[] {
+  const items: string[] = []
+  let kg = 0
+  for (const slot of ['recovery'] as const) {
+    const p = partIn(b, slot)
+    const m = p.mass[b.cls] ?? 0
+    if (m >= 1) {
+      items.push(tf('contestUi.deadItem', { what: t(p.name), kg: num(m) }))
+      kg += m
+    }
+  }
+  const fuel = b.load?.fuel ?? 1
+  const extraFuel = fuelMass(b.cls, fuel) - fuelMass(b.cls, Math.min(fuel, EVENT_FUEL))
+  if (extraFuel >= 1) {
+    items.push(tf('contestUi.deadFuel', { kg: num(extraFuel) }))
+    kg += extraFuel
+  }
+  const out: string[] = []
+  if (kg >= 20) out.push(tf('contestUi.deadWeight', { list: items.join(', '), kg: num(kg) }))
+  if (c.season === 'summer' && partIn(b, 'tires').studded) out.push(t('contestUi.studsSummer'))
+  return out
 }

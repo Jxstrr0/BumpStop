@@ -97,6 +97,14 @@ function deltaText(part: Part, current: Part, store: BuildStore, onShelf = false
   const dm = (part.mass[cls] as number) - (current.mass[cls] as number)
   // A part from the career's shelf is already paid for.
   if (onShelf) return tf('build.deltaShelf', { mass: sign(dm) })
+  // The career's own truck (after 1.39, with the shelf): the part on the truck now is free, and a new one costs
+  // its whole price (less any works discount), as the bill does. The old part goes on the shelf, not back to the
+  // shop, so a difference in price was the wrong number (playtest of 1 Dec 2026, finding 47).
+  const owned = store.rules().owned
+  if (owned?.shelf) {
+    if (owned.build.parts[part.slot] === part.id) return tf('build.deltaShelf', { mass: sign(dm) })
+    return tf('build.deltaBuy', { mass: sign(dm), cost: num(Math.round((part.cost[cls] as number) * (1 - owned.discount))) })
+  }
   const dc = (part.cost[cls] as number) - (current.cost[cls] as number)
   return tf('build.delta', { mass: sign(dm), cost: sign(dc) })
 }
