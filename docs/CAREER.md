@@ -65,7 +65,7 @@ This goes through the build store's bench (`setBench` in
 
 ## The shape of it
 
-You start on day 15 of 1985: a two-person garage with 30,000 in the bank (10,000 before 1.40)
+You start on day 15 of 1985: a two-person garage with 32,500 in the bank (30,000 in 1.40, 10,000 before)
 and no truck. Every year has six raids, two of them in winter (`CALENDAR`), and at each one the
 garage does **one job**:
 
@@ -214,8 +214,14 @@ because the rivals' budgets grow and better parts come out.
 - **Repairs:** after your own raid, each worn part costs 45% of its price
   times how worn it was (a quarter of the set for one corner), and every
   spare used is bought again.
-- **Contracts:** the privateer's budget is 62% to 95% of the class's test
-  budget (more at bigger raids). Your fee is 8% of it; the bonus is 25%,
+- **Contracts:** the privateer's budget is 67% to 103% of the class's test
+  budget (more at bigger raids), but never less than the cheapest truck
+  that ticks everything on the raid's **What this raid asks for** card,
+  plus 10% (`cheapestAskBuild` in `src/sim/raidNeeds.ts`, `askRoom`; since
+  1.40.2.0). `tests/raidNeedsReachable.test.ts` checks every raid, class
+  and year has such a truck inside the weight window, and that every
+  budget covers it. Your fee is 8% of the budget they first offered (a
+  lifted budget doesn't lift the fee); the bonus is 25%,
   60% or 100% of the fee. Their own changes (`QUIRKS`): tires let well
   down or pumped up hard, the shortest bump stops, or the softest springs
   with no preload. **Back to stock** on the build screen undoes them all.

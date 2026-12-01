@@ -47,6 +47,7 @@ import {
   startStage, type Job as NightJob, type RaidState,
 } from './raid'
 import { logBought, logParts, logRaid, logSold, ownLog, type TruckLog } from './logbook'
+import { cheapestAskBuild } from './raidNeeds'
 import { rivalStages } from './rivals'
 import { hashString, Rng } from './rng'
 import { markEnd, newHall, recordResult, recordSkip, type CareerHall } from './hall'
@@ -325,8 +326,13 @@ export function offers(c: CareerState): Contract[] {
     const cls = firstJob ? CONTRACTS.firstJob.cls : classOut(rolled, c.year) ? rolled : 'light4x4'
     const rep = k === 0 ? 0 : CONTRACTS.classRep[cls] + rng.int(0, 3) * 5
     const share = rng.range(CONTRACTS.budget[0], CONTRACTS.budget[1])
-    const budget = round(KITS[cls].budget * (firstJob ? CONTRACTS.firstJob.budget : share) * scale)
-    const fee = round(budget * CONTRACTS.fee)
+    const offered = round(KITS[cls].budget * (firstJob ? CONTRACTS.firstJob.budget : share) * scale)
+    // Never less than a truck that ticks everything on the raid's "asks for" card costs, with a little room
+    // (Kelbo's playtest, 1 December 2026: a 1985 Winter Raid job was 4,400 cr. short of one). The fee stays on the budget they first offered.
+    const asks = cheapestAskBuild(RAIDS[e.raid], cls, c.year)
+    const floor = asks ? Math.ceil((asks.cost * (1 + CONTRACTS.askRoom)) / CONTRACTS.round) * CONTRACTS.round : 0
+    const budget = Math.max(offered, floor)
+    const fee = round(offered * CONTRACTS.fee)
     const base = cls === 'heavy' ? 520 : cls === 'sxs' ? 330 : 20
     let number = base + rng.int(0, 69)
     while (taken.has(number) || RESERVED_NUMBERS.has(number)) number++
