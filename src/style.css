@@ -853,6 +853,10 @@ input[type='range'] {
 .career-calendar li.done { color: var(--muted); text-decoration: line-through; }
 /* Crew and tools not yet in reach (1.11): folded under the ones you can buy. */
 .shop-later > summary { min-height: 44px; padding: 10px 0; font-weight: 700; cursor: pointer; }
+/* The parts shelf (after 1.39): folded under your truck, one row per part with its Sell button. */
+.shelf > summary { min-height: 44px; padding: 10px 0; font-weight: 700; cursor: pointer; }
+.shelf-row { display: flex; flex-wrap: wrap; align-items: center; justify-content: space-between; gap: 8px; }
+.shelf-part { flex: 1 1 12em; }
 /* The hall of fame (after 1.2): folded at the foot of the career panel, like the calendar. */
 .career-hall { margin-top: 16px; border-top: 1px solid var(--line); }
 .career-hall > summary {
@@ -1558,3 +1562,15 @@ body:has(.tab-page:not([hidden]) .live.full) { overflow: hidden; }
 /* Photo mode has its own strip in the bar under the picture. */
 .photo-on > .look-toggle { display: none; }
 .photo-bar .look-toggle { margin: 0 0 6px; }
+
+/*
+ * "What this raid asks for" (src/ui/raidNeeds.ts, after 1.39): one row per
+ * thing the raid's roads ask for, a chip with a word, and a jump to the part.
+ */
+.raid-needs { margin: 8px 0 12px; padding: 10px 12px; border: 1px solid var(--line); border-radius: 8px; background: var(--panel); }
+.raid-needs > .label { margin: 0 0 6px; }
+.needs-list { list-style: none; margin: 0; padding: 0; display: grid; gap: 6px; }
+.need-row { display: grid; grid-template-columns: 1fr auto; align-items: center; gap: 8px; }
+.need-words { grid-column: 1; min-width: 0; line-height: 1.5; }
+.need-words > .chip { white-space: nowrap; }
+.need-go { grid-column: 2; min-height: 44px; padding-inline: 10px; }

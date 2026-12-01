@@ -39,7 +39,8 @@ import type { ContestId } from '../data/contests'
 import type { StringKey } from '../data/strings'
 import { UNDER_PARTS } from '../data/underside'
 import {
-  changeCost, checkBuild, massAndCost, partIn, partOnSale, partsFor, stockBuild, tidyBuild, type BuildProblem, type BuildRules,
+  changeCost, checkBuild, findPart, massAndCost, partIn, partOnSale, partsFor, partsTakenOff, stockBuild, tidyBuild, type BuildProblem,
+  type BuildRules,
 } from './build'
 import {
   bivouacJobs, checkJobs, doJobs, driveStage, enterRaid, finishStage, harshShare, raidTruck, rivalMarathonRisk, stageKm, stageLegs, standings,
@@ -161,6 +162,14 @@ export interface CareerState {
    * (`grudges.ts`). Missing or left out means none; saves from before have none.
    */
   grudges?: Record<string, number>
+  /**
+   * The parts shelf (Kelbo's playtest, 1 December 2026): parts the garage
+   * owns that aren't on the truck, by class. Swapping a part off puts it
+   * here instead of selling it, so studded tires for winter and rally tires
+   * for summer are both yours, and swapping back costs nothing. Missing in
+   * saves from before it (an empty shelf).
+   */
+  shelf?: Partial<Record<ClassId, string[]>>
 }
 
 // ── Starting ──
@@ -433,7 +442,50 @@ export function contractRaid(c: CareerState): RaidState {
 /** The rules for changing your own truck: owned parts are free, changes cost money. */
 export function ownRules(c: CareerState): BuildRules {
   if (!c.own) throw new Error('No truck yet')
-  return { year: c.year, budget: c.money, owned: { build: c.own, resale: CAREER.resale, discount: discountOf(c) } }
+  return { year: c.year, budget: c.money, owned: { build: c.own, resale: CAREER.resale, discount: discountOf(c), shelf: shelfOf(c, c.own.cls) } }
+}
+
+// ── The parts shelf ──
+
+/** The parts on the shelf for a class, in the order they went on. */
+export function shelfOf(c: CareerState, cls: ClassId): readonly string[] {
+  return c.shelf?.[cls] ?? []
+}
+
+/** What a part on the shelf sells for. */
+export function shelfValue(cls: ClassId, id: string): number {
+  return Math.round((findPart(id)?.cost[cls] ?? 0) * CAREER.resale)
+}
+
+/** Sell one part off the shelf for `CAREER.resale` of its price. */
+export function sellShelfPart(c: CareerState, cls: ClassId, id: string): number {
+  const list = c.shelf?.[cls]
+  const at = list?.indexOf(id) ?? -1
+  if (!list || at < 0) throw new Error(`No ${id} on the shelf`)
+  const back = shelfValue(cls, id)
+  restock(c, cls, [], [id])
+  c.money += back
+  return back
+}
+
+/** Sell everything on a class's shelf (when broke, say). Returns the money it brought. */
+export function sellShelf(c: CareerState, cls: ClassId): number {
+  let sum = 0
+  for (const id of [...shelfOf(c, cls)]) sum += sellShelfPart(c, cls, id)
+  return sum
+}
+
+/** Put parts on a class's shelf (free parts like "no spares" aren't worth keeping) and take the ones fitted off it. */
+function restock(c: CareerState, cls: ClassId, off: readonly string[], on: readonly string[]): void {
+  const list = (c.shelf?.[cls] ?? []).filter((id) => !on.includes(id))
+  for (const id of off) {
+    if (!list.includes(id) && !on.includes(id) && (findPart(id)?.cost[cls] ?? 0) > 0) list.push(id)
+  }
+  const shelf = { ...c.shelf, [cls]: list }
+  if (!list.length) delete shelf[cls]
+  // An empty shelf is left out of the save, as in saves from before it.
+  if (Object.keys(shelf).length) c.shelf = shelf
+  else delete c.shelf
 }
 
 /** What a class's stock truck costs you to buy (sponsors' discount off). */
@@ -473,21 +525,37 @@ export function sellTruck(c: CareerState): void {
 }
 
 /**
+ * What fitting your truck with the parts in `b` costs (below 0 is money
+ * back): parts from the shelf go on free, and what comes off goes onto the
+ * shelf, or is sold when `sell` (selling down when broke).
+ */
+export function fitCost(c: CareerState, b: TruckBuild, o: { sell?: boolean } = {}): number {
+  if (!c.own) return 0
+  const cost = changeCost(c.own, b, CAREER.resale, discountOf(c), shelfOf(c, c.own.cls))
+  return o.sell ? cost - partsTakenOff(c.own, b).reduce((s, id) => s + shelfValue(b.cls, id), 0) : cost
+}
+
+/**
  * Fit your truck with the parts and settings in `b`: pays for the changes
- * (or takes the money back for parts sold). Settings alone are free. Throws
+ * (`fitCost`); parts taken off go onto the shelf (`restock`) unless they're
+ * sold. Settings alone are free. Throws
  * if a part isn't out yet or the money isn't there (when broke, only sales).
  */
-export function fitOwn(c: CareerState, b: TruckBuild): number {
+export function fitOwn(c: CareerState, b: TruckBuild, o: { sell?: boolean } = {}): number {
   if (!c.own) throw new Error('No truck yet')
   if (c.job?.kind === 'own') throw new Error("The parts are locked during a raid")
-  const cost = changeCost(c.own, b, CAREER.resale, discountOf(c))
-  // Parts already on the truck may stay, even from before their year (older saves); new ones must be out.
+  const cost = fitCost(c, b, o)
+  const off = partsTakenOff(c.own, b)
+  // Parts already on the truck or the shelf may go on, even from before their year (older saves); new ones must be out.
+  const shelf = shelfOf(c, c.own.cls)
   for (const slot of SLOTS) {
-    if (b.parts[slot] !== c.own.parts[slot] && !partOnSale(partIn(b, slot), c.year)) throw new Error(`The ${slot} part isn't out yet`)
+    const id = b.parts[slot]
+    if (id !== c.own.parts[slot] && !shelf.includes(id) && !partOnSale(partIn(b, slot), c.year)) throw new Error(`The ${slot} part isn't out yet`)
   }
   if (cost > 0 && cost > c.money) throw new Error('Not enough money for those parts')
   c.money -= cost
   logParts(c, c.own, b)
+  restock(c, b.cls, o.sell ? [] : off, SLOTS.map((slot) => b.parts[slot]))
   c.own = tidyBuild(b)
   return cost
 }

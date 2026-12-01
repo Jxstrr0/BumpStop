@@ -524,10 +524,31 @@ function readCareer(raw: unknown): CareerState {
     trucks: readTrucks(raw.trucks),
     ...readEvents(raw.events, season),
     ...readGrudges(raw.grudges),
+    ...readShelf(raw.shelf),
   }
   // The garage's truck always has a logbook (a save from before logbooks gets a fresh one).
   tidyLogs(career)
   return career
+}
+
+/**
+ * The parts shelf (added after 1.39, with no new save format: a save without
+ * one has an empty shelf). Parts that don't exist or don't come in that
+ * class are dropped, and so are repeats, never failing the save.
+ */
+function readShelf(raw: unknown): { shelf?: Partial<Record<ClassId, string[]>> } {
+  if (!isObj(raw)) return {}
+  const out: Partial<Record<ClassId, string[]>> = {}
+  for (const cls of CLASS_IDS) {
+    const list = raw[cls]
+    if (!Array.isArray(list)) continue
+    const ids = [...new Set(list.filter((id): id is string => {
+      const part = typeof id === 'string' ? findPart(id) : undefined
+      return part !== undefined && fitsClass(part, cls)
+    }))]
+    if (ids.length) out[cls] = ids
+  }
+  return Object.keys(out).length ? { shelf: out } : {}
 }
 
 /**

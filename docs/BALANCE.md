@@ -296,3 +296,29 @@ behind late on (heavy about 48,000 and side-by-side about 58,000 a season
 in light 4x4 money): the bot finishes 4th to 8th in an eight-truck field,
 where the heavy truck is often on the podium in a field of six. That gap is
 about results, not prize money; a player who reaches the podium closes it.
+
+## More parts sooner (1.40, 1 December 2026)
+
+Kelbo's playtest: the career felt like grinding stock parts for
+reputation before the choices opened up. Parts were never locked by
+reputation, only by their real year and by money, but a new garage had
+10,000 cr., needed 15 reputation for national raids and 60 for the
+finale, and swapping a part sold the old one for half. So:
+
+- `CAREER.startMoney` 10,000 → 30,000 (a stock light 4x4 is about 25,000).
+- Every reputation gate halved or more (`TIERS`, `SPONSORS`,
+  `DRIVER_TERMS`, `CONTRACTS.classRep`, `UPGRADES`; the table in
+  `docs/CAREER.md`). A podium at every raid now opens the finale in the
+  second season (`careerBalance.test.ts`).
+- The parts shelf: parts taken off stay owned, free to fit again.
+
+Career bot, light 4x4 from 1985, six seasons, seed 1 (`BOT_START=1985
+BOT_SEASONS=6`, the bot still sells parts it swaps off):
+
+| | Truck bought | Finale entered | Finale won | Rep | Worth | Crew and tools |
+| --- | --- | --- | --- | --- | --- | --- |
+| Before (1.39) | season 0.73 | season 3 | season 3 | 144 | 196,000 | 5 bought, 89,000 |
+| After (1.40) | season 0.11 | season 1 | season 3 | 181 | 331,000 | 8 bought, 229,000 |
+
+Wins (2 of 28 then, 2 of 35 now) are about the same: the rivals are
+unchanged, so it's quicker to get going but no easier to win.

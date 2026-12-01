@@ -91,10 +91,12 @@ function problemText(p: BuildProblem, store: BuildStore): string {
 }
 
 /** "+12 kg · −3,500 cr." against the part fitted now. */
-function deltaText(part: Part, current: Part, store: BuildStore): string {
+function deltaText(part: Part, current: Part, store: BuildStore, onShelf = false): string {
   const cls = store.cls()
   const sign = (v: number) => (v > 0 ? `+${num(v)}` : v < 0 ? `−${num(-v)}` : '±0')
   const dm = (part.mass[cls] as number) - (current.mass[cls] as number)
+  // A part from the career's shelf is already paid for.
+  if (onShelf) return tf('build.deltaShelf', { mass: sign(dm) })
   const dc = (part.cost[cls] as number) - (current.cost[cls] as number)
   return tf('build.delta', { mass: sign(dm), cost: sign(dc) })
 }
@@ -198,7 +200,7 @@ export function buildPanel(store: BuildStore, showTerm?: ShowTerm): HTMLElement 
 
     const budget = rules.budget
     // Your own truck (career): only the changes cost money, against what's in the bank.
-    const spend = rules.owned ? changeCost(rules.owned.build, b, rules.owned.resale, rules.owned.discount) : truck.cost
+    const spend = rules.owned ? changeCost(rules.owned.build, b, rules.owned.resale, rules.owned.discount, rules.owned.shelf) : truck.cost
     const over = found.some((p) => p.kind === 'overBudget')
     moneyFill.style.width = `${budget > 0 ? Math.min(100, Math.max(0, (spend / budget) * 100)) : spend > 0 ? 100 : 0}%`
     moneyFill.className = `sum-fill ${over ? 'hot' : 'cool'}`
@@ -273,7 +275,9 @@ export function buildPanel(store: BuildStore, showTerm?: ShowTerm): HTMLElement 
       radio.id = id
       radio.value = part.id
       radio.checked = part.id === current.id
-      const notYet = !partOnSale(part, store.year())
+      // The career's parts shelf: parts the garage owns already go back on free, whatever the year.
+      const onShelf = store.bench()?.kind === 'own' && (store.rules().owned?.shelf?.includes(part.id) ?? false)
+      const notYet = !partOnSale(part, store.year()) && !onShelf
       radio.disabled = notYet && part.id !== current.id
       radio.addEventListener('change', () => {
         if (!radio.checked) return
@@ -282,7 +286,8 @@ export function buildPanel(store: BuildStore, showTerm?: ShowTerm): HTMLElement 
       })
       const words = el('span', 'option-words')
       words.append(el('strong', '', t(part.name)), el('span', 'option-text', t(part.text)))
-      const meta = el('span', 'option-meta', notYet ? tf('build.from', { year: String(part.year) }) : deltaText(part, current, store))
+      const meta = el('span', 'option-meta', notYet ? tf('build.from', { year: String(part.year) }) : deltaText(part, current, store, onShelf))
+      if (onShelf) meta.prepend(el('span', 'chip cool shelf-chip', t('build.onShelf')), ' ')
       label.append(radio, words, meta)
       field.append(label)
     }

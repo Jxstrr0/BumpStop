@@ -53,8 +53,14 @@ export const TRAVEL_DAYS = 2
 export const CAREER = {
   firstYear: FIRST_YEAR,
   lastYear: LAST_YEAR,
-  /** In the bank on day one: the garage, two people and not much else (was 8,000 before the playtest of 26 November 2026). */
-  startMoney: 10000,
+  /**
+   * In the bank on day one: the garage, two people and enough put by for a
+   * truck soon (Kelbo's playtest, 1 December 2026: it was 10,000, and 8,000
+   * before 26 November, which kept a new garage in stock parts for three
+   * seasons). With the first season's contracts it buys a truck and a few
+   * parts that suit the next raid.
+   */
+  startMoney: 30000,
   /** The career starts on this day of 1985, a few weeks before the first raid (the Cold Start 300). */
   startDay: 15,
   /** Selling a part back gets this share of its price; so does a truck that has raced a lot (`truckResale`). */
@@ -115,9 +121,9 @@ export interface TierRules {
 export const TIERS: Readonly<Record<Tier, TierRules>> = {
   regional: { entryFee: 1000, prizes: [10000, 7000, 5000], rep: 0, driverFee: 0.6,
     repFor: { finish: 1, podium: 3, win: 5 } },
-  national: { entryFee: 3000, prizes: [20000, 13000, 8500, 4500], rep: 15, driverFee: 1,
+  national: { entryFee: 3000, prizes: [20000, 13000, 8500, 4500], rep: 6, driverFee: 1,
     repFor: { finish: 2, podium: 4, win: 7 }, bigField: { from: 8, more: [4000, 3000, 2500, 2000] } },
-  long: { entryFee: 7000, prizes: [50000, 30000, 18000, 9000, 4500], rep: 60, driverFee: 2,
+  long: { entryFee: 7000, prizes: [50000, 30000, 18000, 9000, 4500], rep: 30, driverFee: 2,
     repFor: { finish: 3, podium: 8, win: 15 }, bigField: { from: 8, more: [4000, 3500, 3000] } },
 }
 
@@ -125,8 +131,8 @@ export const TIERS: Readonly<Record<Tier, TierRules>> = {
 export const DRIVER_TERMS: Readonly<Record<DriverId, { fee: number; rep: number }>> = {
   mechanic: { fee: 1200, rep: 0 },
   veteran: { fee: 2000, rep: 0 },
-  charger: { fee: 2400, rep: 8 },
-  gravelAce: { fee: 3200, rep: 20 },
+  charger: { fee: 2400, rep: 3 },
+  gravelAce: { fee: 3200, rep: 10 },
 }
 
 /**
@@ -153,9 +159,9 @@ export interface Sponsor {
 
 /** The best one you qualify for is the one you have (they don't stack). */
 export const SPONSORS: readonly Sponsor[] = [
-  { rep: 10, pay: 1500, discount: 0, names: ['sponsor.twoPines', 'sponsor.loonlight'] },
-  { rep: 35, pay: 4000, discount: 0, names: ['sponsor.muskegTire', 'sponsor.hoarfrost'] },
-  { rep: 120, pay: 8000, discount: 0.25, names: ['sponsor.boreal', 'sponsor.ptarmigan'] },
+  { rep: 4, pay: 1500, discount: 0, names: ['sponsor.twoPines', 'sponsor.loonlight'] },
+  { rep: 18, pay: 4000, discount: 0, names: ['sponsor.muskegTire', 'sponsor.hoarfrost'] },
+  { rep: 60, pay: 8000, discount: 0.25, names: ['sponsor.boreal', 'sponsor.ptarmigan'] },
 ]
 
 // ── The shop ──
@@ -192,23 +198,30 @@ export interface Upgrade {
  * The last five (Kelbo asked, 26 November 2026) are for late in a career,
  * when the garage has money and nothing to spend it on: a career bot in a
  * light 4x4 banks about 294,000 after eight seasons, against 54,000 for the
- * first four. They need a reputation of 50 to 160 (a steady garage gains
- * about 25 a season, so they come in from the third season to about the
- * seventh) and cost 35,000 to 60,000 each (235,000 together), and they
+ * first four. They cost 35,000 to 60,000 each (235,000 together), and they
  * help on a raid rather than at the bank:
  * more spares, more hours, oil and springs that last longer. Only your own
  * truck gets them; a privateer's contract raid brings its own crew.
+ *
+ * Reputation (Kelbo's playtest, 1 December 2026: "fit the part to the
+ * scenario, not grind for rep"): every gate in the career was halved or
+ * more, so money is what you wait for, not reputation. The crew and tools
+ * need 0 to 80 (they needed 5 to 160); a steady garage gains about 25 a
+ * season, so the last ones still come in around the third or fourth season,
+ * and their price keeps them for when the garage has money. The national
+ * raids open at 6 (was 15), the Long One at 30 (was 60), the sponsors at 4,
+ * 18 and 60 (were 10, 35 and 120), the drivers at 3 and 10 (8 and 20).
  */
 export const UPGRADES: readonly Upgrade[] = [
-  { id: 'secondMechanic', cost: 9000, rep: 5, hours: 2, repair: 0, needs: null, name: 'upgrade.secondMechanic', text: 'upgrade.secondMechanicText' },
-  { id: 'press', cost: 7000, rep: 10, hours: 0, repair: 0.15, needs: null, name: 'upgrade.press', text: 'upgrade.pressText' },
-  { id: 'thirdMechanic', cost: 22000, rep: 30, hours: 2, repair: 0, needs: 'secondMechanic', name: 'upgrade.thirdMechanic', text: 'upgrade.thirdMechanicText' },
-  { id: 'welder', cost: 16000, rep: 40, hours: 0, repair: 0.15, needs: 'press', name: 'upgrade.welder', text: 'upgrade.welderText' },
-  { id: 'partsTruck', cost: 35000, rep: 50, hours: 0, repair: 0, spares: { tire: 2, shock: 1, cv: 1 }, needs: null, name: 'upgrade.partsTruck', text: 'upgrade.partsTruckText' },
-  { id: 'dyno', cost: 45000, rep: 70, hours: 0, repair: 0, oilWear: 0.65, needs: null, name: 'upgrade.dyno', text: 'upgrade.dynoText' },
-  { id: 'springRig', cost: 40000, rep: 100, hours: 0, repair: 0, springSag: 0.6, needs: null, name: 'upgrade.springRig', text: 'upgrade.springRigText' },
-  { id: 'nightShift', cost: 60000, rep: 130, hours: 3, repair: 0, needs: 'thirdMechanic', name: 'upgrade.nightShift', text: 'upgrade.nightShiftText' },
-  { id: 'machineShop', cost: 55000, rep: 160, hours: 0, repair: 0.07, needs: 'welder', name: 'upgrade.machineShop', text: 'upgrade.machineShopText' },
+  { id: 'secondMechanic', cost: 9000, rep: 0, hours: 2, repair: 0, needs: null, name: 'upgrade.secondMechanic', text: 'upgrade.secondMechanicText' },
+  { id: 'press', cost: 7000, rep: 3, hours: 0, repair: 0.15, needs: null, name: 'upgrade.press', text: 'upgrade.pressText' },
+  { id: 'thirdMechanic', cost: 22000, rep: 12, hours: 2, repair: 0, needs: 'secondMechanic', name: 'upgrade.thirdMechanic', text: 'upgrade.thirdMechanicText' },
+  { id: 'welder', cost: 16000, rep: 18, hours: 0, repair: 0.15, needs: 'press', name: 'upgrade.welder', text: 'upgrade.welderText' },
+  { id: 'partsTruck', cost: 35000, rep: 25, hours: 0, repair: 0, spares: { tire: 2, shock: 1, cv: 1 }, needs: null, name: 'upgrade.partsTruck', text: 'upgrade.partsTruckText' },
+  { id: 'dyno', cost: 45000, rep: 35, hours: 0, repair: 0, oilWear: 0.65, needs: null, name: 'upgrade.dyno', text: 'upgrade.dynoText' },
+  { id: 'springRig', cost: 40000, rep: 50, hours: 0, repair: 0, springSag: 0.6, needs: null, name: 'upgrade.springRig', text: 'upgrade.springRigText' },
+  { id: 'nightShift', cost: 60000, rep: 65, hours: 3, repair: 0, needs: 'thirdMechanic', name: 'upgrade.nightShift', text: 'upgrade.nightShiftText' },
+  { id: 'machineShop', cost: 55000, rep: 80, hours: 0, repair: 0.07, needs: 'welder', name: 'upgrade.machineShop', text: 'upgrade.machineShopText' },
 ]
 
 // ── Prep contracts ──
@@ -229,7 +242,7 @@ export const CONTRACTS = {
   /** Money rounds to this. */
   round: 250,
   /** Reputation it takes before each class's privateers come to you. */
-  classRep: { light4x4: 0, sxs: 0, heavy: 12 } as Readonly<Record<ClassId, number>>,
+  classRep: { light4x4: 0, sxs: 0, heavy: 5 } as Readonly<Record<ClassId, number>>,
   /** A bigger raid pays more: fee and budget times this. */
   tierScale: { regional: 1, national: 1.3, long: 1.7 } as Readonly<Record<Tier, number>>,
   /**

@@ -40,7 +40,9 @@ use another slot to keep playing free.
   - **Sit this one out** (tap twice).
 - **The calendar** for the year (folded away).
 - **Your truck:** buy one (stock, at its price; tap twice), sell it (tap twice), and
-  when broke, sell its parts down to the cheapest for money back. Its
+  when broke, sell its parts down to the cheapest for money back. **Parts
+  on your shelf** (folded, after 1.39) lists the parts you've taken off,
+  each with a Sell button (half its price, tap twice). Its
   **logbook** sits under it, and the trucks you sold under **Old trucks**
   (`docs/LOGBOOK.md`).
 - **The shop:** crew and tools, with what each needs.
@@ -52,8 +54,9 @@ the truck on the bench:
 
 - a **contract** truck is built against the privateer's budget;
 - **your own truck:** settings are free and kept as you tune; changing a
-  part shows what it costs (new part less half the old one's price) against
-  the bank, with a **Buy these parts** button. You can't enter with parts you
+  part shows what it costs (the new part's price; the old one goes on the
+  shelf, and a part already on the shelf says **On your shelf** and goes
+  back on free) against the bank, with a **Buy these parts** button. You can't enter with parts you
   haven't bought. **Reset** puts your truck back as you own it.
 - **no truck yet:** look at the parts, nothing to buy.
 
@@ -62,7 +65,7 @@ This goes through the build store's bench (`setBench` in
 
 ## The shape of it
 
-You start on day 15 of 1985: a two-person garage with 10,000 in the bank
+You start on day 15 of 1985: a two-person garage with 30,000 in the bank (10,000 before 1.40)
 and no truck. Every year has six raids, two of them in winter (`CALENDAR`), and at each one the
 garage does **one job**:
 
@@ -148,6 +151,34 @@ rounds a year, in the summer gaps between the raids (`ROUNDS` in
   carries on mid-event. A save from before the events starts the series
   fresh, with no new save format.
 
+## What this raid asks for
+
+Kelbo's playtest (1 December 2026) asked for the fun to be in fitting the
+part to the raid. The raid's card in the career (under the raid's words,
+for a contract or your own entry) and the free-play entry screen list what
+its roads ask for (`NEEDS` and `NEED_RULES` in `src/data/raidNeeds.ts`,
+worked out in `src/sim/raidNeeds.ts`, drawn by `src/ui/raidNeeds.ts`):
+
+| Asks for | When | Counts as fitted |
+| --- | --- | --- |
+| Studded tires | 20 km or more of ice, snow and frost heaves (every winter raid) | studded tires |
+| Plain tires | every summer raid | tires without studs |
+| A bigger shock | 40 km or more of washboard | heat capacity 1.5 or more (remote reservoir, bypass and up) |
+| Tougher bump stops | 12 km or more of jumps and whoops | strength 1.2 or more (urethane and up) |
+| Skid plates or armour | 8 km or more of rock | any guards |
+| A jack or a winch | the same rock, for hang-ups | a jack or a winch |
+| Traction boards or a winch | 40 km or more of snow, for bogging | boards or a winch |
+| Lamps | any stage that runs into the dark | a light bar or spots |
+| Spares (a full kit on a marathon raid) | 4 stages or more | one of each (two of each on a marathon) |
+
+Each row has a chip with a word (Fitted, Not fitted, or From the year it
+comes out for the class) and, when something on sale would do it, a **To
+the part** button that jumps to the slot on the Build tab. It's read
+against the truck on the bench, so it follows you as you swap parts.
+Nothing here changes the sim: studs, guards, lamps, bigger shocks and
+spares already pay off in the ride, the underside, the night and the
+bivouac. The old winter "no studs" warning is now the first row.
+
 ## Money
 
 Money is written "cr." after the number, "1,200 cr." (Kelbo's pick,
@@ -155,8 +186,14 @@ Money is written "cr." after the number, "1,200 cr." (Kelbo's pick,
 because the rivals' budgets grow and better parts come out.
 
 - **Your truck** costs its class's stock price to buy. Changing a part
-  costs the new part minus half what the old one cost (it's sold back);
-  selling a part down to a cheaper one gives money back. Settings are free.
+  costs the new part; the old one goes on the **parts shelf**
+  (`CareerState.shelf`, by class; Kelbo's playtest, 1 December 2026), and
+  putting it back later costs nothing, so a garage can own studded and
+  rally tires and swap them for each raid. A part on the shelf sells for
+  half its price (`sellShelfPart`). Parts that cost nothing (no guards, no
+  spares) aren't kept. Before 1.40 the old part was sold for half on the
+  spot. When broke, **Sell parts down** fits the cheapest legal parts and
+  sells what came off (`fitOwn(c, b, { sell: true })`). Settings are free.
   The whole truck sells for 90% of its parts' price until its first raid,
   8% less after each raid, down to half (`CAREER.truckResale`); never more
   than you paid with a sponsor's discount.
@@ -188,35 +225,35 @@ because the rivals' budgets grow and better parts come out.
 Results earn reputation (half as much for a contract): a regional raid
 gives 1 to finish, 3 for a podium and 5 for a win; a national raid 2, 4 and
 7; the Whole Damn Country 3, 8 and 15 (`TIERS`). A podium at every raid
-opens the Whole Damn Country in the third or fourth season (plan PR 13 slowed it from the
-second). It opens:
+opens the Whole Damn Country in the second season. Kelbo's playtest (1
+December 2026) found the old gates a grind ("fit the part to the scenario,
+not grind for rep"), so every gate was halved or more and money is what a
+garage waits for; plan PR 13 had it in the third or fourth season. It opens:
 
 | Reputation | What opens |
 | --- | --- |
-| 0 | Regional raids, light 4x4 contracts (side-by-side ones from 2005), the veteran and the mechanic |
-| 5 | A second mechanic (two more bivouac hours) |
-| 8 | The charger |
-| 10 | A local sponsor, Two Pines Hardware or Loonlight Diner (pays 1,500 a raid), a hydraulic press (cheaper repairs) |
-| 12 | Heavy truck contracts |
-| 15 | National raids with your own truck |
-| 20 | The gravel ace |
-| 30 | A third mechanic |
-| 35 | A regional sponsor, Muskeg Tire Co. or Hoarfrost Cola (4,000 a raid) |
-| 40 | A welding bay (cheaper repairs again) |
-| 50 | A bigger parts truck (35,000; two more tires, a shock and a CV joint on every raid) |
-| 60 | The Whole Damn Country with your own truck |
-| 70 | A shock dyno (45,000; shock oil tires a third slower) |
-| 100 | A spring setting rig (40,000; springs sag 40% slower) |
-| 120 | A works deal with Boreal Bolt & Nut or Ptarmigan Lard Oil: 8,000 a raid and a quarter off parts |
-| 130 | A night shift (60,000, after the third mechanic; three more bivouac hours) |
-| 160 | A machine shop (55,000, after the welding bay; cheaper repairs again) |
+| 0 | Regional raids, light 4x4 contracts (side-by-side ones from 2005), the veteran and the mechanic, a second mechanic (two more bivouac hours) |
+| 3 | The charger, a hydraulic press (cheaper repairs) |
+| 4 | A local sponsor, Two Pines Hardware or Loonlight Diner (pays 1,500 a raid) |
+| 5 | Heavy truck contracts |
+| 6 | National raids with your own truck |
+| 10 | The gravel ace |
+| 12 | A third mechanic |
+| 18 | A regional sponsor, Muskeg Tire Co. or Hoarfrost Cola (4,000 a raid), a welding bay (cheaper repairs again) |
+| 25 | A bigger parts truck (35,000; two more tires, a shock and a CV joint on every raid) |
+| 30 | The Whole Damn Country with your own truck |
+| 35 | A shock dyno (45,000; shock oil tires a third slower) |
+| 50 | A spring setting rig (40,000; springs sag 40% slower) |
+| 60 | A works deal with Boreal Bolt & Nut or Ptarmigan Lard Oil: 8,000 a raid and a quarter off parts |
+| 65 | A night shift (60,000, after the third mechanic; three more bivouac hours) |
+| 80 | A machine shop (55,000, after the welding bay; cheaper repairs again) |
 
 ### Crew and tools late in a career
 
 The last five upgrades (Kelbo asked, 26 November 2026) give late money
 somewhere to go: before them a garage had bought everything by about the
 fourth season and then just banked (a light 4x4 bot had about 294,000 after
-eight). They cost 235,000 together and open from about the third season to
+eight). They cost 235,000 together; since 1.40 their reputation gates (25 to 80) open them in the second to fourth season, and their price is the wait. Before, they opened from about the third season to
 the seventh. They all help your own raids, never a privateer's contract:
 
 - **A bigger parts truck** adds its spares to the truck's own at the start
@@ -339,7 +376,7 @@ Money can go below zero after a repair bill. Then:
 
 - you can't buy parts or upgrades, or enter your own truck;
 - you can sell parts (fit cheaper ones and get the difference back; the
-  sim offers `cheapestBuild`) or sell the truck;
+  sim offers `cheapestBuild`), sell parts off the shelf, or sell the truck;
 - the first contract at every raid is always open to anyone, in a cheap
   class, and its budget always leaves room for a legal truck (a test checks
   every offer from 1985 to 2025).
