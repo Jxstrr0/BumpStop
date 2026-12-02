@@ -1,6 +1,6 @@
 # Longlight Interactive: studio catalogue
 
-> **Snapshot: 7 November 2026**, tables refreshed 16 November (Hull Down, Funded, Burn Rate and Laminar added; Escapement retired); Mainline added 25 November; The Whip retired 25 November; Bump Stop added 25 November; Crumple added 26 November (its world moved to Varenia the same day); Outwash retired 26 November; Mainline retired 27 November; Bump Stop listed on the site 27 November; Crumple retired 28 November. One reference file for every Longlight game.
+> **Snapshot: 7 November 2026**, tables refreshed 16 November (Hull Down, Funded, Burn Rate and Laminar added; Escapement retired); Mainline added 25 November; The Whip retired 25 November; Bump Stop added 25 November; Crumple added 26 November (its world moved to Varenia the same day); Outwash retired 26 November; Mainline retired 27 November; Bump Stop listed on the site 27 November; Crumple retired 28 November; Prairie Proof Works added hidden 28 November; Wrecker's names reserved 29 November; Wrecker built and added hidden 30 November; Wrecker and Laminar retired 2 December. One reference file for every Longlight game.
 > The same file is dropped into each game repo. Versions and details drift;
 > when something matters, check the live repo. A game's own `CLAUDE.md` always
 > wins over this file inside that game's repo.
@@ -13,8 +13,8 @@
 > Works, Scrapline, Season Ticket, Funded, Lombard, Burn Rate and Bump Stop.
 > Three more carry `"hidden": true` in `projects.json`: Frontier Lab (hidden on
 > 15 November, when Burn Rate took its place) and
-> the newest games Hull Down and Laminar, hidden until Kelbo says
-> to show them. A hidden game has no card, no game page and no devlog or
+> the newest games Hull Down and Prairie Proof Works (added
+> 28 November), hidden until Kelbo says to show them. A hidden game has no card, no game page and no devlog or
 > release lines; its repo and live game stay up, and everything in this file
 > still applies to it.
 >
@@ -32,6 +32,12 @@
 > it was taken off the site entirely. Its names and storage prefix are free.
 >
 > **Crumple is retired.** Kelbo deleted the game on 28 November 2026 and
+> it was taken off the site entirely. Its names and storage prefix are free.
+>
+> **Wrecker is retired.** Kelbo deleted the game on 2 December 2026 and
+> it was taken off the site entirely. Its names and storage prefix are free.
+>
+> **Laminar is retired.** Kelbo deleted the game on 2 December 2026 and
 > it was taken off the site entirely. Its names and storage prefix are free.
 
 ---
@@ -87,7 +93,7 @@ on its own subdomain of **longlight.games** (November 2026; the old
 | Bump Stop | [Jxstrr0/BumpStop](https://github.com/Jxstrr0/BumpStop) | https://bumpstop.longlight.games/ | Listed |
 | Frontier Lab | [Jxstrr0/FrontierLab](https://github.com/Jxstrr0/FrontierLab) | https://frontierlab.longlight.games/ | Hidden |
 | Hull Down | [Jxstrr0/hull-down](https://github.com/Jxstrr0/hull-down) | https://hulldown.longlight.games/ | Hidden |
-| Laminar | [Jxstrr0/Laminar](https://github.com/Jxstrr0/Laminar) | https://laminar.longlight.games/ | Hidden |
+| Prairie Proof Works | [Jxstrr0/Prairie-Proof-Works](https://github.com/Jxstrr0/Prairie-Proof-Works) | https://proofworks.longlight.games/ | Hidden |
 | Studio site | [Jxstrr0/Kelbo.Website](https://github.com/Jxstrr0/Kelbo.Website) | https://longlight.games/ | — |
 
 Kelbo's private and parked repos are not covered here (section 11).
@@ -190,7 +196,7 @@ cost nothing, keep old copies apart, and let a game move again safely.
 | Funded | `funded.*` (`funded.run.v1`, `funded.meta.v1`, `funded.audio.v1`) | none (no service worker) | none |
 | Burn Rate | `brn-settings`, `brn-save`, `brn-slot1..3` | `brn-` | `BRN1:` |
 | Bump Stop | `bumpstop.*` + IndexedDB `bumpstop` | `bumpstop-` | `BMP1:` (truck builds `BMPT1:`; backup file `bump-stop-backup-YYYY-MM-DD.txt`; ghosts `BMPG1:`) |
-| Laminar | `laminar.*` + IndexedDB `laminar` (slots) | none yet (use `laminar-` when one is added) | `LAM1:` (designs `LAMD1:`) |
+| Prairie Proof Works | `ppw.*` + IndexedDB `ppw` (stores `slots`, `meta`) | `ppw-<version>` | `PPW1:` (rifle builds `PPWB1:`; backup file `prairie-proof-works-backup-YYYY-MM-DD.txt`) |
 
 > **Fixed on 7 November 2026:** the studio site's `sw.js` used to delete every
 > cache that wasn't its own when it updated, which wiped the games' offline
@@ -217,7 +223,7 @@ site (`"hidden": true`); they are still live at their own addresses.
 | Bump Stop | Released | 1.20.0.0 | Rally-raid truck builder: build, break it on the test track, read the trace, tune, then multi-day raids with damage that carries over | Birchland, a made-up English-flavoured northern country of forest, lakes and tundra (1985–2025; money in cr.) | Portrait first | TypeScript, Vite, three 0.187 (npm) |
 | Frontier Lab | Polishing, **hidden** | 0.1.64.2 | AI-lab tycoon (fork of Vault Street) | Real cities on procedural maps | Portrait | TypeScript, Preact, 2D canvas/SVG |
 | Hull Down | Prototype, **hidden** | 1.8.5.2 | Tank design bureau: design to a weight limit, trial, after-action report | Tarnovia, 1980s to today | Portrait first | TypeScript, Vite; 2D office, three (npm) for trials |
-| Laminar | In development, **hidden** | 0.9.15.0 | Aero consultancy: shape in 3D, scale model, wind tunnel, real event | Tarnovia, Stavren (2010–2040; rubles) | Portrait first | TypeScript, Vite, three 0.187 (npm) |
+| Prairie Proof Works | Released, **hidden** | 1.1.1.0 | Sport rifle builder: build, break it on the range, tune, then a season of matches and a points race | The prairie "out past the grid roads", no real places ($) | Portrait first | TypeScript, Vite, three 0.187 (npm) |
 
 Studio site trading projects (not games): Pre-market brief, AI Trading Journal,
 Agent Fleet.
@@ -504,7 +510,7 @@ are as of this snapshot.
 
 - **Status:** the site's label is "Prototype", hidden on the studio site. Plan of record `docs/HULL-DOWN-PLAN.md` (staged PRs in section 14); progress in `docs/STATUS.md`.
 - **Pitch:** run a state tank design bureau. Design a tank against a weight limit, watch it at trial, read the after-action report, fix it. An engineering game about trade-offs.
-- **Setting and tone:** Tarnovia, from the 1980s to today (its own take on the country; Laminar's Tarnovia is separate). No real countries, wars, vehicles, companies or insignia; no gore, crew are status icons. Generic engineering terms are fine.
+- **Setting and tone:** Tarnovia, from the 1980s to today. No real countries, wars, vehicles, companies or insignia; no gore, crew are status icons. Generic engineering terms are fine.
 - **Look:** a drawing office. Paper `#e9ece6`, grid `#c9d0c8`, ink `#1f3558`, pencil red `#b23a2e`, stamp green `#3d6b4f`; "blueprint" is the dark option (`#12305a`). Archivo Narrow, Archivo and Spline Sans Mono, self-hosted. The protection map never relies on colour alone.
 - **Stack:** TypeScript (strict), Vite (`base: './'`), Vitest, ESLint, no UI framework. The design office is 2D (DOM, SVG, canvas); trials load three.js only when one opens. Release per `VERSION`.
 - **Rules worth knowing:** `src/sim/` is pure and deterministic (seeded RNG, fixed step, `det.ts` maths); every number in `src/data/`; player text in `src/data/strings.ts`; names in `docs/NAMES.md`.
@@ -530,17 +536,6 @@ are as of this snapshot.
 - **Rules worth knowing:** the sim is pure with named RNG streams (`rngStreams`); SI units inside the sim; every physics change comes with an invariant test.
 - **Saves:** localStorage `brn-settings`, `brn-save`, `brn-slot1..3`; caches `brn-`; save code `BRN1:`.
 
-### Laminar
-
-- **Status:** the site's label is "In development", hidden on the studio site (added 16 November 2026). 0.8.0.0 on 16 November (`VERSION` file): PRs 0 to 7 of `docs/LAMINAR-PLAN.md` section 14 are built (the aero sim, shaping, the tunnel and its quirks, contracts and bids, failures, the career to the 2040 ending) and PR 8, the rest of sport, has started with speed skating. `docs/STATUS.md` says where it stands.
-- **What is in it:** a cycling career from a rented university tunnel: bid for a client's brief, shape the rider's position and kit in 3D, order a scale model, run it on the yaw turntable (smoke wand, rake, tufts, pressure taps), correct for the tunnel's hidden quirks, deliver a prediction, then watch the real event as a 3D replay. Rival firms, your own tunnel, workshop tools, staff, a soft landing when broke, save slots, save codes and backup files.
-- **Pitch:** an aerodynamics consultancy game. Shape a fix in 3D, build a scale model, prove it in the wind tunnel, then find out at the real event whether your tunnel told the truth.
-- **Setting and tone:** Laminar's own Tarnovia, 2010 to 2040, money in rubles (₽); Mostograd is one of its cities (Lombard owns Mostograd's canon). It is a separate take on the country from Hull Down's and shares none of its names. People are never hurt: riders lose time, pilots abort, models break. Real aero terms (CdA, Reynolds number, yaw); a fictional Tarnovian Cycling Federation, never the real UCI.
-- **Look:** "Cobalt lab": a bright, clean wind-tunnel lab, light first with a dark mode, cobalt instruments (`#2456E8`), Instrument Sans and Spline Sans Mono (no other Longlight game uses either).
-- **Stack:** TypeScript (strict), Vite, three.js 0.187 from npm, plain DOM UI, Vitest. Pages from Actions, `base: './'`. Release per `VERSION`, titled from the `PR <n>: summary — v<version>` merge.
-- **Rules worth knowing:** the sim (`src/sim/`, `src/data/`) is pure and deterministic, with its own `det.ts` maths and named RNG streams; one truth, three views (hidden full-scale truth, the tunnel reading, the field result); the renderer only draws what the sim says. Names live in `docs/NAMES.md`.
-- **Saves:** three slots in IndexedDB `laminar` (falling back to `laminar.slot.<n>`), other keys `laminar.*`, save code `LAM1:`, design codes `LAMD1:`. No service worker yet (plan PR 14); its caches will start `laminar-`.
-
 ### Bump Stop (repo `BumpStop`)
 
 - **Status:** "Released", listed on the studio site since 27 November 2026 (added hidden 25 November). 1.0 shipped on 26 November with the whole of `docs/BUMP-STOP-PLAN.md` built; 1.20.0.0 on 27 November (`VERSION` file). `docs/STATUS.md` says where it stands.
@@ -550,6 +545,19 @@ are as of this snapshot.
 - **Stack:** TypeScript (strict), Vite, three.js 0.187 from npm, plain DOM UI, Vitest. Pages from Actions, `base: './'`. Release per `VERSION`, titled from the `PR <n>: summary — v<version>` merge. A standalone repo set up from Mainline's files (Mainline is now retired), each marked `// Adapted from Mainline <path> (<date>)`.
 - **Rules worth knowing:** the sim (`src/sim/`, `src/data/`) is pure and deterministic (its own `det.ts` maths, named RNG streams, SI units, a 500 Hz ride model of the body and four wheels); fade comes from damper heat, never a dice roll; long stages run sample sections in full and scale heat and wear between them. Names live in `docs/NAMES.md`.
 - **Saves:** keys `bumpstop.*`, IndexedDB `bumpstop`, caches `bumpstop-`, save code `BMP1:`, truck build codes `BMPT1:`, backup file `bump-stop-backup-YYYY-MM-DD.txt` (three slots, backup reminder, ghost codes `BMPG1:`).
+
+### Prairie Proof Works (repo `Prairie-Proof-Works`)
+
+- **Status:** "Released", **hidden** (added to `projects.json` on 28 November 2026). 1.0.0.0 shipped on 28 November with the whole of `docs/PLAN.md` built in 17 small PRs (`VERSION` file). Its address is `https://proofworks.longlight.games/` (Kelbo, 28 November; DNS line in longlight-assets), with the old `https://jxstrr0.github.io/Prairie-Proof-Works/` forwarding there (custom domain set 28 November). 1.1 added recorded sounds and 1.1.1 the new company names (both 28 November).
+- **Pitch:** a sport rifle builder. Pick an action layout and a bore class (Small bore, Mid bore, Long range), fill nine part slots under a weight limit and a budget, then break the rifle on the range: a grouping test on paper (with cold and windy lanes later), a heat string until the zero walks or it jams, and the proof bench (a "proof load ×1.3" slider, fired remotely from behind the wall) for the house proof stamp. Hire a shooter for the Grid Road Series (ten dated matches from April to October plus a winter biathlon; six match types), make the calls on match day, and race four rival shops for Builder of the Year. The workshop grows from a garage bay to a machine shop; sponsors pay per match.
+- **Ground rules (Kelbo):** sport and engineering only. Paper and steel targets only (plates are plain shapes), no hunting, animals, people or combat; made-up everything (no real makers, models, cartridge names or matches); no real gunsmithing or ammo detail; range-safety tone; nobody gets hurt.
+- **Setting and tone:** no real places at all: "the shop", "the range", "out past the grid roads"; money in $. Warm, small-town match-day humour. Names (Kelbo, 28 November 2026): range officer Marg Halvorsen, announcer Gord Lindqvist; shooters Jo Kowalchuk, Dev Sandhu, Annika Brekke, Ray Lafleur, Hank Petrenko, Priya Bains; rival shops Fieldstone Rifleworks, Baling Wire Rifle Co., Brass Rail Match Rifles, Breaker Bar Custom (builders Ingrid Gustafson, Lyle Trask, Corinne Lalonde, Bo Nakamura; shooters Colby Wiens, Danica Moreau, Max Okonkwo, Tilly Ferris); ranges Sightline Gun Club, Windrow Range, Old Brickyard Range, Rail Spur Rifle Club, Snowfence Nordic Centre; sponsors Tidy Rows Seed Co., Hopper Bottom Bins, Dawn Patrol Coffee, Mudroom Boot Co., Gravy Boat Diner, Bent Nail Hardware, Grid Road FM, Steady Hand Insurance (spares Half Ton Tire & Lube, Rockpicker Ag Parts); part makers Lapstone Barrels, Lockstep Actions, Glass Break Triggers, Grain Line Stocks, Pillar & Paste Co., Far Fence Optics, Settle Down Muzzle Co., Hard Frost Coatings, Sandbag Supply Co. (The first rival shop and sponsor names, swapped the same day, live on only as hidden save ids.) The full list is its `docs/NAMES.md`.
+- **Look:** "Scoreboard" (Kelbo, 28 November; it replaced the first look, "Match book", in 1.10): plum top and tab bars with a coral stripe, coral card headings, rounded cards, pill buttons and LED-block meters that change colour as a limit nears, always with a word; the target-yellow (`#FFC629`) stays for the player's own marks and buttons, and targets stay manila paper. Light first (card stock under the plum bars), with a dark plum-night mode. Bricolage Grotesque and Red Hat Mono. Eight sounds are ElevenLabs Sound Effects files (credited in its `CREDITS.md`); the stamp and PA chime, and a backup of every sound, are made in code (Web Audio). Big files may go in longlight-assets under `ppw/` (Kelbo, 28 November).
+- **Stack:** TypeScript (strict), Vite 8, three.js 0.187 from npm (lazy-loaded, with a Lite mode of flat drawings), plain DOM UI, Vitest. Pages from Actions, `base: './'`. A build-made service worker (`src/pwa/`). `release.yml` publishes a GitHub Release `v<VERSION>` on every `VERSION` change on `main`, titled from the merge.
+- **Rules worth knowing:** the sim (`src/sim/`) is pure: no DOM, three.js, `Math.random()` or clock, seeded named streams only, and a test enforces it; failures come from the model (heat, stiffness, proof margin), never a dice roll. Every tuning number is in `src/data/`. A text test bans real cartridge names, ammo words and animals from the game's text.
+- **Saves:** keys `ppw.*`, IndexedDB `ppw` (three slots), caches `ppw-<version>`, save code `PPW1:`, rifle build codes `PPWB1:`, backup file `prairie-proof-works-backup-YYYY-MM-DD.txt`, `persist()` and a 14-day backup reminder.
+- **Gaps and ideas:** a cover, screenshots and a guide before it goes on the site; a second shooter later in a career (in the plan, not built).
+
 
 ---
 
@@ -567,12 +575,12 @@ noted, so a repeated name reads as a mistake.
 | Mostograd, a fictional 2010s Russian river city; rubles | Lombard |
 | The prairie, Saskatoon | Prairie Engine Works, the studio site's sky |
 | Valmere (Valmeran dollar), Kestrel Football League | Season Ticket |
-| Tarnovia (rubles), the town of Stavren; Mostograd borrowed from Lombard | Laminar (its own take on Tarnovia, separate from Hull Down's) |
 | Tarnovia, a state tank design bureau, 1980s to today | Hull Down |
 | Aqsor Range (Site 41), a decommissioned test range on a steppe salt flat, 2030s | Burn Rate |
 | A prop-trading firm's floor; fictional tickers | Funded |
 | Real world cities on procedural maps | Frontier Lab |
 | Birchland (cr.), capital Larchport; Sawbuck, Gritstone, Ptarmigan Point; an English-flavoured northern country, 1985–2025; raids Cold Start 300, Frozen Knuckle, Washboard 800, Dust Supper, Polar Night Raid, the Whole Damn Country | Bump Stop |
+| The prairie "out past the grid roads", no real places ($); the Grid Road Series | Prairie Proof Works |
 
 **Names used in more than one game** (already clashing; avoid adding more):
 
@@ -585,7 +593,7 @@ noted, so a repeated name reads as a mistake.
 | **Tidewater** | Prairie Engine Works (Tidewater Diesel & Marine), Frontier Lab (Tidewater AI) |
 | **Northwind** | Prairie Engine Works (Northwind Tyre), Frontier Lab (Northwind & Pike) |
 | **V-countries** | Velmark and Valmere: two invented places that sound alike. Pick another starting letter for any new country. |
-| **"Prairie"** | Prairie Engine Works, Prairie Open Models and Prairie State (Frontier Lab), Prairie Junction (Season Ticket) |
+| **"Prairie"** | Prairie Engine Works, Prairie Open Models and Prairie State (Frontier Lab), Prairie Junction (Season Ticket), Prairie Proof Works |
 | **Nimbus** | Lombard (Nimbus game consoles), Frontier Lab (Nimbus Labs, Nimbus Health) |
 
 Each game's full name lists are in its profile under **Names**.
@@ -606,10 +614,9 @@ date or institution.
 - **Velmark and the Haldis** (Scrapline owns it since Escapement was
   retired on 16 November 2026): Scrapline's `WORLD` table in
   `src/app/state.js` and `docs/DESIGN.md`. Money is euros.
-- **Mostograd in Laminar:** Laminar puts Mostograd in its Tarnovia; any
-  Mostograd place or institution there follows Lombard's file above.
-- **Laminar's Tarnovia** (Laminar owns it): Laminar `docs/NAMES.md` and
-  `docs/LAMINAR-PLAN.md` section 12.
+- **The prairie of Prairie Proof Works** (PPW owns it): PPW `docs/NAMES.md`.
+  Prairie Engine Works'
+  Saskatoon prairie is a separate world.
 
 ---
 
@@ -619,8 +626,8 @@ date or institution.
 
 | Family | Games |
 | --- | --- |
-| Craft career: build or make something part by part, test it, compete or sell, in a workshop that grows | Prairie Engine Works (engines), Scrapline (combat robots) |
-| Engineering to a brief: design against a spec, test, read the report | Burn Rate (rocket motors), Hull Down (tanks), Laminar (aerodynamics), Bump Stop (rally-raid suspension, tested to failure, then raced) |
+| Craft career: build or make something part by part, test it, compete or sell, in a workshop that grows | Prairie Engine Works (engines), Scrapline (combat robots), Prairie Proof Works (sport rifles, a dated match calendar instead of a weekly clock) |
+| Engineering to a brief: design against a spec, test, read the report | Burn Rate (rocket motors), Hull Down (tanks), Bump Stop (rally-raid suspension, tested to failure, then raced) |
 | Roguelike runs | Funded (prop-firm trading) |
 | Tycoon and management | Season Ticket (football club), Frontier Lab (AI lab), Lombard (pawn shop) |
 
@@ -629,7 +636,7 @@ date or institution.
 - Almost every game is a **career on a weekly clock** ("act, then Close week").
 - Almost every game is **dark-themed** (slate, navy, felt, console green). Only
   the light themes of PEW and Scrapline, and the light-first Hull Down,
-  Burn Rate and Bump Stop, break that.
+  Burn Rate, Bump Stop and Prairie Proof Works, break that.
 - Most are **single-player management**; only Scrapline's
   fights are real-time action.
 - Three games share a near-identical classic-JS stack (PEW, Scrapline and
@@ -649,8 +656,8 @@ date or institution.
 | Drawing-office paper and ink (blueprint as the dark option), Archivo Narrow / Archivo / Spline Sans Mono | Hull Down |
 | Rendered trading desk with green, red, ivory and lilac monitors, Space Grotesk | Funded |
 | "Faded state-range": concrete, state green, stencil red, Saira / Martian Mono | Burn Rate |
-| "Cobalt lab": bright wind-tunnel lab, Instrument Sans / Spline Sans Mono | Laminar |
 | "Roadbook": birch-white paper, graphite ink, a fluorescent magenta highlighter, Big Shoulders / Overpass Mono | Bump Stop |
+| "Scoreboard": plum bars, coral and canola, rounded cards, LED-block meters, Bricolage Grotesque / Red Hat Mono | Prairie Proof Works |
 
 **Open space** (observations, not decisions; Kelbo picks):
 
