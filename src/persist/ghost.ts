@@ -15,7 +15,7 @@
  * Pure: no DOM, no storage.
  */
 import { CLASSES, type ClassId } from '../data/classes'
-import { SHOP_RIGS, type RigId } from '../data/rigs'
+import { RIGS, SHOP_RIGS, type RigId } from '../data/rigs'
 import type { FailureKind } from '../data/wear'
 import type { GhostRun } from '../sim/ghost'
 import { readBuild } from './save'
@@ -71,7 +71,7 @@ export function readGhostRun(raw: unknown): GhostRun | null {
   const rig = raw.rig as RigId
   if (!CLASS_IDS.includes(cls) || !GHOST_RIGS.includes(rig)) return null
   if (!finite(raw.distance) || raw.distance < 0 || !finite(raw.lastSpeed) || raw.lastSpeed < 0) return null
-  if (!finite(raw.laps) || !Number.isInteger(raw.laps) || raw.laps < 0) return null
+  if (!finite(raw.laps) || !Number.isInteger(raw.laps) || raw.laps < 0 || raw.laps > RIGS[rig].maxLaps) return null
   if (!finite(raw.corner) || !Number.isInteger(raw.corner) || raw.corner < -1 || raw.corner > 3) return null
   const broken = raw.broken
   if (broken !== null && !FAILURES.includes(broken as FailureKind)) return null

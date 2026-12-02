@@ -64,7 +64,8 @@ import { readFullPage, writeFullPage } from './fullPage'
 import { distanceText, ghostRace, raceText, type GhostPick } from './ghostRace'
 import { jumpReport } from './jumpReport'
 import { gradeChip, landingSummary } from './landingText'
-import { lapReport, shakerReport, type LapGhost } from './report'
+import { keyMaxLaps, readGhost, type Ghost, type LapGhostRun } from './lastRun'
+import { lapReport, shakerReport } from './report'
 import { posesBetween, rigView, type LandingClip } from './rigView'
 
 const AIR = fromCelsius(20)
@@ -76,9 +77,6 @@ const LIVE_CHANNELS: readonly LiveChannel[] = ['oil', 'travel', 'wear']
 const LIVE_LABEL: Record<LiveChannel, StringKey> = { oil: 'live.oil', travel: 'live.travel', wear: 'live.wear' }
 const LIVE_TITLE: Record<LiveChannel, StringKey> = { oil: 'live.chOil', travel: 'live.chTravel', wear: 'live.chWear' }
 
-/** The last run on a rig, kept for the ghost line and the report's comparison, and saved with the garage (plan PR 8). */
-type LapGhostRun = LapGhost & { history: RunHistory }
-type Ghost = LapGhostRun | { kind: 'shaker'; points: ShakerPoint[] }
 
 /** What the shop needs from the garage: the saved ghosts, and who to tell when one changes. */
 export interface ShopSaves {
@@ -91,29 +89,6 @@ export interface ShopSaves {
   scope?(): string
 }
 
-const isObj = (v: unknown): v is Record<string, unknown> => typeof v === 'object' && v !== null && !Array.isArray(v)
-const isNums = (v: unknown): v is number[] => Array.isArray(v) && v.every((x) => typeof x === 'number')
-
-/**
- * A saved ghost, checked enough that the charts and the report can't trip
- * over it. Anything odd is dropped: a ghost is only there for comparing.
- */
-function readGhost(raw: unknown): Ghost | null {
-  if (!isObj(raw)) return null
-  if (raw.kind === 'shaker') {
-    const ok = Array.isArray(raw.points) && raw.points.every((p) => isObj(p) && typeof p.freq === 'number' && isNums(p.body) && p.body.length === 2 && isNums(p.wheel) && p.wheel.length === 2)
-    return ok ? (raw as Ghost) : null
-  }
-  if (raw.kind !== 'laps') return null
-  const h = raw.history
-  if (!isObj(h) || !(['distance', 'lap', 'oil', 'travel', 'wear'] as const).every((k) => isNums(h[k]))) return null
-  if (![raw.brokenLap, raw.laps, raw.lastSpeed].every((x) => typeof x === 'number') || typeof raw.stopped !== 'boolean') return null
-  if (raw.landings !== undefined && !isNums(raw.landings)) return null
-  if (raw.broken !== null && !isObj(raw.broken)) return null
-  const tr = raw.trace
-  if (tr !== null && !(isObj(tr) && isNums(tr.t) && isNums(tr.distance) && isObj(tr.channels))) return null
-  return raw as Ghost
-}
 
 /** A ghost truck racing this run: the ghost, its truck, and its own run driven step for step with yours. */
 interface Race {
@@ -177,7 +152,7 @@ export function shopPanel(store: BuildStore, saves?: ShopSaves): HTMLElement {
   const runKeys = new Set(CLASSES.flatMap((c) => SHOP_RIGS.map((r) => `${c.id}:${r}`)))
   for (const [key, raw] of Object.entries(saves?.ghosts ?? {})) {
     if (!runKeys.has(unscoped(key))) continue
-    const g = readGhost(raw)
+    const g = readGhost(raw, keyMaxLaps(key))
     if (g) ghosts.set(key, g)
   }
   // The ghost trucks (best runs and friends' ghosts) are kept beside the last-run lines, under their own keys.
@@ -701,7 +676,8 @@ export function shopPanel(store: BuildStore, saves?: ShopSaves): HTMLElement {
     // A tick at the start of each lap, labelled with its number; every other one if they'd crowd.
     const every = (lapLen / xMax) * 290 < 16 ? 2 : 1
     const starts = [0, ...r.laps.map((l) => l.endDistance)]
-    const total = Math.max(r.lap, a.ghost?.laps ?? 0)
+    // Never count past what this rig can run, whatever the ghost says.
+    const total = Math.min(Math.max(r.lap, a.ghost?.laps ?? 0), r.rig.maxLaps)
     const xTicks: { x: number; label: string }[] = []
     for (let lap = 1; lap <= total; lap++) {
       const x = starts[lap - 1] ?? (lap - 1) * lapLen

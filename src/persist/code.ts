@@ -266,7 +266,8 @@ export function encodeGhostCode(ghost: GhostRun): Promise<string> {
 /** A pasted ghost code back into a ghost. Throws SaveCodeError with a message to show. */
 export async function decodeGhostCode(code: string): Promise<GhostRun> {
   const raw = await decode(code, GHOST_KIND)
-  const box = raw as { v?: unknown; ghost?: unknown }
+  // A code holding no object at all (`null`, a number) is just not a ghost code.
+  const box = (typeof raw === 'object' && raw !== null ? raw : {}) as { v?: unknown; ghost?: unknown }
   if (typeof box.v !== 'number') throw new SaveCodeError('ghostCode.notValid')
   if (box.v > 1) throw new SaveCodeError('ghostCode.future')
   const ghost = readGhostRun(box.ghost)

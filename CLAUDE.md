@@ -54,6 +54,13 @@ then send it into a multi-day raid where damage stacks from stage to stage.
   Cloudflare Web Analytics beacon at the end of `index.html`, which counts
   visits and load speed like every Longlight game. It shares Scrapline's Web
   Analytics site; visits are told apart by address.
+- The built page carries a Content-Security-Policy (1.43.5.0, adapted from
+  Hull Down): `src/pwa/pagePolicy.ts` writes it into `dist/index.html` in the
+  build, before the offline copy is hashed. The browser refuses anything not
+  on it, so a new outside address, or a new kind of thing the page loads,
+  must be added there in the same PR and played through at phone size.
+  `npm run dev` has no policy; check such a change with `npm run build` and
+  `npm run preview`.
 
 ## Folders
 

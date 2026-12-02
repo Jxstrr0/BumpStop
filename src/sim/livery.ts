@@ -79,7 +79,9 @@ function colours(body: PaintId, trim: PaintId, stripe: PaintId): Pick<TruckPaint
 
 /** A privateer's truck (or a contract truck you prep for one): its own colours, picked by its number, and no team name. */
 export function privateerPaint(number: number): TruckPaint {
-  const body = PRIVATEER_COLOURS[number % PRIVATEER_COLOURS.length]!
+  // A whole, positive index whatever the number is, so an odd one from a save can't miss the list.
+  const n = Number.isFinite(number) ? Math.abs(Math.trunc(number)) : 0
+  const body = PRIVATEER_COLOURS[n % PRIVATEER_COLOURS.length]!
   const dark = body === 'rust' || body === 'plum' || body === 'rally' || body === 'slate'
   return { ...colours(body, dark ? 'birch' : 'graphite', dark ? 'birch' : 'graphite'), number, title: null, stickers: [] }
 }

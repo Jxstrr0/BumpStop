@@ -132,6 +132,7 @@ describe('ghost codes', { timeout: 60_000 }, () => {
     expect(await codeError(decodeGhostCode('x'.repeat(5000)))).toBe('ghostCode.tooLong')
     expect(await codeError(decodeGhostCode(plainCode(GHOST_CODE_PREFIX, { v: 2, ghost: base() })))).toBe('ghostCode.future')
     expect(await codeError(decodeGhostCode(plainCode(GHOST_CODE_PREFIX, { v: 1, ghost: { cls: 'sxs' } })))).toBe('ghostCode.notValid')
+    expect(await codeError(decodeGhostCode(plainCode(GHOST_CODE_PREFIX, null)))).toBe('ghostCode.notValid')
     expect(BUILD_CODE_PREFIX).not.toBe(GHOST_CODE_PREFIX)
   })
 
