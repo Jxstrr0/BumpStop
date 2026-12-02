@@ -20,4 +20,17 @@ export const SAVE = {
   maxInflatedBytes: 4_000_000,
   /** A truck build code is far smaller still (characters). */
   maxBuildCodeChars: 4_000,
+  /**
+   * Limits on what a save may hold, so a hand-made code can't leave megabytes
+   * in a slot or a lap count that runs the live chart forever. Real games stay
+   * far inside them: a run's chart keeps about 1,500 points, a career's news
+   * 40 lines, and the hall and Long One one line a year.
+   */
+  maxGhostPoints: 20_000,
+  maxGhosts: 300,
+  maxGhostKeyChars: 100,
+  maxGhostDepth: 10,
+  maxGhostNodes: 100_000,
+  maxHallSeasons: 200,
+  maxLongOneYears: 200,
 } as const

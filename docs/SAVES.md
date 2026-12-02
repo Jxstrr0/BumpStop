@@ -63,6 +63,14 @@ loading garbage. Spaces, line breaks, smart dashes and words around the code
 are ignored. A code that would unpack to more than 4 MB is refused. Codes are
 only ever read on your own phone.
 
+A code can come from anyone, so the reader keeps only what a real game could
+hold (the limits are in `SAVE`, `src/data/save.ts`): truck numbers must be
+whole numbers from 1 to 999, a career keeps its newest 40 news lines and at
+most 200 hall-of-fame and Long One lines, and the rig ghosts keep at most 300
+entries with short keys and no deep nesting. A last-run line's lap counts
+must be whole numbers within its rig's laps (`src/ui/lastRun.ts`). Anything
+past a limit is dropped, or for a truck number the code is turned away.
+
 ## Truck build codes: `BMPT1:`
 
 One truck (class, parts and settings) in the same format, about 400

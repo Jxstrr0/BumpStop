@@ -12,9 +12,9 @@
  * It moves old formats up to the newest one first, so a save made by an
  * older version of Bump Stop still loads. Pure: no DOM, no storage.
  */
-import { CALENDAR, QUIRK_IDS, TEAM_IDS, UPGRADES, type QuirkId, type UpgradeId } from '../data/career'
+import { CALENDAR, CAREER, QUIRK_IDS, TEAM_IDS, UPGRADES, type QuirkId, type UpgradeId } from '../data/career'
 import { GRUDGE } from '../data/grudges'
-import { DEFAULT_LIVERY, type Livery } from '../data/livery'
+import { DEFAULT_LIVERY, NUMBER_RANGE, type Livery } from '../data/livery'
 import { tidyLivery } from '../sim/livery'
 import { CLASSES, type ClassId } from '../data/classes'
 import { KITS, type AxleSettings, type TruckBuild } from '../data/kit'
@@ -130,6 +130,13 @@ function isObj(v: unknown): v is Record<string, unknown> {
 function finite(v: unknown, what: string): number {
   if (typeof v !== 'number' || !Number.isFinite(v)) fail(`${what} is not a number`)
   return v
+}
+
+/** A truck's race number: a whole number in the range the livery allows (it picks the paint, so an odd one breaks it). */
+function truckNumber(v: unknown, what: string): number {
+  const n = finite(v, what)
+  if (!Number.isInteger(n) || n < NUMBER_RANGE.min || n > NUMBER_RANGE.max) fail(`${what} is out of range`)
+  return n
 }
 
 function arrayOf(v: unknown, what: string, length?: number): unknown[] {
@@ -296,7 +303,8 @@ function readRival(raw: unknown, i: number, cls: ClassId): Rival {
   if (typeof raw.id !== 'string' || typeof raw.team !== 'string' || typeof raw.habit !== 'string') fail(`${what} has no name`)
   if (!raw.team.startsWith('team.') || !raw.habit.startsWith('habit.')) fail(`${what} has an unknown team`)
   if (raw.cls !== cls) fail(`${what} is in the wrong class`)
-  for (const k of ['number', 'pace', 'spread', 'risk'] as const) finite(raw[k], `${what} ${k}`)
+  truckNumber(raw.number, `${what} number`)
+  for (const k of ['pace', 'spread', 'risk'] as const) finite(raw[k], `${what} ${k}`)
   const delay = arrayOf(raw.delay, `${what} delay`, 2).map((x) => finite(x, `${what} delay`))
   const trouble = arrayOf(raw.trouble, `${what} trouble`)
   if (!trouble.length || trouble.some((x) => !TROUBLES.includes(x as string))) fail(`${what} has unknown trouble`)
@@ -314,7 +322,8 @@ function readContract(raw: unknown): Contract {
   if (typeof raw.id !== 'string') fail('contract has no id')
   if (!CLASS_IDS.includes(raw.cls as ClassId)) fail('contract has an unknown class')
   if (!DRIVER_IDS.includes(raw.driver as never)) fail('contract driver is unknown')
-  for (const k of ['number', 'budget', 'fee', 'rep'] as const) finite(raw[k], `contract ${k}`)
+  truckNumber(raw.number, 'contract number')
+  for (const k of ['budget', 'fee', 'rep'] as const) finite(raw[k], `contract ${k}`)
   const bonus = isObj(raw.bonus) ? raw.bonus : fail('contract has no bonus')
   for (const k of ['finish', 'podium', 'win'] as const) finite(bonus[k], `contract ${k} bonus`)
   // The privateer's own changes (playtest, 26 November 2026): older saves have none; unknown ones are dropped.
@@ -433,7 +442,8 @@ function readHall(raw: unknown, season: number): { hall?: CareerHall } {
   if (!isObj(raw)) return {}
   try {
     const from = hallCount(raw.from, 'hall start')
-    const seasons = arrayOf(raw.seasons, 'hall seasons').map(readSeasonLine).filter((x): x is SeasonLine => x !== null && x.season <= season)
+    // One line a season: keep the newest few hundred, so a hand-made code can't fill the slot.
+    const seasons = arrayOf(raw.seasons, 'hall seasons').slice(-SAVE.maxHallSeasons).map(readSeasonLine).filter((x): x is SeasonLine => x !== null && x.season <= season)
     const rivals: CareerHall['rivals'] = {}
     if (isObj(raw.rivals)) {
       for (const id of TEAM_IDS) {
@@ -510,10 +520,11 @@ function readCareer(raw: unknown): CareerState {
   if (upgrades.some((u) => !UPGRADES.some((x) => x.id === u))) fail('career has an unknown upgrade')
   const stats = isObj(raw.stats) ? raw.stats : fail('career stats are missing')
   for (const k of ['raids', 'wins', 'podiums', 'contracts'] as const) finite(stats[k], `career ${k}`)
-  const longOne = arrayOf(raw.longOne, 'career Long One wins').map((y) => finite(y, 'career Long One year'))
+  const longOne = arrayOf(raw.longOne, 'career Long One wins').slice(-SAVE.maxLongOneYears).map((y) => finite(y, 'career Long One year'))
   // News is only for reading: anything that doesn't look like news is dropped rather than failing the save.
+  // The game keeps the newest `CAREER.logLength` lines (newest first), so no more are read.
   const news = Array.isArray(raw.news)
-    ? raw.news.filter((n): n is NewsItem => isObj(n) && NEWS_KINDS.includes(n.kind as NewsItem['kind'])
+    ? raw.news.slice(0, CAREER.logLength).filter((n): n is NewsItem => isObj(n) && NEWS_KINDS.includes(n.kind as NewsItem['kind'])
       && (n.kind !== 'event' && n.kind !== 'series' || (CONTEST_IDS.includes(n.contest as ContestId) && CLASS_IDS.includes(n.cls as ClassId)))
       && (n.kind !== 'grudge' || grudgeNewsOk(n)))
     : []
@@ -647,6 +658,41 @@ function migrate(input: Record<string, unknown>): Record<string, unknown> {
   return raw
 }
 
+/**
+ * The rigs' ghosts and last-run lines, kept as they are (the shop and the
+ * ghost reader check each one before use), but only so much of them: a
+ * short key, a few hundred entries, and no value nested deeper than a real
+ * one could be or holding more numbers than a long run makes. Anything past
+ * that is dropped, never failing the save, so a hand-made code can't leave
+ * megabytes in a slot or nest so deep that saving it fails.
+ */
+function readGhosts(raw: unknown): Record<string, unknown> {
+  const out: Record<string, unknown> = {}
+  if (!isObj(raw)) return out
+  let kept = 0
+  for (const [key, value] of Object.entries(raw)) {
+    if (kept >= SAVE.maxGhosts) break
+    if (key.length > SAVE.maxGhostKeyChars || !fitsGhostLimits(value)) continue
+    out[key] = value
+    kept++
+  }
+  return out
+}
+
+/** Is this value no deeper than `SAVE.maxGhostDepth` and no bigger than `SAVE.maxGhostNodes`? Walked with a list, not recursion, so any depth is safe. */
+function fitsGhostLimits(value: unknown): boolean {
+  const todo: [unknown, number][] = [[value, 0]]
+  let nodes = 0
+  while (todo.length) {
+    const [v, depth] = todo.pop()!
+    if (++nodes > SAVE.maxGhostNodes) return false
+    if (typeof v !== 'object' || v === null) continue
+    if (depth >= SAVE.maxGhostDepth) return false
+    for (const child of Object.values(v)) todo.push([child, depth + 1])
+  }
+  return true
+}
+
 /** Check a stored or pasted save, moving it up to the newest format. Throws SaveFormatError. */
 export function readSave(input: unknown): GarageSave {
   if (!isObj(input)) fail('save is not an object')
@@ -661,7 +707,7 @@ export function readSave(input: unknown): GarageSave {
   out.year = year
   for (const c of CLASS_IDS) if (builds[c] !== undefined) out.builds[c] = readBuild(builds[c], c)
   out.raid = raw.raid === null || raw.raid === undefined ? null : readRaid(raw.raid)
-  out.ghosts = isObj(raw.ghosts) ? raw.ghosts : {}
+  out.ghosts = readGhosts(raw.ghosts)
   out.career = raw.career === null || raw.career === undefined ? null : readCareer(raw.career)
   out.livery = tidyLivery(raw.livery)
   // A career's own raid lives in `raid`: without it, there's no raid to come back to.

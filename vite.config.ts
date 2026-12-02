@@ -6,6 +6,7 @@ import { readdirSync, readFileSync, writeFileSync } from 'node:fs'
 import path from 'node:path'
 import { defineConfig, type Plugin } from 'vite'
 import { cacheName, precacheList } from './src/pwa/precache'
+import { withPolicy } from './src/pwa/pagePolicy'
 
 function shortSha(): string {
   if (process.env.GITHUB_SHA) return process.env.GITHUB_SHA.slice(0, 7)
@@ -39,7 +40,8 @@ function listFiles(root: string, dir = ''): string[] {
 }
 
 /**
- * Offline play (plan PR 12): after the build, write dist/sw.js from
+ * Offline play (plan PR 12): after the build, add the page policy to
+ * dist/index.html, then write dist/sw.js from
  * src/pwa/sw.js with this build's cache name and file list in front. The
  * name comes from a hash of every kept file, so any change to the game makes
  * a new cache.
@@ -53,6 +55,9 @@ function bumpStopServiceWorker(): Plugin {
       outDir = config.build.outDir
     },
     closeBundle() {
+      // The page policy first (src/pwa/pagePolicy.ts), so the offline copy's hash covers it.
+      const page = path.join(outDir, 'index.html')
+      writeFileSync(page, withPolicy(readFileSync(page, 'utf8')))
       const files = precacheList(listFiles(outDir))
       const hash = createHash('sha256')
       for (const f of files) hash.update(f).update(readFileSync(path.join(outDir, f)))
