@@ -1,6 +1,6 @@
 # Longlight Interactive: studio catalogue
 
-> **Snapshot: 7 November 2026**, tables refreshed 16 November (Hull Down, Funded, Burn Rate and Laminar added; Escapement retired); Mainline added 25 November; The Whip retired 25 November; Bump Stop added 25 November; Crumple added 26 November (its world moved to Varenia the same day); Outwash retired 26 November; Mainline retired 27 November; Bump Stop listed on the site 27 November; Crumple retired 28 November; Prairie Proof Works added hidden 28 November; Wrecker's names reserved 29 November; Wrecker built and added hidden 30 November; Wrecker and Laminar retired 2 December; On the Record added hidden 4 December. One reference file for every Longlight game.
+> **Snapshot: 7 November 2026**, tables refreshed 16 November (Hull Down, Funded, Burn Rate and Laminar added; Escapement retired); Mainline added 25 November; The Whip retired 25 November; Bump Stop added 25 November; Crumple added 26 November (its world moved to Varenia the same day); Outwash retired 26 November; Mainline retired 27 November; Bump Stop listed on the site 27 November; Crumple retired 28 November; Prairie Proof Works added hidden 28 November; Wrecker's names reserved 29 November; Wrecker built and added hidden 30 November; Wrecker and Laminar retired 2 December; On the Record added hidden 4 December and listed on the site the same day. One reference file for every Longlight game.
 > The same file is dropped into each game repo. Versions and details drift;
 > when something matters, check the live repo. A game's own `CLAUDE.md` always
 > wins over this file inside that game's repo.
@@ -9,13 +9,13 @@
 > `projects.json` and leaves out Kelbo's private and parked repos. Ask Kelbo
 > about those.
 >
-> **Seven games are listed on the site** (27 November 2026): Prairie Engine
-> Works, Scrapline, Season Ticket, Funded, Lombard, Burn Rate and Bump Stop.
-> Four more carry `"hidden": true` in `projects.json`: Frontier Lab (hidden on
+> **Eight games are listed on the site** (4 December 2026): On the Record
+> (the home spotlight), Prairie Engine Works, Scrapline, Funded, Season
+> Ticket, Bump Stop, Burn Rate and Lombard.
+> Three more carry `"hidden": true` in `projects.json`: Frontier Lab (hidden on
 > 15 November, when Burn Rate took its place) and
-> the newest games Hull Down, Prairie Proof Works (added
-> 28 November) and On the Record (added 4 December), hidden until Kelbo
-> says to show them. A hidden game has no card, no game page and no devlog or
+> the newest games Hull Down and Prairie Proof Works (added
+> 28 November), hidden until Kelbo says to show them. A hidden game has no card, no game page and no devlog or
 > release lines; its repo and live game stay up, and everything in this file
 > still applies to it.
 >
@@ -95,7 +95,7 @@ on its own subdomain of **longlight.games** (November 2026; the old
 | Frontier Lab | [Jxstrr0/FrontierLab](https://github.com/Jxstrr0/FrontierLab) | https://frontierlab.longlight.games/ | Hidden |
 | Hull Down | [Jxstrr0/hull-down](https://github.com/Jxstrr0/hull-down) | https://hulldown.longlight.games/ | Hidden |
 | Prairie Proof Works | [Jxstrr0/Prairie-Proof-Works](https://github.com/Jxstrr0/Prairie-Proof-Works) | https://proofworks.longlight.games/ | Hidden |
-| On the Record | [Jxstrr0/On-The-Record](https://github.com/Jxstrr0/On-The-Record) | https://ontherecord.longlight.games/ | Hidden |
+| On the Record | [Jxstrr0/On-The-Record](https://github.com/Jxstrr0/On-The-Record) | https://ontherecord.longlight.games/ | Listed |
 | Studio site | [Jxstrr0/Kelbo.Website](https://github.com/Jxstrr0/Kelbo.Website) | https://longlight.games/ | — |
 
 Kelbo's private and parked repos are not covered here (section 11).
@@ -227,7 +227,7 @@ site (`"hidden": true`); they are still live at their own addresses.
 | Frontier Lab | Polishing, **hidden** | 0.1.64.2 | AI-lab tycoon (fork of Vault Street) | Real cities on procedural maps | Portrait | TypeScript, Preact, 2D canvas/SVG |
 | Hull Down | Prototype, **hidden** | 1.8.5.2 | Tank design bureau: design to a weight limit, trial, after-action report | Tarnovia, 1980s to today | Portrait first | TypeScript, Vite; 2D office, three (npm) for trials |
 | Prairie Proof Works | Released, **hidden** | 1.1.1.0 | Sport rifle builder: build, break it on the range, tune, then a season of matches and a points race | The prairie "out past the grid roads", no real places ($) | Portrait first | TypeScript, Vite, three 0.187 (npm) |
-| On the Record | In development, **hidden** | 0.83.3.0 | Courtroom career: hand-written cases from intake to verdict, action-point trials on an issues board, a win/loss record that is the career | Northmark, a fictional Canadian-style province; capital Carrow on the Sallow River; the present day ($) | Portrait first | TypeScript, Vite, three 0.187 (npm) |
+| On the Record | In development | 0.90.8.0 | Courtroom career: hand-written cases from intake to verdict, action-point trials on an issues board, a win/loss record that is the career | Northmark, a fictional Canadian-style province; capital Carrow on the Sallow River; the present day ($) | Portrait first | TypeScript, Vite, three 0.187 (npm) |
 
 Studio site trading projects (not games): Pre-market brief, AI Trading Journal,
 Agent Fleet.
@@ -564,7 +564,7 @@ are as of this snapshot.
 
 ### On the Record (repo `On-The-Record`)
 
-- **Status:** "In development", **hidden** (added to `projects.json` on 4 December 2026). Repo made 3 December 2026; unreleased until 1.0, so the page carries `noindex` and its `robots.txt` asks search engines to stay away. Address `https://ontherecord.longlight.games/` (DNS line in longlight-assets). The plan is its `docs/HANDOFF.md`, progress `docs/STATUS.md`.
+- **Status:** "In development" (added to `projects.json` hidden on 4 December 2026 and listed on the site the same day, first in the order and the home spotlight, Kelbo). Repo made 3 December 2026. Listed before 1.0, so `noindex` is gone and its `robots.txt` lets search engines in; the Longlight Passport bridge is on. Address `https://ontherecord.longlight.games/` (DNS line in longlight-assets). The plan is its `docs/HANDOFF.md`, progress `docs/STATUS.md`.
 - **Pitch:** a courtroom career game and the studio's planned flagship. Pick Crown or defence, then work hand-written cases from intake to verdict: investigation (leads, prep days), pretrial (offers, a theory, one motion), then the trial in action-point rounds on an issues board, with objections, the record and closing picks. Your win/loss record is the career: junior to your own firm, then the bench. 76 cases planned (42 a career), judge alone early and juries from King's Bench, one appeal per lost case, the Court of Appeal and a firm phase at stage 4.
 - **Setting and tone:** Northmark, a fictional Canadian-style province (dollars, the present day): Carrow, the capital, on the Sallow River (Downtown, the Flats, Old Market, Calder Heights, Westbank, Ironbridge); towns Pellam, Greyhorn, Duckwater, Merrin. Grounded drama with dry wit; one story thread (Det. Sgt. Wendell Hask's methods) runs through the career. Names: the firm Ostrander Bell LLP (Celeste Amadi, Hugh Ostrander, Benedikt Ruiz); Crown Fiona Crake, Desmond Achterberg, Rafael Duquette; defence rivals Lorna Feist, Ines Haldane, Gideon Marr; judges Miriam Okafor, Theodore Lisle, Annette Bergeron, Justices Harold Venn, Sunita Rao, Colm Fairweather, Chief Justice Margaret Strathearn. The full lists are its `docs/bible/` (world, cast, writing guide) and `docs/continuity.md`.
 - **Look:** realistic 3D, modern glass, fixed cameras (baked with headless Blender, Lombard's pipeline; people from Microsoft Rocketbox and MakeHuman). Its interface uses the Longlight brand itself (Space Grotesk, the five colours, the official logo files), the one game that does. Voice lines (ElevenLabs) live on `assets.longlight.games/ontherecord/`, its only outside host (Kelbo, 3 December 2026).
