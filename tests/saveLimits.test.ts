@@ -47,7 +47,9 @@ describe('last-run lines', () => {
       const line = realLine(rig)
       expect(readGhost(line, RIGS[rig].maxLaps)).toEqual(line)
     }
-  })
+    // Three real rig runs: about 3 s here, past vitest's 5 s default on a busy
+    // CI runner, so it gets the same room as the other sim-heavy tests.
+  }, 60000)
 
   it('turn away lap counts no rig runs', () => {
     const line = realLine()
