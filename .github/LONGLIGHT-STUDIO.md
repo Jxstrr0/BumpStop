@@ -1,20 +1,21 @@
 # Longlight Interactive: studio catalogue
 
-> **Snapshot: 7 November 2026**, tables refreshed 16 November (Hull Down, Funded, Burn Rate and Laminar added; Escapement retired); Mainline added 25 November; The Whip retired 25 November; Bump Stop added 25 November; Crumple added 26 November (its world moved to Varenia the same day); Outwash retired 26 November; Mainline retired 27 November; Bump Stop listed on the site 27 November; Crumple retired 28 November; Prairie Proof Works added hidden 28 November; Wrecker's names reserved 29 November; Wrecker built and added hidden 30 November; Wrecker and Laminar retired 2 December. One reference file for every Longlight game.
+> **Snapshot: 7 November 2026**, tables refreshed 16 November (Hull Down, Funded, Burn Rate and Laminar added; Escapement retired); Mainline added 25 November; The Whip retired 25 November; Bump Stop added 25 November; Crumple added 26 November (its world moved to Varenia the same day); Outwash retired 26 November; Mainline retired 27 November; Bump Stop listed on the site 27 November; Crumple retired 28 November; Prairie Proof Works added hidden 28 November; Wrecker's names reserved 29 November; Wrecker built and added hidden 30 November; Wrecker and Laminar retired 2 December; On the Record added hidden 4 December. One reference file for every Longlight game.
 > The same file is dropped into each game repo. Versions and details drift;
 > when something matters, check the live repo. A game's own `CLAUDE.md` always
 > wins over this file inside that game's repo.
 >
-> **Public edition.** It covers the ten games in the studio site's
+> **Public edition.** It covers the eleven games in the studio site's
 > `projects.json` and leaves out Kelbo's private and parked repos. Ask Kelbo
 > about those.
 >
 > **Seven games are listed on the site** (27 November 2026): Prairie Engine
 > Works, Scrapline, Season Ticket, Funded, Lombard, Burn Rate and Bump Stop.
-> Three more carry `"hidden": true` in `projects.json`: Frontier Lab (hidden on
+> Four more carry `"hidden": true` in `projects.json`: Frontier Lab (hidden on
 > 15 November, when Burn Rate took its place) and
-> the newest games Hull Down and Prairie Proof Works (added
-> 28 November), hidden until Kelbo says to show them. A hidden game has no card, no game page and no devlog or
+> the newest games Hull Down, Prairie Proof Works (added
+> 28 November) and On the Record (added 4 December), hidden until Kelbo
+> says to show them. A hidden game has no card, no game page and no devlog or
 > release lines; its repo and live game stay up, and everything in this file
 > still applies to it.
 >
@@ -94,6 +95,7 @@ on its own subdomain of **longlight.games** (November 2026; the old
 | Frontier Lab | [Jxstrr0/FrontierLab](https://github.com/Jxstrr0/FrontierLab) | https://frontierlab.longlight.games/ | Hidden |
 | Hull Down | [Jxstrr0/hull-down](https://github.com/Jxstrr0/hull-down) | https://hulldown.longlight.games/ | Hidden |
 | Prairie Proof Works | [Jxstrr0/Prairie-Proof-Works](https://github.com/Jxstrr0/Prairie-Proof-Works) | https://proofworks.longlight.games/ | Hidden |
+| On the Record | [Jxstrr0/On-The-Record](https://github.com/Jxstrr0/On-The-Record) | https://ontherecord.longlight.games/ | Hidden |
 | Studio site | [Jxstrr0/Kelbo.Website](https://github.com/Jxstrr0/Kelbo.Website) | https://longlight.games/ | — |
 
 Kelbo's private and parked repos are not covered here (section 11).
@@ -197,6 +199,7 @@ cost nothing, keep old copies apart, and let a game move again safely.
 | Burn Rate | `brn-settings`, `brn-save`, `brn-slot1..3` | `brn-` | `BRN1:` |
 | Bump Stop | `bumpstop.*` + IndexedDB `bumpstop` | `bumpstop-` | `BMP1:` (truck builds `BMPT1:`; backup file `bump-stop-backup-YYYY-MM-DD.txt`; ghosts `BMPG1:`) |
 | Prairie Proof Works | `ppw.*` + IndexedDB `ppw` (stores `slots`, `meta`) | `ppw-<version>` | `PPW1:` (rifle builds `PPWB1:`; backup file `prairie-proof-works-backup-YYYY-MM-DD.txt`) |
+| On the Record | `otr.*` + IndexedDB `otr` (reserved) | `otr-` (reserved; no service worker yet) | `OTR1:` (backup file `on-the-record-backup-YYYY-MM-DD.txt`) |
 
 > **Fixed on 7 November 2026:** the studio site's `sw.js` used to delete every
 > cache that wasn't its own when it updated, which wiped the games' offline
@@ -224,6 +227,7 @@ site (`"hidden": true`); they are still live at their own addresses.
 | Frontier Lab | Polishing, **hidden** | 0.1.64.2 | AI-lab tycoon (fork of Vault Street) | Real cities on procedural maps | Portrait | TypeScript, Preact, 2D canvas/SVG |
 | Hull Down | Prototype, **hidden** | 1.8.5.2 | Tank design bureau: design to a weight limit, trial, after-action report | Tarnovia, 1980s to today | Portrait first | TypeScript, Vite; 2D office, three (npm) for trials |
 | Prairie Proof Works | Released, **hidden** | 1.1.1.0 | Sport rifle builder: build, break it on the range, tune, then a season of matches and a points race | The prairie "out past the grid roads", no real places ($) | Portrait first | TypeScript, Vite, three 0.187 (npm) |
+| On the Record | In development, **hidden** | 0.83.3.0 | Courtroom career: hand-written cases from intake to verdict, action-point trials on an issues board, a win/loss record that is the career | Northmark, a fictional Canadian-style province; capital Carrow on the Sallow River; the present day ($) | Portrait first | TypeScript, Vite, three 0.187 (npm) |
 
 Studio site trading projects (not games): Pre-market brief, AI Trading Journal,
 Agent Fleet.
@@ -558,6 +562,16 @@ are as of this snapshot.
 - **Saves:** keys `ppw.*`, IndexedDB `ppw` (three slots), caches `ppw-<version>`, save code `PPW1:`, rifle build codes `PPWB1:`, backup file `prairie-proof-works-backup-YYYY-MM-DD.txt`, `persist()` and a 14-day backup reminder.
 - **Gaps and ideas:** a cover, screenshots and a guide before it goes on the site; a second shooter later in a career (in the plan, not built).
 
+### On the Record (repo `On-The-Record`)
+
+- **Status:** "In development", **hidden** (added to `projects.json` on 4 December 2026). Repo made 3 December 2026; unreleased until 1.0, so the page carries `noindex` and its `robots.txt` asks search engines to stay away. Address `https://ontherecord.longlight.games/` (DNS line in longlight-assets). The plan is its `docs/HANDOFF.md`, progress `docs/STATUS.md`.
+- **Pitch:** a courtroom career game and the studio's planned flagship. Pick Crown or defence, then work hand-written cases from intake to verdict: investigation (leads, prep days), pretrial (offers, a theory, one motion), then the trial in action-point rounds on an issues board, with objections, the record and closing picks. Your win/loss record is the career: junior to your own firm, then the bench. 76 cases planned (42 a career), judge alone early and juries from King's Bench, one appeal per lost case, the Court of Appeal and a firm phase at stage 4.
+- **Setting and tone:** Northmark, a fictional Canadian-style province (dollars, the present day): Carrow, the capital, on the Sallow River (Downtown, the Flats, Old Market, Calder Heights, Westbank, Ironbridge); towns Pellam, Greyhorn, Duckwater, Merrin. Grounded drama with dry wit; one story thread (Det. Sgt. Wendell Hask's methods) runs through the career. Names: the firm Ostrander Bell LLP (Celeste Amadi, Hugh Ostrander, Benedikt Ruiz); Crown Fiona Crake, Desmond Achterberg, Rafael Duquette; defence rivals Lorna Feist, Ines Haldane, Gideon Marr; judges Miriam Okafor, Theodore Lisle, Annette Bergeron, Justices Harold Venn, Sunita Rao, Colm Fairweather, Chief Justice Margaret Strathearn. The full lists are its `docs/bible/` (world, cast, writing guide) and `docs/continuity.md`.
+- **Look:** realistic 3D, modern glass, fixed cameras (baked with headless Blender, Lombard's pipeline; people from Microsoft Rocketbox and MakeHuman). Its interface uses the Longlight brand itself (Space Grotesk, the five colours, the official logo files), the one game that does. Voice lines (ElevenLabs) live on `assets.longlight.games/ontherecord/`, its only outside host (Kelbo, 3 December 2026).
+- **Stack:** TypeScript (strict), Vite 8, three.js 0.187 from npm, plain DOM interface, Vitest. Pages from Actions, `base: './'`. `release.yml` publishes a GitHub Release `v<VERSION>` on every `VERSION` change on `main`. A `build-3d.yml` bakes rooms with Blender 5.3 (pinned by checksum) and commits them to a branch.
+- **Rules worth knowing:** the rules engine (`game/rules/`) is pure: no DOM, three.js, clock or `Math.random`, named seeded streams, and a test enforces it. Tuning numbers live in data tables. Cases are data files in `cases/`, checked by a validator and played by balance bots.
+- **Saves:** keys `otr.*` (`otr.run.v1` and settings), IndexedDB `otr` and caches `otr-` reserved, save code `OTR1:`, backup file `on-the-record-backup-YYYY-MM-DD.txt`.
+
 
 ---
 
@@ -581,6 +595,7 @@ noted, so a repeated name reads as a mistake.
 | Real world cities on procedural maps | Frontier Lab |
 | Birchland (cr.), capital Larchport; Sawbuck, Gritstone, Ptarmigan Point; an English-flavoured northern country, 1985–2025; raids Cold Start 300, Frozen Knuckle, Washboard 800, Dust Supper, Polar Night Raid, the Whole Damn Country | Bump Stop |
 | The prairie "out past the grid roads", no real places ($); the Grid Road Series | Prairie Proof Works |
+| Northmark, a Canadian-style province ($), capital Carrow on the Sallow River; towns Pellam, Greyhorn, Duckwater, Merrin | On the Record |
 
 **Names used in more than one game** (already clashing; avoid adding more):
 
@@ -595,6 +610,7 @@ noted, so a repeated name reads as a mistake.
 | **V-countries** | Velmark and Valmere: two invented places that sound alike. Pick another starting letter for any new country. |
 | **"Prairie"** | Prairie Engine Works, Prairie Open Models and Prairie State (Frontier Lab), Prairie Junction (Season Ticket), Prairie Proof Works |
 | **Nimbus** | Lombard (Nimbus game consoles), Frontier Lab (Nimbus Labs, Nimbus Health) |
+| **Lantern** | Frontier Lab (Lantern model family), On the Record (Lantern House, a men's shelter in the Flats) |
 
 Each game's full name lists are in its profile under **Names**.
 
@@ -614,6 +630,8 @@ date or institution.
 - **Velmark and the Haldis** (Scrapline owns it since Escapement was
   retired on 16 November 2026): Scrapline's `WORLD` table in
   `src/app/state.js` and `docs/DESIGN.md`. Money is euros.
+- **Northmark** (On the Record owns it): its `docs/bible/WORLD.md` and
+  `docs/continuity.md`.
 - **The prairie of Prairie Proof Works** (PPW owns it): PPW `docs/NAMES.md`.
   Prairie Engine Works'
   Saskatoon prairie is a separate world.
