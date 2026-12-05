@@ -1,21 +1,21 @@
 # Longlight Interactive: studio catalogue
 
-> **Snapshot: 7 November 2026**, tables refreshed 16 November (Hull Down, Funded, Burn Rate and Laminar added; Escapement retired); Mainline added 25 November; The Whip retired 25 November; Bump Stop added 25 November; Crumple added 26 November (its world moved to Varenia the same day); Outwash retired 26 November; Mainline retired 27 November; Bump Stop listed on the site 27 November; Crumple retired 28 November; Prairie Proof Works added hidden 28 November; Wrecker's names reserved 29 November; Wrecker built and added hidden 30 November; Wrecker and Laminar retired 2 December; On the Record added hidden 4 December and listed on the site the same day. One reference file for every Longlight game.
+> **Snapshot: 7 November 2026**, tables refreshed 16 November (Hull Down, Funded, Burn Rate and Laminar added; Escapement retired); Mainline added 25 November; The Whip retired 25 November; Bump Stop added 25 November; Crumple added 26 November (its world moved to Varenia the same day); Outwash retired 26 November; Mainline retired 27 November; Bump Stop listed on the site 27 November; Crumple retired 28 November; Prairie Proof Works added hidden 28 November; Wrecker's names reserved 29 November; Wrecker built and added hidden 30 November; Wrecker and Laminar retired 2 December; On the Record added hidden 4 December and listed on the site the same day; Late Checkout added hidden 5 December. One reference file for every Longlight game.
 > The same file is dropped into each game repo. Versions and details drift;
 > when something matters, check the live repo. A game's own `CLAUDE.md` always
 > wins over this file inside that game's repo.
 >
-> **Public edition.** It covers the eleven games in the studio site's
+> **Public edition.** It covers the twelve games in the studio site's
 > `projects.json` and leaves out Kelbo's private and parked repos. Ask Kelbo
 > about those.
 >
 > **Eight games are listed on the site** (4 December 2026): On the Record
 > (the home spotlight), Prairie Engine Works, Scrapline, Funded, Season
 > Ticket, Bump Stop, Burn Rate and Lombard.
-> Three more carry `"hidden": true` in `projects.json`: Frontier Lab (hidden on
+> Four more carry `"hidden": true` in `projects.json`: Frontier Lab (hidden on
 > 15 November, when Burn Rate took its place) and
-> the newest games Hull Down and Prairie Proof Works (added
-> 28 November), hidden until Kelbo says to show them. A hidden game has no card, no game page and no devlog or
+> the newest games Hull Down, Prairie Proof Works (added
+> 28 November) and Late Checkout (added 5 December), hidden until Kelbo says to show them. A hidden game has no card, no game page and no devlog or
 > release lines; its repo and live game stay up, and everything in this file
 > still applies to it.
 >
@@ -96,6 +96,7 @@ on its own subdomain of **longlight.games** (November 2026; the old
 | Hull Down | [Jxstrr0/hull-down](https://github.com/Jxstrr0/hull-down) | https://hulldown.longlight.games/ | Hidden |
 | Prairie Proof Works | [Jxstrr0/Prairie-Proof-Works](https://github.com/Jxstrr0/Prairie-Proof-Works) | https://proofworks.longlight.games/ | Hidden |
 | On the Record | [Jxstrr0/On-The-Record](https://github.com/Jxstrr0/On-The-Record) | https://ontherecord.longlight.games/ | Listed |
+| Late Checkout | [Jxstrr0/Late-Checkout](https://github.com/Jxstrr0/Late-Checkout) | https://latecheckout.longlight.games/ | Hidden |
 | Studio site | [Jxstrr0/Kelbo.Website](https://github.com/Jxstrr0/Kelbo.Website) | https://longlight.games/ | — |
 
 Kelbo's private and parked repos are not covered here (section 11).
@@ -200,6 +201,7 @@ cost nothing, keep old copies apart, and let a game move again safely.
 | Bump Stop | `bumpstop.*` + IndexedDB `bumpstop` | `bumpstop-` | `BMP1:` (truck builds `BMPT1:`; backup file `bump-stop-backup-YYYY-MM-DD.txt`; ghosts `BMPG1:`) |
 | Prairie Proof Works | `ppw.*` + IndexedDB `ppw` (stores `slots`, `meta`) | `ppw-<version>` | `PPW1:` (rifle builds `PPWB1:`; backup file `prairie-proof-works-backup-YYYY-MM-DD.txt`) |
 | On the Record | `otr.*` + IndexedDB `otr` (reserved) | `otr-` (reserved; no service worker yet) | `OTR1:` (backup file `on-the-record-backup-YYYY-MM-DD.txt`) |
+| Late Checkout | `late-checkout-*` (`late-checkout-save-v1`, `late-checkout-passport`) | `lc-` (`lc-shell-<hash>`, plus media and font caches) | none yet |
 
 > **Fixed on 7 November 2026:** the studio site's `sw.js` used to delete every
 > cache that wasn't its own when it updated, which wiped the games' offline
@@ -228,6 +230,7 @@ site (`"hidden": true`); they are still live at their own addresses.
 | Hull Down | Prototype, **hidden** | 1.8.5.2 | Tank design bureau: design to a weight limit, trial, after-action report | Tarnovia, 1980s to today | Portrait first | TypeScript, Vite; 2D office, three (npm) for trials |
 | Prairie Proof Works | Released, **hidden** | 1.1.1.0 | Sport rifle builder: build, break it on the range, tune, then a season of matches and a points race | The prairie "out past the grid roads", no real places ($) | Portrait first | TypeScript, Vite, three 0.187 (npm) |
 | On the Record | In development | 0.90.8.0 | Courtroom career: hand-written cases from intake to verdict, action-point trials on an issues board, a win/loss record that is the career | Northmark, a fictional Canadian-style province; capital Carrow on the Sallow River; the present day ($) | Portrait first | TypeScript, Vite, three 0.187 (npm) |
+| Late Checkout | Polishing, **hidden** | 0.7.6.0 | Tap-to-queue hotel time management: room guests, haul bags, answer requests, turn rooms; every shift generated from rules | The Tamarack Coast, five fictional hotels from a roadside motel to a grand hotel ($) | Portrait | Plain HTML, canvas and SVG, ES modules, no build |
 
 Studio site trading projects (not games): Pre-market brief, AI Trading Journal,
 Agent Fleet.
@@ -572,6 +575,16 @@ are as of this snapshot.
 - **Rules worth knowing:** the rules engine (`game/rules/`) is pure: no DOM, three.js, clock or `Math.random`, named seeded streams, and a test enforces it. Tuning numbers live in data tables. Cases are data files in `cases/`, checked by a validator and played by balance bots.
 - **Saves:** keys `otr.*` (`otr.run.v1` and settings), IndexedDB `otr` and caches `otr-` reserved, save code `OTR1:`, backup file `on-the-record-backup-YYYY-MM-DD.txt`.
 
+### Late Checkout (repo `Late-Checkout`)
+
+- **Status:** "Polishing", **hidden** (added to `projects.json` on 5 December 2026; the page carries `noindex` until it's listed). All seven build stages of its `docs/design-doc.md` are in; the 50 campaign seeds are bot-checked and still want a play-check by hand. Address `https://latecheckout.longlight.games/` (DNS line in longlight-assets). Its card carries the label "GF's pick" (Kelbo, 5 December 2026).
+- **Pitch:** a phone-first, tap-to-queue hotel time-management game. You play Maggie Hale, who cashes out of office life, buys the run-down Starlite Motel on impulse and runs it single-handed: room each party (colour match pays more), haul the bags on a two-slot cart, answer towel, pillow, meal and repair requests, collect at checkout and turn the room. Every tap joins a queue of up to six jobs, and the elevator is slow, so routing is the skill. Every shift is generated from a seed, ten guest types, ten stations and an arrival curve; the same generator makes the 50 campaign shifts, a seeded Daily Shift and an endless mode. Score is cash for renovations; expert scores earn gold keys for the owner's suite.
+- **Setting and tone:** the fictional Tamarack Coast: the Starlite Motel (roadside motor inn), Hotel Marlow (downtown boutique), Stillwater Lodge (lakeside), Larch Ridge Resort (mountains) and The Grand Tamarack. Cosy storybook, warm and a little wry; light comic panels follow Maggie from motel to grand hotel.
+- **Look:** "Crisp Gouache": sage-grey sky, cream, terracotta, ink brown, mustard for Maggie; big-headed characters with dot eyes and rosy cheeks, a faint paper grain, a colour scheme per hotel; Fraunces (Google Fonts). Sound effects are synthesised with Web Audio; music and ambience are recorded loops, one per hotel.
+- **Stack:** plain HTML, canvas and SVG with ES modules; no engine, bundler or runtime dependencies. Pages from `main`'s root; installable, with a home-screen icon. Music and ambience loops are files in `audio/` (credited in its `CREDITS.md`). Tests `node test/sim.test.js` (the Tests workflow), balance `node test/balance.js`, seed picker `tools/pick-seeds.js`. A page-policy meta tag, `VERSION` in `js/config.js`, and `publish-release.yml` for the studio site.
+- **Rules worth knowing:** shift rules in `js/sim.js` stay free of DOM and run under Node; every tunable number in `js/config.js`; seeded RNG (`js/rng.js`). Goals and expert scores are 60% and 85% of a bot's best on the same seed.
+- **Saves:** localStorage `late-checkout-save-v1`, checked field by field on load (`tidySave`); Passport stamp `late-checkout-passport`; caches `lc-` (a service worker from `tools/make-sw.cjs`, with the "New version ready" bar). No save code or backup file yet.
+
 
 ---
 
@@ -596,6 +609,7 @@ noted, so a repeated name reads as a mistake.
 | Birchland (cr.), capital Larchport; Sawbuck, Gritstone, Ptarmigan Point; an English-flavoured northern country, 1985–2025; raids Cold Start 300, Frozen Knuckle, Washboard 800, Dust Supper, Polar Night Raid, the Whole Damn Country | Bump Stop |
 | The prairie "out past the grid roads", no real places ($); the Grid Road Series | Prairie Proof Works |
 | Northmark, a Canadian-style province ($), capital Carrow on the Sallow River; towns Pellam, Greyhorn, Duckwater, Merrin | On the Record |
+| The Tamarack Coast ($): Starlite Motel, Hotel Marlow, Stillwater Lodge, Larch Ridge Resort, The Grand Tamarack; Maggie Hale | Late Checkout |
 
 **Names used in more than one game** (already clashing; avoid adding more):
 
@@ -611,6 +625,8 @@ noted, so a repeated name reads as a mistake.
 | **"Prairie"** | Prairie Engine Works, Prairie Open Models and Prairie State (Frontier Lab), Prairie Junction (Season Ticket), Prairie Proof Works |
 | **Nimbus** | Lombard (Nimbus game consoles), Frontier Lab (Nimbus Labs, Nimbus Health) |
 | **Lantern** | Frontier Lab (Lantern model family), On the Record (Lantern House, a men's shelter in the Flats) |
+| **Marlow** | Prairie Engine Works (Marlow & Daughters), Late Checkout (Hotel Marlow) |
+| **Larch** | Bump Stop (Larchport, Great Larch Lake), Late Checkout (Larch Ridge Resort) |
 
 Each game's full name lists are in its profile under **Names**.
 
