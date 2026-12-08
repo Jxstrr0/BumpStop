@@ -36,6 +36,7 @@ import { moreTab, settingsPanel } from './ui/settings'
 import { checkSupporter } from './persist/supporter'
 import { applyHighlighter } from './ui/highlighter'
 import { supporterLine } from './ui/supporterLine'
+import { startScreen } from './ui/startScreen'
 import { shopPanel } from './ui/shop'
 import { makeTabs } from './ui/tabs'
 
@@ -109,6 +110,7 @@ function gameScreen(app: HTMLElement, garage: Garage): void {
   foldLoop()
   career.events.listen(foldLoop)
   const cloud = garageCloud(garage)
+  const settings = settingsPanel({ garage, cloud, dev: devPanel(), help: help.element })
   // The bottom tabs: one area of the game on screen at a time (Kelbo asked, 26 November 2026).
   const tabs = makeTabs(app, {
     career: [head, ...(reminder ? [reminder] : []), loop.element, career.element],
@@ -116,12 +118,14 @@ function gameScreen(app: HTMLElement, garage: Garage): void {
     test: [shopPanel(store, garage.shop)],
     raid: [raidPanel(store, garage.raid, career.raid), contestPanel(store, career.events)],
     more: moreTab(
-      settingsPanel({ garage, cloud, dev: devPanel(), help: help.element }),
+      settings,
       savesPanel(garage, cloud),
       [help.element, roadbookStrip(), el('p', 'note', t('preview.note'))],
     ),
   })
   app.append(footer(), tabs.bar)
+  // The start screen opens over the tabs on every launch (Kelbo, 8 December 2026).
+  app.append(startScreen({ garage, cloud, show: tabs.show, settings, help: help.element }))
 }
 
 /**
