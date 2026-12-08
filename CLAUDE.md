@@ -131,6 +131,12 @@ Every colour is a CSS variable at the top of `src/style.css`.
 
 ## Storage (from plan PR 8)
 
+- Longlight Supporter perks (1.45.0.0, Kelbo, 8 December 2026): `src/persist/supporter.ts`
+  asks `https://account.longlight.games/api/me` (a yes or no, never an email) and keeps
+  a yes in `bumpstop.supporter` on this phone (60 days while signed out; a signed-in
+  "no" clears it). Supporters get the Longlight livery and colours, a Supporter
+  sticker, other highlighters (`bumpstop.highlighter`) and a badge. Looks only: never
+  gate anything that is free. Neither key goes in a save, a code or the cloud copy.
 - localStorage keys start `bumpstop.` (`bumpstop.cloud` is this phone's cloud
   backup switch and cloud code, 1.44.0.0: never in a save or a code; the copy
   goes to `https://saves.longlight.games/v1/bumpstop/`, Kelbo.Website
