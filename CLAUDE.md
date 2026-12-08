@@ -131,7 +131,10 @@ Every colour is a CSS variable at the top of `src/style.css`.
 
 ## Storage (from plan PR 8)
 
-- localStorage keys start `bumpstop.`; IndexedDB database `bumpstop` (three
+- localStorage keys start `bumpstop.` (`bumpstop.cloud` is this phone's cloud
+  backup switch and cloud code, 1.44.0.0: never in a save or a code; the copy
+  goes to `https://saves.longlight.games/v1/bumpstop/`, Kelbo.Website
+  `.github/worker/saves.js`); IndexedDB database `bumpstop` (three
   slots); cache names start `bumpstop-`; save code `BMP1:`; truck build codes
   `BMPT1:`; backup file `bump-stop-backup-YYYY-MM-DD.txt`. All checked free
   in studio section 5 on 25 November 2026.
