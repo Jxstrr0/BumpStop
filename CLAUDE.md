@@ -129,6 +129,14 @@ Every colour is a CSS variable at the top of `src/style.css`.
   studio site reads that.
 - `package.json` keeps its own three-part number; players never see it.
 
+## Start screen (1.47.0.0, Kelbo, 8 December 2026)
+
+One start screen layout in every Longlight game, each keeping its own look, opened on every launch:
+`src/ui/startScreen.ts`, over the tabs. One big Continue (or Start on a fresh garage), this game's
+extras (Build, Test, Raid), then the row every game shares, **Saves** (a dot from `safePlaces`, the
+Settings Saves card's count), **Settings** and **Help**, in that order, and the studio foot. Keep new
+start-screen buttons in the extras, never in the shared row.
+
 ## Storage (from plan PR 8)
 
 - Longlight Supporter perks (1.45.0.0, Kelbo, 8 December 2026): `src/persist/supporter.ts`

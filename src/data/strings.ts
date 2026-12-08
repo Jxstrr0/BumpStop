@@ -1320,6 +1320,17 @@ const STRINGS = {
   // The link to the studio's tip page under a raid's final results (Kelbo asked, 8 December 2026).
   'footer.support': 'Support Longlight',
   // The bottom tabs (Kelbo asked, 26 November 2026).
+  // The start screen (v1.47.0.0): the same order in every Longlight game.
+  'start.continue': 'Continue',
+  'start.start': 'Start',
+  'start.startSub': 'Pick a class and build your first truck',
+  'start.shared': 'Saves, settings and help',
+  'start.saves': 'Saves',
+  'start.savesOk': 'Saves, safe in {n} places',
+  'start.savesWarn': 'Saves, only on this phone',
+  'start.settings': 'Settings',
+  'start.help': 'Help',
+  'start.version': 'A Longlight Interactive game · v{v}',
   'tabs.label': 'Parts of the game',
   'tabs.career': 'Career',
   'tabs.build': 'Build',

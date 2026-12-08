@@ -1763,3 +1763,87 @@ html.page-held, html.page-held body { overflow: hidden; }
 .msupport { display: inline-block; margin: 12px 0 0; padding: 10px 0; }
 .saves-back { margin: 0 0 12px; }
 @media (prefers-reduced-motion: reduce) { .mfold > summary::after { transition: none; } }
+
+/* The start screen (v1.47.0.0, Kelbo, 8 December 2026): the same order in every
+   Longlight game, in Bump Stop's own roadbook paper and highlighter. It covers
+   the tabs on every launch until the player picks something. */
+html.on-start, html.on-start body { overflow: hidden; }
+html.on-start .tabs { visibility: hidden; }
+.start-screen {
+  position: fixed;
+  inset: 0;
+  z-index: 60;
+  overflow-y: auto;
+  background: var(--bg);
+  padding: calc(12px + env(safe-area-inset-top, 0px)) 16px calc(16px + env(safe-area-inset-bottom, 0px));
+}
+.start-screen[hidden] { display: none; }
+.start-inner {
+  max-width: 520px;
+  min-height: 100%;
+  margin: 0 auto;
+  display: flex;
+  flex-direction: column;
+  gap: 12px;
+}
+.start-inner > .roadbook { margin: 0; }
+.start-title { padding: 0; }
+.start-title h1 { margin: 2px 0 4px; }
+.start-title .tagline { margin: 0; }
+.start-main {
+  display: flex;
+  flex-direction: column;
+  align-items: flex-start;
+  gap: 2px;
+  min-height: 64px;
+  padding: 10px 16px;
+  margin-top: auto;
+  text-align: left;
+  background: var(--accent);
+  color: var(--on-accent);
+}
+.start-main strong { font: 800 28px/1 var(--head); text-transform: uppercase; letter-spacing: 0.02em; }
+.start-main small { font: 14px/1.3 var(--mono); }
+.start-extras { display: grid; grid-template-columns: repeat(3, 1fr); gap: 8px; }
+.start-extras .btn { min-height: 48px; }
+.start-shared {
+  display: grid;
+  grid-template-columns: repeat(3, 1fr);
+  border-top: 2px solid var(--ink);
+  border-bottom: 2px solid var(--ink);
+}
+.start-shared-btn {
+  position: relative;
+  display: flex;
+  flex-direction: column;
+  align-items: center;
+  justify-content: center;
+  gap: 2px;
+  min-height: 56px;
+  padding: 6px 4px;
+  font: 600 14px/1.2 var(--ui);
+  color: var(--ink);
+  background: transparent;
+  border: 0;
+  cursor: pointer;
+}
+.start-shared-btn + .start-shared-btn { border-left: 1px dashed var(--line); }
+.start-shared-btn svg { fill: none; stroke: currentColor; stroke-width: 1.8; stroke-linecap: round; stroke-linejoin: round; }
+.start-dot {
+  position: absolute;
+  top: 8px;
+  left: calc(50% + 8px);
+  width: 10px;
+  height: 10px;
+  border-radius: 50%;
+  background: var(--warm);
+  border: 2px solid var(--bg);
+}
+.start-dot.ok { background: var(--cool); }
+.start-dot[hidden] { display: none; }
+.start-foot { text-align: center; }
+.start-foot .ll-supporter-line { justify-content: center; }
+.start-version { margin: 4px 0 0; font: 500 13px/1.4 var(--studio); color: var(--muted); }
+@media (max-height: 640px) {
+  .start-inner > .roadbook { display: none; }
+}
