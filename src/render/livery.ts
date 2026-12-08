@@ -28,7 +28,7 @@
 import * as THREE from 'three'
 import type { ClassId } from '../data/classes'
 import {
-  DECAL_BANDS, DECAL_LOOK, DECAL_PLACES, FINISH, MATCH_TOLERANCE, MODEL_BOARD, MODEL_FINISH, MODEL_PAINT, MODEL_STRIPE,
+  DECAL_BANDS, DECAL_LOOK, DECAL_PLACES, FINISH, MATCH_TOLERANCE, MODEL_BOARD, MODEL_FINISH, MODEL_PAINT, MODEL_STRIPE, SUPPORTER_DECAL,
   type SideRect, type TruckPaint,
 } from '../data/livery'
 import { tierSettings } from './tiers'
@@ -284,6 +284,8 @@ metalnessFactor = mix(metalnessFactor, 0.0, liveryDecalA);
 // ── The stickers' picture ──
 
 const HEAD = "'Big Shoulders', 'Arial Narrow', sans-serif"
+/** The studio font, for the Longlight Supporter sticker (a studio piece). */
+const STUDIO = "'Space Grotesk', system-ui, sans-serif"
 
 let fontsReady: Promise<void> | null = null
 /** The sticker font (Big Shoulders, self-hosted), loaded once; the stickers are drawn again when it arrives. */
@@ -291,7 +293,7 @@ export function decalFonts(): Promise<void> {
   if (!fontsReady) {
     const fonts = typeof document !== 'undefined' ? document.fonts : undefined
     fontsReady = fonts
-      ? Promise.all([fonts.load(`800 64px ${HEAD}`), fonts.load(`700 64px ${HEAD}`)]).then(() => undefined, () => undefined)
+      ? Promise.all([fonts.load(`800 64px ${HEAD}`), fonts.load(`700 64px ${HEAD}`), fonts.load(`500 64px ${STUDIO}`)]).then(() => undefined, () => undefined)
       : Promise.resolve()
   }
   return fontsReady
@@ -311,12 +313,12 @@ function roundRect(ctx: CanvasRenderingContext2D, x: number, y: number, w: numbe
 }
 
 /** Text in a box: as big as fits its height share and the box's width. */
-function fitText(ctx: CanvasRenderingContext2D, text: string, weight: number, maxW: number, maxH: number): number {
+function fitText(ctx: CanvasRenderingContext2D, text: string, weight: number, maxW: number, maxH: number, family = HEAD): number {
   let size = maxH
-  ctx.font = `${weight} ${size}px ${HEAD}`
+  ctx.font = `${weight} ${size}px ${family}`
   const w = ctx.measureText(text).width
   if (w > maxW) size = size * (maxW / w)
-  ctx.font = `${weight} ${size}px ${HEAD}`
+  ctx.font = `${weight} ${size}px ${family}`
   return size
 }
 
@@ -413,10 +415,12 @@ export function drawDecals(canvas: HTMLCanvasElement, p: TruckPaint, cls: ClassI
       if (board && p.number !== null) raceNumber(ctx, box(board), p.number)
       if (p.title && places.title) titleSticker(ctx, box(places.title), p.title, p)
       // Small stickers: shared out between the patches (front first), in rows across each.
+      // The Longlight Supporter sticker, when it's on, goes first.
+      const small: SmallSticker[] = [...(p.supporter ? [{ text: SUPPORTER_DECAL.words, ll: true }] : []), ...p.stickers.map((text) => ({ text, ll: false }))]
       let next = 0
       places.stickers.forEach((patch, k) => {
-        const take = Math.ceil((p.stickers.length - next) / (places.stickers.length - k))
-        const these = p.stickers.slice(next, next + take)
+        const take = Math.ceil((small.length - next) / (places.stickers.length - k))
+        const these = small.slice(next, next + take)
         next += take
         if (these.length > 0) stickerPatch(ctx, box(patch), these)
       })
@@ -441,28 +445,34 @@ export function drawDecals(canvas: HTMLCanvasElement, p: TruckPaint, cls: ClassI
   ctx.setTransform(1, 0, 0, 1, 0, 0)
 }
 
+/** One small sticker: a sponsor's or a win's on paper, or the Longlight Supporter one in the studio's colours. */
+interface SmallSticker {
+  text: string
+  ll: boolean
+}
+
 /** Small stickers, all the same size in a grid across their patch; a short last row sits in the middle. */
-function stickerPatch(ctx: CanvasRenderingContext2D, r: Box, texts: readonly string[]): void {
+function stickerPatch(ctx: CanvasRenderingContext2D, r: Box, texts: readonly SmallSticker[]): void {
   const rows = texts.length > 2 ? 2 : 1
   const gap = Math.min(r.w, r.h) * 0.08
   const h = (r.h - gap * (rows - 1)) / rows
   const perRow = Math.ceil(texts.length / rows)
   const w = (r.w - gap * (perRow - 1)) / perRow
-  texts.forEach((text, i) => {
+  texts.forEach(({ text, ll }, i) => {
     const row = Math.floor(i / perRow)
     const col = i % perRow
     const inRow = Math.min(perRow, texts.length - row * perRow)
     const x = r.x + (r.w - (inRow * w + (inRow - 1) * gap)) / 2 + col * (w + gap)
     const y = r.y + row * (h + gap)
     roundRect(ctx, x, y, w, h, Math.min(w, h) * 0.2)
-    ctx.fillStyle = DECAL_LOOK.paper
+    ctx.fillStyle = ll ? SUPPORTER_DECAL.fill : DECAL_LOOK.paper
     ctx.fill()
-    ctx.lineWidth = Math.min(w, h) * 0.05
-    ctx.strokeStyle = DECAL_LOOK.ink
+    ctx.lineWidth = Math.min(w, h) * (ll ? 0.08 : 0.05)
+    ctx.strokeStyle = ll ? SUPPORTER_DECAL.edge : DECAL_LOOK.ink
     ctx.stroke()
-    ctx.fillStyle = DECAL_LOOK.ink
+    ctx.fillStyle = ll ? SUPPORTER_DECAL.text : DECAL_LOOK.ink
     const words = text.toUpperCase()
-    const size = fitText(ctx, words, 700, w * 0.86, h * 0.6)
+    const size = ll ? fitText(ctx, words, 500, w * 0.82, h * 0.5, STUDIO) : fitText(ctx, words, 700, w * 0.86, h * 0.6)
     ctx.fillText(words, x + w / 2, y + h / 2 + size * 0.05)
   })
 }

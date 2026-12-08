@@ -14,7 +14,7 @@ import { SPONSORS, TEAM_IDS, type TeamId } from '../data/career'
 import type { ClassId } from '../data/classes'
 import {
   DEFAULT_LIVERY, DEFAULT_NUMBER, MAX_LONG_ONE_STICKERS, MODEL_FINISH, MODEL_PAINT, MODEL_STRIPE, NUMBER_RANGE, PAINT_IDS,
-  PRIVATEER_COLOURS, TEAM_COLOURS, paintById, type Livery, type PaintFinish, type PaintId, type PaintPick, type TruckPaint,
+  PRIVATEER_COLOURS, SUPPORTER_STICKER, TEAM_COLOURS, paintById, type Livery, type PaintFinish, type PaintId, type PaintPick, type TruckPaint,
 } from '../data/livery'
 import { t, tf, type StringKey } from '../data/strings'
 import { sponsorName, type CareerState } from './career'
@@ -53,8 +53,13 @@ export function liveryNumber(l: Livery, cls: ClassId): number {
   return l.number ?? DEFAULT_NUMBER[cls]
 }
 
-/** The paint for your own truck in a class: your livery, with the stickers the career has earned. */
-export function playerPaint(l: Livery, cls: ClassId, c: CareerState | null): TruckPaint {
+/**
+ * The paint for your own truck in a class: your livery, with the stickers the
+ * career has earned. `supporter` puts the Longlight Supporter sticker on too
+ * (unless it's been peeled off): the page asks the account service, the sim
+ * only takes the answer.
+ */
+export function playerPaint(l: Livery, cls: ClassId, c: CareerState | null, supporter = false): TruckPaint {
   const body = pick(l.body, MODEL_PAINT[cls].body, MODEL_FINISH.body)
   const trim = pick(l.trim, MODEL_PAINT[cls].trim, MODEL_FINISH.trim)
   const stripe = pick(l.stripe, MODEL_STRIPE, MODEL_FINISH.stripe)
@@ -67,6 +72,7 @@ export function playerPaint(l: Livery, cls: ClassId, c: CareerState | null): Tru
     number: liveryNumber(l, cls),
     title: title?.text ?? null,
     stickers: stickers.filter((s) => !s.title && !l.peeled.includes(s.id)).map((s) => s.text),
+    supporter: supporter && !l.peeled.includes(SUPPORTER_STICKER),
   }
 }
 

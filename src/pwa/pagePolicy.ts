@@ -24,6 +24,8 @@ const COUNTER_REPORT = 'https://cloudflareinsights.com'
 /** Cloud backup (src/persist/cloud.ts), off until the player switches it on: Longlight's shared cloud
  *  saves Worker, which keeps a copy of the garages' save codes (Kelbo.Website .github/worker/saves.js). */
 const CLOUD = 'https://saves.longlight.games/v1/bumpstop/'
+/** The Longlight Supporter check (src/persist/supporter.ts): the account service answers yes or no, nothing else. */
+const SUPPORTER = 'https://account.longlight.games/api/me'
 
 /** The sha256 fingerprint of each inline script in the page, in the form the policy wants. */
 export function inlineScriptHashes(html: string): string[] {
@@ -48,8 +50,9 @@ export function pagePolicy(html: string): string {
     "img-src 'self' data: blob:",
     "font-src 'self' data:",
     "media-src 'self' blob:",
-    // The game fetches only its own files, and cloud backup its copy from the saves Worker; blob: and data: are the 3D kit reading its own textures.
-    `connect-src 'self' blob: data: ${COUNTER_REPORT} ${CLOUD}`,
+    // The game fetches only its own files, cloud backup its copy from the saves Worker, and the Supporter check its yes or no;
+    // blob: and data: are the 3D kit reading its own textures.
+    `connect-src 'self' blob: data: ${COUNTER_REPORT} ${CLOUD} ${SUPPORTER}`,
     "worker-src 'self'",
     "manifest-src 'self'",
     "object-src 'none'",

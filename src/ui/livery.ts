@@ -11,16 +11,22 @@
  *
  * `src/sim/livery.ts` turns the pick and the career into the paint the 3D
  * truck is given; `src/render/livery.ts` draws it.
+ *
+ * Longlight Supporters (Kelbo picked it, 8 December 2026) also see the three
+ * Longlight colours, a one-tap Longlight livery and a Supporter sticker they
+ * can peel off. A Longlight colour already on the truck stays on offer to
+ * anyone, so nothing is ever taken away.
  */
 import type { ClassId } from '../data/classes'
 import { SPONSORS, TEAM_IDS } from '../data/career'
 import {
-  DEFAULT_LIVERY, DEFAULT_NUMBER, MODEL_PAINT, MODEL_STRIPE, NUMBER_RANGE, PAINTS, TEAM_COLOURS, paintById,
+  DEFAULT_LIVERY, DEFAULT_NUMBER, LONGLIGHT_LIVERY, MODEL_PAINT, MODEL_STRIPE, NUMBER_RANGE, PAINTS, SUPPORTER_STICKER, TEAM_COLOURS, paintById,
   type Livery, type PaintPick, type TruckPaint,
 } from '../data/livery'
 import { t, tf, type StringKey } from '../data/strings'
 import type { CareerState } from '../sim/career'
 import { earnedStickers, playerPaint, privateerPaint } from '../sim/livery'
+import { isSupporter, onSupporter } from '../persist/supporter'
 import type { BuildStore } from './buildStore'
 import { el } from './dom'
 
@@ -70,8 +76,11 @@ export function onLiveryChange(fn: () => void): () => void {
 export function benchPaint(cls: ClassId): TruckPaint {
   const bench = store?.bench()
   if (bench?.kind === 'contract' && bench.number !== undefined) return privateerPaint(bench.number)
-  return playerPaint(current, cls, careerNow())
+  return playerPaint(current, cls, careerNow(), isSupporter())
 }
+
+// A Supporter answer that changes (signed in on another tab, a yes run out) repaints the truck.
+onSupporter(() => refreshLivery())
 
 // ── The paint shop on the build screen ──
 
@@ -115,6 +124,7 @@ export function liveryBlock(s: BuildStore): HTMLElement {
       b.setAttribute('aria-label', `${t(label)}: ${pickName(pick)}`)
       b.title = pick === 'factory' ? t('livery.factoryHint') : pickName(pick)
       if (pick === 'factory') b.append(el('span', 'swatch-f', 'F'))
+      if (pick !== 'factory' && paintById(pick).supporter) b.dataset.supporter = 'yes'
       b.addEventListener('click', () => setLivery({ ...current, [slot]: pick }))
       row.append(b)
       return b
@@ -129,11 +139,18 @@ export function liveryBlock(s: BuildStore): HTMLElement {
           const pick = b.dataset.pick as PaintPick
           b.style.setProperty('--swatch', swatchHex(pick, slot, cls))
           b.setAttribute('aria-pressed', String(pick === chosen))
+          if (b.dataset.supporter) b.hidden = !isSupporter() && pick !== chosen
         }
       },
     }
   })
-  box.append(...groups.map((g) => g.set))
+  // The Longlight livery in one tap (Supporters only).
+  const ll = el('div', 'swatch-set ll-livery')
+  const llBtn = el('button', 'btn ll-livery-btn', t('livery.longlight'))
+  llBtn.type = 'button'
+  llBtn.addEventListener('click', () => setLivery({ ...current, ...LONGLIGHT_LIVERY }))
+  ll.append(llBtn, el('p', 'small ll-hint', t('livery.longlightHint')))
+  box.append(ll, ...groups.map((g) => g.set))
 
   // The race number.
   const numId = `livery-number-${++ids}`
@@ -193,15 +210,16 @@ export function liveryBlock(s: BuildStore): HTMLElement {
     const career = careerNow()
     const earned = earnedStickers(career)
     stickerBody.replaceChildren()
+    // The Longlight Supporter sticker: peel it off like any small one.
+    const supporter = isSupporter() ? [{ id: SUPPORTER_STICKER, text: t('livery.supporterSticker'), title: false }] : []
     if (!career) {
       stickerBody.append(el('p', 'small', t('livery.stickersFree')))
-      return
-    }
-    if (earned.length === 0) {
+      if (supporter.length === 0) return
+    } else if (earned.length === 0) {
       stickerBody.append(el('p', 'small', tf('livery.stickersNone', { rep: String(SPONSORS[0]!.rep) })))
-      return
+      if (supporter.length === 0) return
     }
-    for (const st of earned) {
+    for (const st of [...supporter, ...(career ? earned : [])]) {
       if (st.title) {
         stickerBody.append(el('p', 'small', tf('livery.titleSticker', { name: st.text })))
         continue
@@ -222,11 +240,12 @@ export function liveryBlock(s: BuildStore): HTMLElement {
       line.append(box, label)
       stickerBody.append(line)
     }
-    if (earned.some((st) => !st.title)) stickerBody.append(el('p', 'small', t('livery.peelHint')))
+    if (supporter.length > 0 || earned.some((st) => !st.title)) stickerBody.append(el('p', 'small', t('livery.peelHint')))
   }
 
   function render(): void {
     const cls = s.cls()
+    ll.hidden = !isSupporter()
     for (const g of groups) g.update(cls)
     const fallback = DEFAULT_NUMBER[cls]
     input.placeholder = String(fallback)

@@ -13,7 +13,7 @@ import { describe, expect, it } from 'vitest'
 import { PRIVATEERS, SPONSORS, TEAM_IDS, TEAMS } from '../src/data/career'
 import { CLASSES, type ClassId } from '../src/data/classes'
 import {
-  DECAL_BANDS, DECAL_PLACES, DEFAULT_LIVERY, DEFAULT_NUMBER, MODEL_BOARD, MODEL_PAINT, MODEL_STRIPE, PAINTS, PRIVATEER_COLOURS,
+  DECAL_BANDS, DECAL_PLACES, DEFAULT_LIVERY, DEFAULT_NUMBER, LONGLIGHT_LIVERY, MODEL_BOARD, MODEL_PAINT, MODEL_STRIPE, PAINTS, PRIVATEER_COLOURS, SUPPORTER_STICKER,
   TEAM_COLOURS, type SideRect,
 } from '../src/data/livery'
 import { RIVALS } from '../src/data/raids'
@@ -162,6 +162,20 @@ describe('stickers come with sponsors', () => {
     const paint = playerPaint(peeled, 'heavy', c)
     expect(paint.title).toBe(s[0]!.text)
     expect(paint.stickers).toEqual([])
+  })
+
+  it('a Longlight Supporter gets the Supporter sticker, which peels off too', () => {
+    expect(playerPaint(DEFAULT_LIVERY, 'sxs', null).supporter).toBe(false)
+    expect(playerPaint(DEFAULT_LIVERY, 'sxs', null, true).supporter).toBe(true)
+    expect(playerPaint({ ...DEFAULT_LIVERY, peeled: [SUPPORTER_STICKER] }, 'sxs', null, true).supporter).toBe(false)
+  })
+})
+
+describe('Longlight Supporter colours', () => {
+  it('the Longlight livery uses real paints, and a saved Supporter colour survives the tidy', () => {
+    for (const id of Object.values(LONGLIGHT_LIVERY)) expect(PAINTS.some((p) => p.id === id)).toBe(true)
+    expect(PAINTS.filter((p) => p.supporter).map((p) => p.id)).toEqual(['llPurple', 'llClay', 'llLilac'])
+    expect(tidyLivery({ body: 'llPurple', trim: 'birch', stripe: 'llClay' })).toMatchObject(LONGLIGHT_LIVERY)
   })
 })
 

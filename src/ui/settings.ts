@@ -8,6 +8,8 @@
  *   (`src/pwa/register.ts`).
  * - Co-driver (27 November 2026): the radio calls on a raid stage, On,
  *   Words only or Off, and their volume (`src/audio/radio.ts`).
+ * - Highlighter (8 December 2026): other highlighter colours, shown only to
+ *   a Longlight Supporter (`src/ui/highlighter.ts`).
  */
 import { TIERS, type GraphicsChoice } from '../data/graphics'
 import { RADIO_CREDIT } from '../data/radio'
@@ -18,6 +20,9 @@ import { offlineState } from '../pwa/register'
 import { currentTier, graphicsChoice, onTierChange, setGraphicsChoice, tierPinned } from '../render/tiers'
 import { el } from './dom'
 import { canOpenPassport, openStoredPassport } from '../persist/passport'
+import { isSupporter, onSupporter } from '../persist/supporter'
+import { HIGHLIGHTERS, highlighter, setHighlighter } from './highlighter'
+import { supporterLine } from './supporterLine'
 
 const CHOICES: readonly GraphicsChoice[] = ['auto', 'lite', 'full', 'ultra']
 
@@ -118,6 +123,30 @@ export function settingsPanel(): HTMLElement {
   }
   showRadio()
 
+  // --- Highlighter (Longlight Supporters only) ---
+  const hBox = el('div', 'highlighter-set')
+  const hRow = el('div', 'btn-row chip-row')
+  hRow.setAttribute('role', 'group')
+  hRow.setAttribute('aria-label', t('highlighter.title'))
+  const hButtons = HIGHLIGHTERS.map((h) => {
+    const b = el('button', 'btn chip-btn', t(`highlighter.${h}`))
+    b.type = 'button'
+    b.addEventListener('click', () => {
+      setHighlighter(h)
+      showHighlighter()
+    })
+    hRow.append(b)
+    return b
+  })
+  hBox.append(el('h3', '', t('highlighter.title')), el('p', 'small', t('highlighter.lead')), hRow)
+  function showHighlighter(): void {
+    hBox.hidden = !isSupporter()
+    const now = highlighter()
+    HIGHLIGHTERS.forEach((h, i) => hButtons[i]!.setAttribute('aria-pressed', String(h === now)))
+  }
+  onSupporter(showHighlighter)
+  showHighlighter()
+
   // Credits (plan PR 13): who made it and what it's made with. The full list is CREDITS.md.
   const cHead = el('h3', '', t('credits.title'))
   const credits = el('ul', 'small credit-list')
@@ -154,6 +183,6 @@ export function settingsPanel(): HTMLElement {
     if (!sent) pNote.textContent = t('passport.none')
   })
   const passport = canOpenPassport() ? [pHead, pLead, pBtn, pNote] : []
-  box.append(gHead, gLead, row, now, reloadNote, tiers, oHead, oLine, rHead, rLead, rRow, rNote, volLabel, ...passport, cHead, credits)
+  box.append(gHead, gLead, row, now, reloadNote, tiers, oHead, oLine, rHead, rLead, rRow, rNote, volLabel, hBox, ...passport, cHead, credits, supporterLine(true))
   return box
 }

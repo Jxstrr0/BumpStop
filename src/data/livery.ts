@@ -33,6 +33,7 @@ export const FINISH: Readonly<Record<PaintFinish, { rough: number; metal: number
 export type PaintId =
   | 'birch' | 'sand' | 'mustard' | 'orange' | 'signal' | 'highlighter' | 'plum'
   | 'sky' | 'rally' | 'slate' | 'spruce' | 'rust' | 'silver' | 'graphite' | 'black'
+  | 'llPurple' | 'llClay' | 'llLilac'
 
 export interface Paint {
   id: PaintId
@@ -40,10 +41,14 @@ export interface Paint {
   hex: string
   finish: PaintFinish
   name: StringKey
+  /** A Longlight Supporter colour (Kelbo picked it, 8 December 2026): on offer only to Supporters. */
+  supporter?: true
 }
 
 /**
- * The colours on offer, light to dark. Birch, slate and graphite are the
+ * The colours on offer, light to dark, then the three Longlight Supporter
+ * colours (the studio's purple, clay and lilac). A truck already wearing one
+ * keeps it if its owner stops being a Supporter: looks only, never taken away. Birch, slate and graphite are the
  * trucks' own factory colours; highlighter is the game's magenta, the
  * stripe's colour from the factory.
  */
@@ -63,7 +68,16 @@ export const PAINTS: readonly Paint[] = [
   { id: 'silver', hex: '#A4A9AF', finish: 'metal', name: 'paint.silver' },
   { id: 'graphite', hex: '#2A2C31', finish: 'satin', name: 'paint.graphite' },
   { id: 'black', hex: '#1D1E20', finish: 'matte', name: 'paint.black' },
+  { id: 'llPurple', hex: '#7B3FC4', finish: 'gloss', name: 'paint.llPurple', supporter: true },
+  { id: 'llClay', hex: '#D97757', finish: 'gloss', name: 'paint.llClay', supporter: true },
+  { id: 'llLilac', hex: '#B48CE8', finish: 'gloss', name: 'paint.llLilac', supporter: true },
 ]
+
+/** The Longlight livery a Supporter can put on in one tap: purple body, birch trim, clay stripe. */
+export const LONGLIGHT_LIVERY = { body: 'llPurple', trim: 'birch', stripe: 'llClay' } as const satisfies Record<'body' | 'trim' | 'stripe', PaintId>
+
+/** The Longlight Supporter sticker's id in `Livery.peeled` (peel it off like any small sticker). */
+export const SUPPORTER_STICKER = 'longlight'
 
 export const PAINT_IDS: readonly PaintId[] = PAINTS.map((p) => p.id)
 
@@ -119,6 +133,8 @@ export interface TruckPaint {
   title: string | null
   /** The small stickers, in order. */
   stickers: readonly string[]
+  /** The Longlight Supporter sticker goes on first among the small ones (`SUPPORTER_DECAL`). */
+  supporter?: boolean
 }
 
 /**
@@ -180,6 +196,14 @@ export const PRIVATEER_COLOURS: readonly PaintId[] = ['signal', 'sand', 'silver'
 export const MAX_LONG_ONE_STICKERS = 3
 
 // ── The decals' look ──
+
+/** The Longlight Supporter sticker: studio purple with a lilac edge and ivory words (a studio piece, so Space Grotesk). */
+export const SUPPORTER_DECAL = {
+  fill: '#7B3FC4',
+  edge: '#B48CE8',
+  text: '#FAF9F5',
+  words: 'LONGLIGHT SUPPORTER',
+} as const
 
 /** Sticker colours: paper and ink from the roadbook. */
 export const DECAL_LOOK = {

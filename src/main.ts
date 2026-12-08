@@ -33,10 +33,16 @@ import { joinGarages } from './persist/cloudCopy'
 import { hasProgress } from './persist/save'
 import { listSlots } from './persist/slots'
 import { settingsPanel } from './ui/settings'
+import { checkSupporter } from './persist/supporter'
+import { applyHighlighter } from './ui/highlighter'
+import { supporterLine } from './ui/supporterLine'
 import { shopPanel } from './ui/shop'
 import { makeTabs } from './ui/tabs'
 
 const loading = bindLoadingScreen()
+// Longlight Supporter perks (persist/supporter.ts): this phone's saved answer now, a fresh one when the service replies.
+applyHighlighter()
+void checkSupporter()
 // Safari on the iPhone only shows a button's pressed look (`:active` in style.css)
 // when the page listens for touches. This listener does nothing else.
 document.addEventListener('touchstart', () => {}, { passive: true })
@@ -86,7 +92,7 @@ function gameScreen(app: HTMLElement, garage: Garage): void {
   const head = el('header', 'title')
   const h1 = el('h1')
   h1.append(el('span', 'hi', t('game.name')))
-  head.append(el('p', 'kicker', t('preview.kicker')), h1, el('p', 'tagline', t('game.tagline')))
+  head.append(el('p', 'kicker', t('preview.kicker')), h1, el('p', 'tagline', t('game.tagline')), supporterLine(false))
   const store = garage.store
   const reminder = backupReminder(garage)
   // The career goes first: it sets the bench (the build screen's truck and year) before the build screen draws.

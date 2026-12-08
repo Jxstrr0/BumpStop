@@ -62,6 +62,27 @@
   }
 }
 
+/*
+ * Other highlighters, a Longlight Supporter thank-you (Kelbo picked it,
+ * 8 December 2026; src/ui/highlighter.ts sets data-highlighter on <html>
+ * only for a Supporter). Each passes 4.5:1: ink on the fill, and the text
+ * colour on the paper and both panels, in both modes.
+ */
+:root[data-highlighter='yellow'] { --accent: #ffd23f; --accent-text: #7a5c00; }
+:root[data-highlighter='green'] { --accent: #4fe08a; --accent-text: #1d7440; }
+:root[data-highlighter='lilac'] { --accent: #c9a6f5; --accent-text: #6f35b8; }
+@media (prefers-color-scheme: dark) {
+  :root[data-highlighter='yellow'] { --accent: #ffd23f; --accent-text: #ffd23f; }
+  :root[data-highlighter='green'] { --accent: #5ce897; --accent-text: #5ce897; }
+  :root[data-highlighter='lilac'] { --accent: #c9a6f5; --accent-text: #c9a6f5; }
+}
+/* Studio pieces for Supporters: the studio's purple, lilac and ivory (the Longlight brand). */
+:root {
+  --ll-purple: #7b3fc4;
+  --ll-lilac: #b48ce8;
+  --ll-ivory: #faf9f5;
+}
+
 * { box-sizing: border-box; }
 
 html, body {
@@ -1692,3 +1713,13 @@ html.page-held, html.page-held body { overflow: hidden; }
 .need-words { grid-column: 1; min-width: 0; line-height: 1.5; }
 .need-words > .chip { white-space: nowrap; }
 .need-go { grid-column: 2; min-height: 44px; padding-inline: 10px; }
+
+/* The Longlight Supporter badge and thank-you line (src/ui/supporterLine.ts): studio pieces. */
+.ll-supporter-line { margin: 6px 0 0; font-family: var(--studio); font-size: 13px; color: var(--muted); display: flex; flex-wrap: wrap; gap: 4px 10px; align-items: center; }
+.title .ll-supporter-line { justify-content: flex-start; }
+.foot .ll-supporter-line { justify-content: center; }
+.ll-badge { display: inline-flex; align-items: center; gap: 6px; padding: 3px 10px; border-radius: 999px; background: var(--ll-purple); color: var(--ll-ivory); font-weight: 500; letter-spacing: 0.02em; }
+.ll-badge::before { content: ''; width: 8px; height: 8px; border-radius: 50%; background: var(--ll-lilac); }
+.ll-supporter-line a { color: inherit; min-height: 44px; display: inline-flex; align-items: center; }
+.ll-livery-btn { border-color: var(--ll-purple); }
+.swatch-set .ll-hint { margin-top: 2px; }
