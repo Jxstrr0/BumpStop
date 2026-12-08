@@ -1723,3 +1723,43 @@ html.page-held, html.page-held body { overflow: hidden; }
 .ll-supporter-line a { color: inherit; min-height: 44px; display: inline-flex; align-items: center; }
 .ll-livery-btn { border-color: var(--ll-purple); }
 .swatch-set .ll-hint { margin-top: 2px; }
+
+/* ── Settings in the shared Longlight layout (v1.46.0.0) ──
+   Every Longlight game lays its settings out the same way (a Saves card,
+   then folds Sound, Display, Game, Help and about, one open at a time);
+   each keeps its own look, so this is roadbook paper and the highlighter. */
+.msaves { margin: 8px 0 12px; border: 1px solid var(--line); border-radius: 6px; background: var(--panel); overflow: hidden; }
+.mhd { display: flex; align-items: center; justify-content: space-between; gap: 8px; padding: 10px 14px 8px; }
+.settings .mhd h3 { margin: 0; font-family: var(--head); font-size: 20px; font-weight: 700; text-transform: uppercase; }
+.mbadge { font: 600 12px/1.2 var(--mono); padding: 5px 9px; border-radius: 999px; border: 1.5px solid currentColor; }
+.mbadge.ok { color: var(--cool); }
+.mbadge.warn { color: var(--warm); }
+.mrow {
+  display: flex; align-items: center; width: 100%; min-height: 56px; padding: 8px 14px;
+  border: 0; border-top: 1px solid var(--line); border-radius: 0; background: none;
+  color: var(--ink); font: inherit; text-align: left; cursor: pointer;
+}
+.mrow > span { flex: 1; display: grid; gap: 2px; }
+.mrow b { font-weight: 600; }
+.mrow small { font-size: 13px; color: var(--muted); }
+.mrow small.warn { color: var(--warm); }
+.mrow::after { content: '›'; font-size: 22px; color: var(--muted); padding-left: 8px; }
+.mrow:active { background: var(--panel-2); }
+.mrow:focus-visible { outline: 2px solid var(--focus); outline-offset: -2px; }
+.mfold { border: 1px solid var(--line); border-radius: 6px; background: var(--panel); margin: 0 0 8px; }
+.mfold > summary { display: flex; align-items: center; gap: 8px; min-height: 56px; padding: 6px 14px; cursor: pointer; list-style: none; }
+.mfold > summary::-webkit-details-marker { display: none; }
+.mfold > summary b { flex: none; font-family: var(--head); font-size: 20px; font-weight: 700; text-transform: uppercase; }
+.mfold > summary small { flex: 1; text-align: right; font-size: 13px; color: var(--muted); overflow: hidden; text-overflow: ellipsis; white-space: nowrap; }
+.mfold > summary::after { content: '›'; font-size: 22px; color: var(--muted); transition: transform 0.15s; }
+.mfold[open] > summary::after { transform: rotate(90deg); }
+.mfold[open] > summary small { visibility: hidden; }
+.mfold > summary:focus-visible { outline: 2px solid var(--focus); outline-offset: -2px; }
+.mfbody { padding: 4px 14px 14px; border-top: 1px solid var(--line); }
+.mfbody > h3:first-child, .mfbody > .btn:first-child { margin-top: 12px; }
+/* Dev mode sits inside the Game fold, so it drops its own panel frame. */
+.dev-mode.in-fold { border: 0; padding: 0; margin: 12px 0 0; background: none; }
+.dev-mode.in-fold > h2 { font-size: 20px; margin: 16px 0 4px; }
+.msupport { display: inline-block; margin: 12px 0 0; padding: 10px 0; }
+.saves-back { margin: 0 0 12px; }
+@media (prefers-reduced-motion: reduce) { .mfold > summary::after { transition: none; } }
