@@ -32,7 +32,7 @@ import { Cloud } from './persist/cloud'
 import { joinGarages } from './persist/cloudCopy'
 import { hasProgress } from './persist/save'
 import { listSlots } from './persist/slots'
-import { settingsPanel } from './ui/settings'
+import { moreTab, settingsPanel } from './ui/settings'
 import { checkSupporter } from './persist/supporter'
 import { applyHighlighter } from './ui/highlighter'
 import { supporterLine } from './ui/supporterLine'
@@ -108,13 +108,18 @@ function gameScreen(app: HTMLElement, garage: Garage): void {
   }
   foldLoop()
   career.events.listen(foldLoop)
+  const cloud = garageCloud(garage)
   // The bottom tabs: one area of the game on screen at a time (Kelbo asked, 26 November 2026).
   const tabs = makeTabs(app, {
     career: [head, ...(reminder ? [reminder] : []), loop.element, career.element],
     build: [buildPanel(store, help.showTerm)],
     test: [shopPanel(store, garage.shop)],
     raid: [raidPanel(store, garage.raid, career.raid), contestPanel(store, career.events)],
-    more: [help.element, savesPanel(garage, garageCloud(garage)), settingsPanel(), devPanel(), roadbookStrip(), el('p', 'note', t('preview.note'))],
+    more: moreTab(
+      settingsPanel({ garage, cloud, dev: devPanel(), help: help.element }),
+      savesPanel(garage, cloud),
+      [help.element, roadbookStrip(), el('p', 'note', t('preview.note'))],
+    ),
   })
   app.append(footer(), tabs.bar)
 }

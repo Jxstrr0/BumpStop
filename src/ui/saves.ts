@@ -62,7 +62,7 @@ function twoTap(text: string, sure: string, action: () => void, cls = 'btn small
 }
 
 /** "just now", "5 min ago", "3 h ago" or "on 2026-11-20". */
-function whenText(at: number, now = Date.now()): string {
+export function whenText(at: number, now = Date.now()): string {
   const min = Math.floor(Math.max(0, now - at) / 60_000)
   if (min < 1) return t('saves.when.now')
   if (min < 60) return tf('saves.when.min', { n: String(min) })
@@ -70,7 +70,7 @@ function whenText(at: number, now = Date.now()): string {
   return tf('saves.when.date', { date: new Date(at).toLocaleDateString('en-CA') })
 }
 
-function backupText(last: number | null): string {
+export function backupText(last: number | null): string {
   const days = backupAgeDays(last, Date.now())
   const when = days === null ? t('saves.backup.never') : days === 0 ? t('saves.backup.today') : days === 1 ? t('saves.backup.yesterday') : tf('saves.backup.days', { n: String(days) })
   return tf('saves.lastBackup', { when })
@@ -177,6 +177,7 @@ function slotCard(view: SlotView, garage: Garage, onDeleted: () => void): HTMLEl
 
 function cloudBlock(garage: Garage, cloud: Cloud): HTMLElement {
   const wrap = el('div', 'cloud-block')
+  wrap.id = 'saves-cloud'
   const head = el('h3', 'saves-sub cloud-head')
   const body = el('div', 'cloud-body')
   const copyNote = el('p', 'small')
@@ -216,7 +217,12 @@ function cloudBlock(garage: Garage, cloud: Cloud): HTMLElement {
     }
     body.replaceChildren(...parts)
   }
-  cloud.onChange = draw
+  // Settings' Saves card listens too, so add to what is there.
+  const before = cloud.onChange
+  cloud.onChange = () => {
+    before?.()
+    draw()
+  }
   draw()
 
   // Restore from cloud: all three slots come back, then the page reloads into them.
@@ -268,6 +274,20 @@ function cloudBlock(garage: Garage, cloud: Cloud): HTMLElement {
   findRow.append(find)
   wrap.append(head, body, copyNote, el('p', 'small', t('saves.cloudFindLead')), label, input, findRow, note)
   return wrap
+}
+
+/**
+ * Settings (settings.ts) shows the saves as their own page: it sets how that
+ * page opens, so anything that sends the player to the saves (the backup
+ * reminder, a row on the Saves card) brings it up first.
+ */
+export type SavesPart = 'phone' | 'code' | 'cloud'
+let savesOpener: (part: SavesPart) => void = () => {}
+export function setSavesOpener(fn: (part: SavesPart) => void): void {
+  savesOpener = fn
+}
+export function openSaves(part: SavesPart = 'phone'): void {
+  savesOpener(part)
 }
 
 export function savesPanel(garage: Garage, cloud: Cloud): HTMLElement {
@@ -399,9 +419,11 @@ export function savesPanel(garage: Garage, cloud: Cloud): HTMLElement {
   const loadRow = el('div', 'btn-row')
   loadRow.append(load, fromFile, fileInput)
 
+  const codeHead = el('h3', 'saves-sub', t('saves.backupTitle'))
+  codeHead.id = 'saves-code'
   box.append(
     el('h3', 'saves-sub', t('saves.phoneTitle')), list, statusLine, keptLine,
-    el('h3', 'saves-sub', t('saves.backupTitle')), el('p', 'small', t('saves.backupLead')), backupLine, backupRow, backupNote, code.wrap,
+    codeHead, el('p', 'small', t('saves.backupLead')), backupLine, backupRow, backupNote, code.wrap,
     el('h4', 'saves-subsub', t('saves.loadTitle')), el('p', 'small', tf('saves.loadLead', { n })), paste.wrap, loadRow, loadNote,
     cloudBlock(garage, cloud),
   )
@@ -426,6 +448,7 @@ export function backupReminder(garage: Garage): HTMLElement | null {
   const now = button(t('remind.now'), 'btn')
   now.addEventListener('click', () => {
     bar.remove()
+    openSaves('code')
     const copy = document.getElementById('save-copy')
     if (copy) reveal(copy, { behavior: window.matchMedia('(prefers-reduced-motion: reduce)').matches ? 'auto' : 'smooth', block: 'center' })
     copy?.focus({ preventScroll: true })
