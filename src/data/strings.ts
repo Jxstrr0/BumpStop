@@ -1275,6 +1275,8 @@ const STRINGS = {
   'buildCode.notValid': 'That code unpacked, but it isn\'t a truck build.',
 
   'footer.studio': 'Longlight Interactive',
+  // The link to the studio's tip page under a raid's final results (Kelbo asked, 8 December 2026).
+  'footer.support': 'Support Longlight',
   // The bottom tabs (Kelbo asked, 26 November 2026).
   'tabs.label': 'Parts of the game',
   'tabs.career': 'Career',

@@ -584,6 +584,20 @@ input[type='range'] {
 }
 .foot a { color: inherit; }
 
+/* The Support Longlight link under a raid's final results (a studio piece, like the footer):
+   quiet, underlined, and a full 44 px tall for a thumb. */
+.support-link {
+  display: flex;
+  align-items: center;
+  justify-content: center;
+  min-height: 44px;
+  margin-top: 8px;
+  font-family: var(--studio);
+  font-size: 13px;
+  color: var(--muted);
+  text-decoration: underline;
+}
+
 /* ── A bit of life (polish pack, 1 December 2026) ──
    Buttons give a little under the thumb; a tab fades in when it opens; a
    raid's results come in place by place. All of it stops for anyone who asks

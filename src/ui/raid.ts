@@ -254,6 +254,9 @@ function guardWords(truck: BuiltTruck): string | null {
   return guardShare(truck) > 0 ? t(`raidUi.guards.${id}` as StringKey) : null
 }
 
+/** The studio's tip page, linked from the final results. */
+const SUPPORT_URL = 'https://longlight.games/support.html'
+
 /** Below this many rocks reaching the underside (before the guards) over a raid, it counts as smooth. */
 const SMOOTH_RAID = 0.8
 
@@ -1381,7 +1384,13 @@ export function raidPanel(store: BuildStore, saves?: RaidSaves, career?: RaidCar
       if (inCareer) career!.finish(s, false)
       entryScreen()
     })
-    show(head, el('p', 'readout-line', tf('raidUi.finalPlace', { pos: ordinal(pos), n: String(table.length), time: clock(mine) })), standingsTable(table, null), again)
+    // A quiet link to the studio's tip page under the button (a studio piece; Kelbo asked for one on
+    // every game's end screen, 8 December 2026). It opens in a new tab, so the raid stays where it is.
+    const support = el('a', 'support-link', t('footer.support'))
+    support.href = SUPPORT_URL
+    support.target = '_blank'
+    support.rel = 'noopener'
+    show(head, el('p', 'readout-line', tf('raidUi.finalPlace', { pos: ordinal(pos), n: String(table.length), time: clock(mine) })), standingsTable(table, null), again, support)
     focusHead(head)
   }
 
