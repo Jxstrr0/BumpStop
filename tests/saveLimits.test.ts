@@ -131,6 +131,7 @@ describe('the page policy', () => {
     expect(inlineScriptHashes(page)).toHaveLength(1)
     expect(policy).toContain(`script-src 'self' ${inlineScriptHashes(page)[0]} https://static.cloudflareinsights.com;`)
     expect(policy).toContain('https://cloudflareinsights.com')
+    expect(policy).toContain(' https://saves.longlight.games/v1/bumpstop/')
     expect(policy).not.toContain("'unsafe-eval'")
     expect(policy).toContain("object-src 'none'")
   })

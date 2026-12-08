@@ -28,6 +28,10 @@ import { roadbookStrip } from './ui/preview'
 import { startOffline } from './pwa/register'
 import { raidPanel } from './ui/raid'
 import { backupReminder, savesPanel } from './ui/saves'
+import { Cloud } from './persist/cloud'
+import { joinGarages } from './persist/cloudCopy'
+import { hasProgress } from './persist/save'
+import { listSlots } from './persist/slots'
 import { settingsPanel } from './ui/settings'
 import { shopPanel } from './ui/shop'
 import { makeTabs } from './ui/tabs'
@@ -104,9 +108,32 @@ function gameScreen(app: HTMLElement, garage: Garage): void {
     build: [buildPanel(store, help.showTerm)],
     test: [shopPanel(store, garage.shop)],
     raid: [raidPanel(store, garage.raid, career.raid), contestPanel(store, career.events)],
-    more: [help.element, savesPanel(garage), settingsPanel(), devPanel(), roadbookStrip(), el('p', 'note', t('preview.note'))],
+    more: [help.element, savesPanel(garage, garageCloud(garage)), settingsPanel(), devPanel(), roadbookStrip(), el('p', 'note', t('preview.note'))],
   })
   app.append(footer(), tabs.bar)
+}
+
+/**
+ * Cloud backup (persist/cloud.ts): off until the player switches it on. One
+ * copy holds all three slots (persist/cloudCopy.ts): the open garage as it
+ * stands, the other slots as saved. It goes up a while after a save, and only
+ * when something changed. Its switch and cloud code are this phone's own key,
+ * `bumpstop.cloud`, never in a save or a code.
+ */
+function garageCloud(garage: Garage): Cloud {
+  const cloud = new Cloud({
+    url: 'https://saves.longlight.games/v1/bumpstop/',
+    key: 'bumpstop.cloud',
+    async backup() {
+      const views = await listSlots()
+      const saves = views.map((v) => (v.slot === garage.slot ? garage.current() : v.damaged ? null : v.save))
+      return saves.some((s) => s && hasProgress(s)) ? joinGarages(saves.map((s) => (s && hasProgress(s) ? s : null))) : null
+    },
+  })
+  garage.onStatus((s) => {
+    if (s.kind === 'saved') cloud.soon()
+  })
+  return cloud
 }
 
 /**

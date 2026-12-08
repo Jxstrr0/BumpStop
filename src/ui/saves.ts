@@ -1,9 +1,10 @@
 /**
  * The saves screens (plan PR 8):
  *
- * - `savesPanel`: the three garage slots, how the last save went, whether
- *   the browser promised to keep our storage, backups (copy a save code,
- *   save a backup file) and loading a garage from a code or a file.
+ * - `savesPanel`: On this phone (the three garage slots, how the last save
+ *   went, whether the browser promised to keep our storage), Backup code
+ *   (copy a save code, save a backup file, load one back) and Cloud backup
+ *   (persist/cloud.ts: the switch, the cloud code, Restore from cloud).
  * - `backupReminder`: a quiet bar at the top of the page when the garage
  *   holds something worth keeping (`worthBackingUp`: a career past its
  *   first job, or a free-play raid or ghost) and no backup in 14 days
@@ -22,7 +23,9 @@ import {
 } from '../persist/safety'
 import { hasProgress, worthBackingUp } from '../persist/save'
 import { clearSlotPhotos } from '../persist/album'
-import { deleteSlot, slotSummary, type SlotView } from '../persist/slots'
+import { deleteSlot, slotSummary, writeSlot, type SlotNo, type SlotView } from '../persist/slots'
+import { showCloudCode, type Cloud } from '../persist/cloud'
+import { readGarages } from '../persist/cloudCopy'
 import type { BuildStore } from './buildStore'
 import { el, reveal } from './dom'
 import type { Garage, SaveStatus } from './garage'
@@ -170,7 +173,104 @@ function slotCard(view: SlotView, garage: Garage, onDeleted: () => void): HTMLEl
   return card
 }
 
-export function savesPanel(garage: Garage): HTMLElement {
+// ── Cloud backup ──
+
+function cloudBlock(garage: Garage, cloud: Cloud): HTMLElement {
+  const wrap = el('div', 'cloud-block')
+  const head = el('h3', 'saves-sub cloud-head')
+  const body = el('div', 'cloud-body')
+  const copyNote = el('p', 'small')
+  copyNote.setAttribute('aria-live', 'polite')
+  function draw(): void {
+    const c = cloud.state
+    head.replaceChildren(t('saves.cloudTitle'), ' ', el('span', 'small cloud-status', cloud.status()))
+    const row = el('div', 'btn-row cloud-switch')
+    row.setAttribute('role', 'group')
+    row.setAttribute('aria-label', t('saves.cloudSwitch'))
+    for (const on of [true, false]) {
+      const b = button(on ? t('saves.cloudOn') : t('saves.cloudOff'), 'btn')
+      b.setAttribute('aria-pressed', String(c.on === on))
+      b.addEventListener('click', () => cloud.setOn(on))
+      row.append(b)
+    }
+    const parts: HTMLElement[] = [el('p', 'small cloud-info', cloud.info()), row]
+    if (c.code) {
+      const shown = showCloudCode(c.code)
+      const code = el('div', 'cloud-code')
+      const copy = button(t('saves.cloudCopy'))
+      copy.addEventListener('click', () => {
+        void copyText(shown).then((ok) => (copyNote.textContent = ok ? t('saves.cloudCopied') : t('saves.copyFailed')))
+      })
+      code.append(el('span', 'small', t('saves.cloudCode')), el('strong', 'cloud-code-text', shown), copy)
+      parts.push(code)
+    }
+    if (c.on) {
+      const now = button(t('saves.cloudNow'), 'btn')
+      now.addEventListener('click', () => {
+        now.disabled = true
+        cloud.now()
+      })
+      const r = el('div', 'btn-row')
+      r.append(now)
+      parts.push(r)
+    }
+    body.replaceChildren(...parts)
+  }
+  cloud.onChange = draw
+  draw()
+
+  // Restore from cloud: all three slots come back, then the page reloads into them.
+  const input = el('input', 'code-line')
+  input.id = 'cloud-code-in'
+  input.placeholder = 'XXXX-XXXX-XXXX-XXXX'
+  input.autocomplete = 'off'
+  input.spellcheck = false
+  input.setAttribute('autocapitalize', 'characters')
+  const label = el('label', 'setting-label', t('saves.cloudFindLabel'))
+  label.htmlFor = input.id
+  const note = el('p', 'small')
+  note.setAttribute('aria-live', 'polite')
+  const find = twoTap(t('saves.cloudFind'), t('saves.cloudFindSure'), () => {
+    void (async () => {
+      note.className = 'small'
+      note.textContent = t('saves.cloudLoading')
+      const found = await cloud.find(input.value)
+      if (!found.ok) {
+        note.className = 'small hot-text'
+        note.textContent = found.reason
+        return
+      }
+      let saves: Awaited<ReturnType<typeof readGarages>>
+      try {
+        // Someone else's data until every slot's code passes decodeSaveCode.
+        saves = await readGarages(found.backup)
+      } catch (err) {
+        note.className = 'small hot-text'
+        note.textContent = errorText(err)
+        return
+      }
+      garage.stop()
+      let ok = true
+      for (let i = 0; i < saves.length; i++) {
+        const save = saves[i]
+        if (save) ok = (await writeSlot((i + 1) as SlotNo, save)) && ok
+      }
+      if (!ok) {
+        note.className = 'small hot-text'
+        note.textContent = t('saves.cloudLoadFailed')
+        return
+      }
+      cloud.adopt(input.value, found.savedAt, found.backup)
+      location.reload()
+    })()
+  }, 'btn')
+  const findRow = el('div', 'btn-row')
+  findRow.append(find)
+  wrap.append(head, body, copyNote, el('p', 'small', t('saves.cloudFindLead')), label, input, findRow, note)
+  return wrap
+}
+
+export function savesPanel(garage: Garage, cloud: Cloud): HTMLElement {
   const box = el('section', 'panel saves')
   box.id = 'saves'
   box.append(el('h2', '', t('saves.title')), el('p', 'lead', t('saves.lead')))
@@ -300,9 +400,10 @@ export function savesPanel(garage: Garage): HTMLElement {
   loadRow.append(load, fromFile, fileInput)
 
   box.append(
-    list, statusLine, keptLine,
+    el('h3', 'saves-sub', t('saves.phoneTitle')), list, statusLine, keptLine,
     el('h3', 'saves-sub', t('saves.backupTitle')), el('p', 'small', t('saves.backupLead')), backupLine, backupRow, backupNote, code.wrap,
-    el('h3', 'saves-sub', t('saves.loadTitle')), el('p', 'small', tf('saves.loadLead', { n })), paste.wrap, loadRow, loadNote,
+    el('h4', 'saves-subsub', t('saves.loadTitle')), el('p', 'small', tf('saves.loadLead', { n })), paste.wrap, loadRow, loadNote,
+    cloudBlock(garage, cloud),
   )
   drawSlots()
   drawStatus(garage.status())
