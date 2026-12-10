@@ -113,7 +113,7 @@ export function startScreen(p: StartParts): HTMLElement {
   dot.setAttribute('aria-hidden', 'true')
   saves.append(dot)
   const c = p.cloud.state
-  const places = safePlaces(lastBackupAt(), c.on, c.on && !p.cloud.error)
+  const places = safePlaces(lastBackupAt(), c.on, c.on && !p.cloud.error && c.last > 0)
   dot.hidden = !started
   dot.classList.toggle('ok', places > 1)
   saves.setAttribute('aria-label', !started ? t('start.saves') : places > 1 ? tf('start.savesOk', { n: String(places) }) : t('start.savesWarn'))

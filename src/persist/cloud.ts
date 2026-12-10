@@ -49,7 +49,8 @@ export interface CloudOptions {
 export type CloudFind = { ok: true; backup: string; savedAt: number } | { ok: false; reason: string };
 
 export function cleanCloudCode(text: unknown): string | null {
-  const c = String(text ?? '').toUpperCase().replace(/[^0-9A-Z]/g, '');
+  // Text only: String() on an object with a bent toString threw and stopped the game at launch (red-team round, 9 Dec 2026).
+  const c = (typeof text === 'string' ? text : '').toUpperCase().replace(/[^0-9A-Z]/g, '');
   return c.length === 16 && [...c].every((ch) => ABC.includes(ch)) ? c : null;
 }
 
@@ -148,7 +149,11 @@ export class Cloud {
       } catch {
         raw = null;
       }
-      this.s = readCloudState(raw);
+      try {
+        this.s = readCloudState(raw);
+      } catch {
+        this.s = { code: null, on: false, last: 0, fp: '' };
+      }
     }
     return this.s;
   }

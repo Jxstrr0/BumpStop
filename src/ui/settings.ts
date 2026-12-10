@@ -94,7 +94,7 @@ export function settingsPanel(parts: SettingsParts): HTMLElement {
     const cloudOk = c.on && !cloud.error
     cloudRow.sub.textContent = c.on ? cloud.status() : t('menu.cloudOff')
     cloudRow.sub.className = cloudOk ? '' : 'warn'
-    const places = safePlaces(last, c.on, cloudOk)
+    const places = safePlaces(last, c.on, cloudOk && c.last > 0) // cloud counts once a copy has gone up
     badge.textContent = places > 1 ? tf('menu.safeIn', { n: String(places) }) : t('menu.onlyPhone')
     badge.className = `mbadge ${places > 1 ? 'ok' : 'warn'}`
   }
