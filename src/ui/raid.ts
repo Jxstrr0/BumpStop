@@ -79,6 +79,7 @@ import { endOf, fixJump, fixUseful, jumpTo } from './fixes'
 import { paceCheckBlock } from './paceCheck'
 import { BREAK_RATE, raidView } from './raidView'
 import { readFullPage, writeFullPage } from './fullPage'
+import { track } from '../analytics'
 
 const C0 = 273.15
 /** Clips shown per leg: about half a minute of highlight. */
@@ -1392,6 +1393,8 @@ export function raidPanel(store: BuildStore, saves?: RaidSaves, career?: RaidCar
     support.rel = 'noopener'
     show(head, el('p', 'readout-line', tf('raidUi.finalPlace', { pos: ordinal(pos), n: String(table.length), time: clock(mine) })), standingsTable(table, null), again, support)
     focusHead(head)
+    // src/analytics.ts: a raid run to its end (not when a saved one reopens on its results).
+    if (!restoring) track('raid_finished', { place: pos, field: table.length, career: inCareer })
   }
 
   // A new class or part on the build screen changes what the entry screen shows.

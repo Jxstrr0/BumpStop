@@ -10,6 +10,8 @@
  *   Words only or Off, and their volume (`src/audio/radio.ts`).
  * - Highlighter (8 December 2026): other highlighter colours, shown only to
  *   a Longlight Supporter (`src/ui/highlighter.ts`).
+ * - Play counts (11 December 2026): anonymous play counts On or Off, under
+ *   Help and about, hidden on itch (`src/analytics.ts`).
  *
  * The layout every Longlight game shares (Kelbo, 8 December 2026; each game
  * keeps its own look): a Saves card on top (On this phone, Backup code,
@@ -36,8 +38,11 @@ import type { Garage } from './garage'
 import { backupText, button, setSavesOpener, whenText, type SavesPart } from './saves'
 import { lastBackupAt } from '../persist/safety'
 import { readDev } from './devMode'
+import { playCountsPref, playCountsShown, setPlayCounts } from '../analytics'
 
 const SUPPORT_URL = 'https://longlight.games/support.html'
+/** The studio's privacy page, which says what Play counts sends (keep it true: src/analytics.ts). */
+const PRIVACY_URL = 'https://longlight.games/privacy.html'
 
 /** What Settings is built from: the open garage, its cloud copy, the Dev mode panel and the Help panel. */
 export interface SettingsParts {
@@ -260,6 +265,36 @@ export function settingsPanel(parts: SettingsParts): HTMLElement {
   })
   const passport = canOpenPassport() ? [pHead, pLead, pBtn, pNote] : []
 
+  // --- Play counts (src/analytics.ts): anonymous, no cookies; On by default, hidden on itch ---
+  const aBox = el('div', 'play-counts')
+  const aRow = el('div', 'btn-row chip-row')
+  aRow.setAttribute('role', 'group')
+  aRow.setAttribute('aria-label', t('playCounts.title'))
+  const aButtons = ([true, false] as const).map((on) => {
+    const b = el('button', 'btn chip-btn', t(on ? 'playCounts.on' : 'playCounts.off'))
+    b.type = 'button'
+    b.addEventListener('click', () => {
+      setPlayCounts(on)
+      showPlayCounts()
+    })
+    aRow.append(b)
+    return b
+  })
+  const aLead = el('p', 'small', `${t('playCounts.lead')} `)
+  const privacy = el('a', '', t('playCounts.privacy'))
+  privacy.href = PRIVACY_URL
+  privacy.target = '_blank'
+  privacy.rel = 'noopener'
+  aLead.append(privacy)
+  aBox.append(el('h3', '', t('playCounts.title')), aRow, aLead)
+  function showPlayCounts(): void {
+    aBox.hidden = !playCountsShown()
+    const on = playCountsPref() !== 'off'
+    aButtons[0]!.setAttribute('aria-pressed', String(on))
+    aButtons[1]!.setAttribute('aria-pressed', String(!on))
+  }
+  showPlayCounts()
+
   // Help: the lessons and glossary stay their own panel on the More tab.
   const toHelp = button(t('menu.toHelp'), 'btn')
   toHelp.addEventListener('click', () => reveal(parts.help, { behavior: 'smooth', block: 'start' }))
@@ -272,7 +307,7 @@ export function settingsPanel(parts: SettingsParts): HTMLElement {
     },
     display: () => tf('menu.displaySum', { choice: t(`graphics.${graphicsChoice()}` as StringKey), tier: t(`graphics.${currentTier()}` as StringKey) }),
     game: () => `${t(`menu.offline.${offlineState()}` as StringKey)} · ${readDev().on ? t('menu.devOn') : t('menu.devOff')}`,
-    help: () => t('menu.helpSum'),
+    help: () => (playCountsShown() && playCountsPref() === 'off' ? `${t('menu.helpSum')} · ${t('menu.playOff')}` : t('menu.helpSum')),
   }
   type FoldId = keyof typeof sums
   const summaries: Partial<Record<FoldId, HTMLElement>> = {}
@@ -304,7 +339,7 @@ export function settingsPanel(parts: SettingsParts): HTMLElement {
     fold('sound', t('menu.sound'), [rHead, rLead, rRow, rNote, volLabel]),
     fold('display', t('menu.display'), [gHead, gLead, row, now, reloadNote, tiers, hBox]),
     fold('game', t('menu.game'), [oHead, oLine, parts.dev]),
-    fold('help', t('menu.helpAbout'), [toHelp, ...passport, cHead, credits, supporterLine(true)]),
+    fold('help', t('menu.helpAbout'), [toHelp, ...passport, aBox, cHead, credits, supporterLine(true)]),
   ]
   // One fold open at a time (toggle doesn't bubble, so listen on the way down).
   box.addEventListener('toggle', (e) => {

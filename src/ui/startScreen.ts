@@ -14,6 +14,7 @@
  * Saves, Settings and Help open their parts of the More tab. Keep new start
  * screen buttons in the extras, never in the shared row.
  */
+import { track } from '../analytics'
 import { CLASSES, type ClassId } from '../data/classes'
 import { t, tf, type StringKey } from '../data/strings'
 import type { Cloud } from '../persist/cloud'
@@ -83,18 +84,19 @@ export function startScreen(p: StartParts): HTMLElement {
     box.hidden = true
     document.documentElement.classList.remove('on-start')
   }
-  const go = (id: TabId, then?: () => void) => () => {
+  // The big button: Continue (back to the last tab) once there's anything in the garage, else Start on the career.
+  const started = hasProgress(p.garage.current())
+  const go = (id: TabId, then?: () => void, how?: string) => () => {
     close()
+    // src/analytics.ts: past the start screen, which way, and whether the garage was fresh.
+    track('game_started', { how: how ?? id, first: !started })
     p.show(id)
     then?.()
   }
-
-  // The big button: Continue (back to the last tab) once there's anything in the garage, else Start on the career.
-  const started = hasProgress(p.garage.current())
   const main = el('button', 'btn start-main')
   main.type = 'button'
   main.append(el('strong', '', t(started ? 'start.continue' : 'start.start')), el('small', '', started ? whereLine(p.garage) : t('start.startSub')))
-  main.addEventListener('click', go(started ? readTab() : 'career'))
+  main.addEventListener('click', go(started ? readTab() : 'career', undefined, started ? 'continue' : 'new'))
 
   // This game's extras: its other areas.
   const extras = el('div', 'start-extras')
@@ -117,11 +119,11 @@ export function startScreen(p: StartParts): HTMLElement {
   dot.hidden = !started
   dot.classList.toggle('ok', places > 1)
   saves.setAttribute('aria-label', !started ? t('start.saves') : places > 1 ? tf('start.savesOk', { n: String(places) }) : t('start.savesWarn'))
-  saves.addEventListener('click', go('more', () => openSaves('phone')))
+  saves.addEventListener('click', go('more', () => openSaves('phone'), 'saves'))
   const settings = sharedButton('settings', 'start.settings')
-  settings.addEventListener('click', go('more', () => reveal(p.settings, { behavior: 'auto', block: 'start' })))
+  settings.addEventListener('click', go('more', () => reveal(p.settings, { behavior: 'auto', block: 'start' }), 'settings'))
   const help = sharedButton('help', 'start.help')
-  help.addEventListener('click', go('more', () => reveal(p.help, { behavior: 'auto', block: 'start' })))
+  help.addEventListener('click', go('more', () => reveal(p.help, { behavior: 'auto', block: 'start' }), 'help'))
   shared.append(saves, settings, help)
 
   const foot = el('footer', 'start-foot')

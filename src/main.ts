@@ -14,6 +14,7 @@ import '@fontsource/big-shoulders/latin-800.css'
 import '@fontsource/overpass-mono/latin-400.css'
 import '@fontsource/overpass-mono/latin-600.css'
 import './style.css'
+import { startPlayCounts, track } from './analytics'
 import type { ClassId } from './data/classes'
 import { t } from './data/strings'
 import { buildPanel } from './ui/buildScreen'
@@ -41,6 +42,8 @@ import { shopPanel } from './ui/shop'
 import { makeTabs } from './ui/tabs'
 
 const loading = bindLoadingScreen()
+// Anonymous play counts (src/analytics.ts): only from bumpstop.longlight.games, never on itch, off when switched off.
+startPlayCounts()
 // Longlight Supporter perks (persist/supporter.ts): this phone's saved answer now, a fresh one when the service replies.
 applyHighlighter()
 void checkSupporter()
@@ -179,6 +182,8 @@ async function boot(): Promise<void> {
     loading.progress(0.6)
     gameScreen(app, garage)
     loading.done()
+    // src/analytics.ts: the start screen is up, and how long the load took.
+    track('game_ready', { load_s: Math.round(performance.now() / 100) / 10 })
     warmUp3d(garage.store.cls())
     // Offline play (plan PR 12): a new version waits for the player, and the garage saves before it swaps in.
     startOffline(() => garage.flush())

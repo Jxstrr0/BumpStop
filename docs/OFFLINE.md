@@ -27,7 +27,10 @@ cabin, out on the lake ice.
   network. Saves are never touched.
 - The settings panel says whether this copy works offline: yes, getting
   ready (open once more), or not on this browser (private mode, say).
-- The visit counter (Cloudflare Web Analytics) is never cached or touched.
+- The visit counter (Cloudflare Web Analytics) is never cached or touched,
+  and neither are the play counts' notes to PostHog (`src/analytics.ts`):
+  the worker only answers GETs for the game's own files, so a POST goes
+  straight to the network.
 
 Adapted from Laminar's offline worker.
 

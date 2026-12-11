@@ -26,6 +26,8 @@ const COUNTER_REPORT = 'https://cloudflareinsights.com'
 const CLOUD = 'https://saves.longlight.games/v1/bumpstop/'
 /** The Longlight Supporter check (src/persist/supporter.ts): the account service answers yes or no, nothing else. */
 const SUPPORTER = 'https://account.longlight.games/api/me'
+/** Anonymous play counts (src/analytics.ts): PostHog's cookieless note intake, only from the live address. */
+const PLAY_COUNTS = 'https://us.i.posthog.com'
 
 /** The sha256 fingerprint of each inline script in the page, in the form the policy wants. */
 export function inlineScriptHashes(html: string): string[] {
@@ -50,9 +52,9 @@ export function pagePolicy(html: string): string {
     "img-src 'self' data: blob:",
     "font-src 'self' data:",
     "media-src 'self' blob:",
-    // The game fetches only its own files, cloud backup its copy from the saves Worker, and the Supporter check its yes or no;
-    // blob: and data: are the 3D kit reading its own textures.
-    `connect-src 'self' blob: data: ${COUNTER_REPORT} ${CLOUD} ${SUPPORTER}`,
+    // The game fetches only its own files, cloud backup its copy from the saves Worker, the Supporter check its yes or no,
+    // and play counts post their anonymous notes; blob: and data: are the 3D kit reading its own textures.
+    `connect-src 'self' blob: data: ${COUNTER_REPORT} ${CLOUD} ${SUPPORTER} ${PLAY_COUNTS}`,
     "worker-src 'self'",
     "manifest-src 'self'",
     "object-src 'none'",

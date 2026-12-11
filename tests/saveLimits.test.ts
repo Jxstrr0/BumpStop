@@ -133,6 +133,9 @@ describe('the page policy', () => {
     expect(policy).toContain('https://cloudflareinsights.com')
     expect(policy).toContain(' https://saves.longlight.games/v1/bumpstop/')
     expect(policy).toContain(' https://account.longlight.games/api/me')
+    // Play counts (src/analytics.ts) may only post, so PostHog is on connect-src and nowhere else.
+    expect(policy).toMatch(/connect-src [^;]* https:\/\/us\.i\.posthog\.com(;|$)/)
+    expect(policy.match(/posthog/g)).toHaveLength(1)
     expect(policy).not.toContain("'unsafe-eval'")
     expect(policy).toContain("object-src 'none'")
   })

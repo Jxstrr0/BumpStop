@@ -619,6 +619,9 @@ input[type='range'] {
   text-decoration: underline;
 }
 
+/* Play counts' Privacy link (Settings › Help and about): padded out to a thumb-sized target. */
+.play-counts .small a { display: inline-block; padding: 12px 6px; margin: -12px -2px; color: var(--accent-text); }
+
 /* ── A bit of life (polish pack, 1 December 2026) ──
    Buttons give a little under the thumb; a tab fades in when it opens; a
    raid's results come in place by place. All of it stops for anyone who asks
