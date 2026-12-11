@@ -50,10 +50,11 @@ then send it into a multi-day raid where damage stacks from stage to stage.
   own chunk. UI is plain DOM and CSS. No framework. Copied from Mainline.
 - Vitest for the sim. ESLint plus `tsc`.
 - Hosting: GitHub Pages from Actions.
-- No backend, accounts, ads or API keys. No analytics except the cookieless
+- No backend, accounts, ads or API keys. Analytics: the cookieless
   Cloudflare Web Analytics beacon at the end of `index.html`, which counts
-  visits and load speed like every Longlight game. It shares Scrapline's Web
-  Analytics site; visits are told apart by address.
+  visits and load speed like every Longlight game (it shares Scrapline's Web
+  Analytics site; visits are told apart by address), and the anonymous play
+  counts below (`src/analytics.ts`). Nothing else.
 - The built page carries a Content-Security-Policy (1.43.5.0, adapted from
   Hull Down): `src/pwa/pagePolicy.ts` writes it into `dist/index.html` in the
   build, before the offline copy is hashed. The browser refuses anything not
@@ -71,6 +72,7 @@ src/render/   three.js scenes            (PR 5)
 src/ui/       DOM screens, traces, the report
 src/audio/    engine voice and hits      (PR 6)
 src/persist/  saves, save code, safety   (PR 8)
+src/analytics.ts  anonymous play counts   (1.48.0.0)
 scripts/      bundle check, release title, harnesses
 tests/        Vitest tests
 docs/         the plan, NAMES.md, STATUS.md
@@ -136,6 +138,23 @@ One start screen layout in every Longlight game, each keeping its own look, open
 extras (Build, Test, Raid), then the row every game shares, **Saves** (a dot from `safePlaces`, the
 Settings Saves card's count), **Settings** and **Help**, in that order, and the studio foot. Keep new
 start-screen buttons in the extras, never in the shared row.
+
+## Anonymous play counts (1.48.0.0, Kelbo, 11 December 2026)
+
+`src/analytics.ts` (adapted from Prairie Engine Works `src/app/analytics.js`) sends short notes to
+PostHog in its cookieless mode (nothing stored on the phone, no id, IP thrown away, no person
+profiles; no SDK and no package: the file builds each POST to `https://us.i.posthog.com/i/v0/e/`
+itself, a beacon when the page is put away): `$pageview`, `game_ready {load_s}` (`boot`,
+`src/main.ts`), `game_started {how, first}` (leaving the start screen, `go` in
+`src/ui/startScreen.ts`), `raid_finished {place, field, career}` (`finalScreen` in `src/ui/raid.ts`,
+not when a saved raid reopens), `support_tapped {from}` and `$pageleave`, each with the version,
+seconds played and the device facts. `clean` lets through numbers, true or false and short plain
+words only: never send a save, a save, cloud or build code, a name or anything typed, and never add
+an id. Sent only from `bumpstop.longlight.games`; off on itch.io (`onItch`), off on any other address
+(local, previews) and when More › Settings › Help and about › **Play counts** is Off
+(`bumpstop.analytics`, "off" only, this phone's own key: never in a save, a code or the cloud copy).
+No screen recordings or autocapture. A new note or a new fact on one needs the studio's privacy page
+(`privacy.html` in `Jxstrr0/Kelbo.Website`) kept true. The numbers live in PostHog, never in this repo.
 
 ## Storage (from plan PR 8)
 
