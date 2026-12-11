@@ -1,6 +1,6 @@
 # Longlight Interactive: studio catalogue
 
-> **Snapshot: 7 November 2026**, tables refreshed 16 November (Hull Down, Funded, Burn Rate and Laminar added; Escapement retired); Mainline added 25 November; The Whip retired 25 November; Bump Stop added 25 November; Crumple added 26 November (its world moved to Varenia the same day); Outwash retired 26 November; Mainline retired 27 November; Bump Stop listed on the site 27 November; Crumple retired 28 November; Prairie Proof Works added hidden 28 November; Wrecker's names reserved 29 November; Wrecker built and added hidden 30 November; Wrecker and Laminar retired 2 December; On the Record added hidden 4 December and listed on the site the same day; Late Checkout added hidden 5 December. One reference file for every Longlight game. Late Checkout listed on the site 5 December; Prairie Proof Works retired 7 December.
+> **Snapshot: 7 November 2026**, tables refreshed 16 November (Hull Down, Funded, Burn Rate and Laminar added; Escapement retired); Mainline added 25 November; The Whip retired 25 November; Bump Stop added 25 November; Crumple added 26 November (its world moved to Varenia the same day); Outwash retired 26 November; Mainline retired 27 November; Bump Stop listed on the site 27 November; Crumple retired 28 November; Prairie Proof Works added hidden 28 November; Wrecker's names reserved 29 November; Wrecker built and added hidden 30 November; Wrecker and Laminar retired 2 December; On the Record added hidden 4 December and listed on the site the same day; Late Checkout added hidden 5 December. One reference file for every Longlight game. Late Checkout listed on the site 5 December; Prairie Proof Works retired 7 December. **Refreshed 11 December 2026**: the three-level lineup, the shared studio services, the Passport bridges for Hull Down and Frontier Lab, sections 4, 5 and 6 and each profile's status line.
 > The same file is dropped into each game repo. Versions and details drift;
 > when something matters, check the live repo. A game's own `CLAUDE.md` always
 > wins over this file inside that game's repo.
@@ -9,14 +9,15 @@
 > `projects.json` and leaves out Kelbo's private and parked repos. Ask Kelbo
 > about those.
 >
-> **Nine games are listed on the site** (5 December 2026): On the Record
-> (the home spotlight), Prairie Engine Works, Scrapline, Funded, Season
-> Ticket, Bump Stop, Burn Rate, Lombard and Late Checkout (added and listed
-> 5 December; its card and a small home-page card say "GF's pick").
-> Two more carry `"hidden": true` in `projects.json`: Frontier Lab (hidden on
-> 15 November, when Burn Rate took its place) and
-> the newer game Hull Down, hidden until Kelbo says to show it. A hidden game has no card, no game page and no devlog or
-> release lines; its repo and live game stay up, and everything in this file
+> **The lineup (Kelbo, 8 December 2026; checked 11 December).** Eight games
+> are on the Games page for everyone, in this order: On the Record (the home
+> spotlight, as the first `featured` game), Prairie Engine Works, Season
+> Ticket, Lombard, Bump Stop, Scrapline, Funded and Late Checkout. Three are
+> Level 2 (`"supporters": true` in `projects.json`): Hull Down, Burn Rate and
+> Frontier Lab. They are off every public list but shown to Supporters on the
+> Workbench, and keep their game page and Passport stamp. No game is hidden
+> (`"hidden": true` takes a project off the site everywhere). A game's repo
+> and live game stay up whatever its level, and everything in this file
 > still applies to it.
 >
 > **Escapement is retired.** Kelbo deleted its repo on 16 November 2026 and
@@ -93,7 +94,7 @@ on its own subdomain of **longlight.games** (November 2026; the old
 | Scrapline | [Jxstrr0/Scrapline](https://github.com/Jxstrr0/Scrapline) | https://scrapline.longlight.games/ | Listed |
 | Season Ticket | [Jxstrr0/SeasonTicket](https://github.com/Jxstrr0/SeasonTicket) | https://seasonticket.longlight.games/ | Listed |
 | Funded | [Jxstrr0/Funded](https://github.com/Jxstrr0/Funded) | https://funded.longlight.games/ | Listed |
-| Burn Rate | [Jxstrr0/BurnRate](https://github.com/Jxstrr0/BurnRate) | https://burnrate.longlight.games/ | Listed |
+| Burn Rate | [Jxstrr0/BurnRate](https://github.com/Jxstrr0/BurnRate) | https://burnrate.longlight.games/ | Hidden |
 | Bump Stop | [Jxstrr0/BumpStop](https://github.com/Jxstrr0/BumpStop) | https://bumpstop.longlight.games/ | Listed |
 | Frontier Lab | [Jxstrr0/FrontierLab](https://github.com/Jxstrr0/FrontierLab) | https://frontierlab.longlight.games/ | Hidden |
 | Hull Down | [Jxstrr0/hull-down](https://github.com/Jxstrr0/hull-down) | https://hulldown.longlight.games/ | Hidden |
@@ -170,11 +171,22 @@ choice, not a rule.
   `navigator.storage.persist()`, and a reminder after 14 days without a backup.
 - **Players' save codes are their personal data**: decode them locally only,
   never send them anywhere, never commit them.
-- **No backend, accounts, analytics, ads or API keys** in any game. The one
-  exception is Late Checkout's cloud backup (a small Cloudflare Worker that
-  keeps a copy of the save under a private 16-character cloud code). Since
-  1.30 it is opt-in: off for new players, switched on in Settings; saves that
-  already had a cloud code keep backing up.
+- **No ads, no secrets in a repo, and only the studio's shared services.**
+  Since December 2026 the games share a few small studio services instead of
+  each running its own (their code is in the studio site's repo,
+  Kelbo.Website, under `.github/worker/`):
+  - **Cloud backup:** the shared saves Worker at `saves.longlight.games`
+    keeps an opt-in copy of a player's save code for ten games. Late
+    Checkout still uses its own older Worker (`cloud/worker.js`) until its
+    move is planned and done.
+  - **Longlight account and Supporter:** sign-in lives at
+    `account.longlight.games`; a game only asks it `/api/me` to unlock
+    Supporter extras.
+  - **Play counts and visits:** cookieless PostHog play counts in every game,
+    and Cloudflare Web Analytics. Each game's page security policy lists
+    exactly the addresses it talks to.
+  Never add another backend, tracker or API key to a game without Kelbo's
+  say-so.
 
 ---
 
@@ -195,14 +207,14 @@ cost nothing, keep old copies apart, and let a game move again safely.
 
 | Game | localStorage | Caches | Save code |
 | --- | --- | --- | --- |
-| Studio site | `kelbo.*` | `longlight-*` (now `longlight-3`) | none |
+| Studio site | `kelbo.*` | `longlight-*` (now `longlight-5`) | none |
 | Prairie Engine Works | `pew2-save`, `pew2-slot1..3`, `pew2-legacy` | `pew-` | `PEW1:` (old `PEW2:` still loads; next is `PEW3:`) |
 | Lombard | `lombard.*` (settings) + IndexedDB database `lombard` (careers) | none (no service worker yet; use `lombard-` when one is added) | `LMB1.` (dots, not a colon: `LMB1.<data>.<checksum>`) |
 | Scrapline | `scr-save`, `scr-slot1..3` | `scr-` | `SCR1:` (next `SCR2:`) |
 | Season Ticket | `seasonticket.*` | build-time service worker | `ST1:` |
 | Frontier Lab | `frontierlab.*` + IndexedDB `frontierlab` | content-hash name | `FL<schema>:` |
 | Hull Down | `hulldown.*` + IndexedDB `hulldown` | `hulldown-` | `HD1:` |
-| Funded | `funded.*` (`funded.run.v1`, `funded.meta.v1`, `funded.audio.v1`) | none (no service worker) | none |
+| Funded | `funded.*` (`funded.run.v1`, `funded.meta.v1`, `funded.audio.v1`) | none (no service worker) | `FND1:` |
 | Burn Rate | `brn-settings`, `brn-save`, `brn-slot1..3` | `brn-` | `BRN1:` |
 | Bump Stop | `bumpstop.*` + IndexedDB `bumpstop` | `bumpstop-` | `BMP1:` (truck builds `BMPT1:`; backup file `bump-stop-backup-YYYY-MM-DD.txt`; ghosts `BMPG1:`) |
 | On the Record | `otr.*` + IndexedDB `otr` (reserved) | `otr-` (reserved; no service worker yet) | `OTR1:` (backup file `on-the-record-backup-YYYY-MM-DD.txt`) |
@@ -217,24 +229,25 @@ cost nothing, keep old copies apart, and let a game move again safely.
 
 ## 6. The games at a glance
 
-Status and version are what the live studio site showed on 16 November 2026
-(the deploy fills versions from each game's newest GitHub Release). Order is
-Kelbo's own ranking, listed games first. **Hidden** marks the games off the
-site (`"hidden": true`); they are still live at their own addresses.
+Status is the label in the studio site's `projects.json`; version is each
+game's newest GitHub Release on 11 December 2026 (the deploy fills versions
+from those releases). Order is Kelbo's own ranking from `projects.json`.
+**Level 2** marks the Supporter games on the Workbench; they are still live at
+their own addresses.
 
 | Game | Status | Version | Genre | Setting | Screen | Stack |
 | --- | --- | --- | --- | --- | --- | --- |
-| Prairie Engine Works | Released | 1.76.135.4 | Engine builder, dyno, ten race events, race-team career | Prairie engine shop (Saskatoon) | Phone, both ways; desktop layout | Classic JS + `build.js`, three r128 (CDN) |
-| Scrapline | Polishing | 0.1.68.1 | Combat-robot builder, arena fights, career | Velmark and the Haldis | Portrait (side by side in landscape) | Classic JS + `build.js` (PEW stack), three r128 |
-| Season Ticket | Released | 1.2.4.0 | Football club owner/GM with live tactics | Valmere, a fictional northern republic | **Landscape** | TypeScript, Vite, three 0.186 |
-| Funded | Polishing | 0.9.0.4 | Prop-firm trading roguelike: five-day evals, three desks, edge cards | A trading firm's desk (fictional tickers) | Portrait 9:16 frame | Plain ES modules, no build; Blender-rendered backdrops |
-| Lombard | Polishing | 1.4.6.1 | First-person pawn shop sim: inspect, appraise, haggle; a crime layer | Mostograd, a 2010s Russian river city | Portrait first | TypeScript, Vite, three 0.187 (npm) |
-| Burn Rate | Released | 1.6.1.1 | Solid rocket motor design: design, predict, static fire, incident report | Aqsor Range (Site 41), a steppe salt flat, 2030s | Portrait first | Classic JS + `build.js` (PEW stack), three vendored in `lib/` |
-| Bump Stop | Released | 1.20.0.0 | Rally-raid truck builder: build, break it on the test track, read the trace, tune, then multi-day raids with damage that carries over | Birchland, a made-up English-flavoured northern country of forest, lakes and tundra (1985–2025; money in cr.) | Portrait first | TypeScript, Vite, three 0.187 (npm) |
-| Frontier Lab | Polishing, **hidden** | 0.1.64.2 | AI-lab tycoon (fork of Vault Street) | Real cities on procedural maps | Portrait | TypeScript, Preact, 2D canvas/SVG |
-| Hull Down | Prototype, **hidden** | 1.8.5.2 | Tank design bureau: design to a weight limit, trial, after-action report | Tarnovia, 1980s to today | Portrait first | TypeScript, Vite; 2D office, three (npm) for trials |
-| On the Record | Released | 1.0.0.0 | Courtroom career: hand-written cases from intake to verdict, action-point trials on an issues board, a win/loss record that is the career | Northmark, a fictional Canadian-style province; capital Carrow on the Sallow River; the present day ($) | Portrait first | TypeScript, Vite, three 0.187 (npm) |
-| Late Checkout | Polishing | 0.7.6.0 | Tap-to-queue hotel time management: room guests, haul bags, answer requests, turn rooms; every shift generated from rules | The Tamarack Coast, five fictional hotels from a roadside motel to a grand hotel ($) | Portrait | Plain HTML, canvas and SVG, ES modules, no build |
+| On the Record | Released | 1.8.0.0 | Courtroom career: hand-written cases from intake to verdict, action-point trials on an issues board, a win/loss record that is the career | Northmark, a fictional Canadian-style province; capital Carrow on the Sallow River; the present day ($) | Portrait first | TypeScript, Vite, three 0.187 (npm) |
+| Prairie Engine Works | Released | 1.76.171.1 | Engine builder, dyno, ten race events, race-team career | Prairie engine shop (Saskatoon) | Phone, both ways; desktop layout | Classic JS + `build.js`, three r128 (CDN) |
+| Season Ticket | Released | 1.14.0.0 | Football club owner/GM with live tactics | Valmere, a fictional northern republic | **Landscape** | TypeScript, Vite, three 0.186 |
+| Lombard | Polishing | 1.10.0.0 | First-person pawn shop sim: inspect, appraise, haggle; a crime layer | Mostograd, a 2010s Russian river city | Portrait first | TypeScript, Vite, three 0.187 (npm) |
+| Bump Stop | Released | 1.48.0.0 | Rally-raid truck builder: build, break it on the test track, read the trace, tune, then multi-day raids with damage that carries over | Birchland, a made-up English-flavoured northern country of forest, lakes and tundra (1985–2025; money in cr.) | Portrait first | TypeScript, Vite, three 0.187 (npm) |
+| Scrapline | Polishing | 0.1.77.0 | Combat-robot builder, arena fights, career | Velmark and the Haldis | Portrait (side by side in landscape) | Classic JS + `build.js` (PEW stack), three r128 |
+| Funded | Polishing | 0.14.0.0 | Prop-firm trading roguelike: five-day evals, three desks, edge cards | A trading firm's desk (fictional tickers) | Portrait 9:16 frame | Plain ES modules, no build; Blender-rendered backdrops |
+| Late Checkout | Polishing | 1.46.0.0 | Tap-to-queue hotel time management: room guests, haul bags, answer requests, turn rooms; every shift generated from rules | The Tamarack Coast, five fictional hotels from a roadside motel to a grand hotel ($) | Portrait | Plain HTML, canvas and SVG, ES modules, no build |
+| Hull Down | Prototype, **Level 2** | 1.13.0.0 | Tank design bureau: design to a weight limit, trial, after-action report | Tarnovia, 1980s to today | Portrait first | TypeScript, Vite; 2D office, three (npm) for trials |
+| Burn Rate | Released, **Level 2** | 1.7.6.0 | Solid rocket motor design: design, predict, static fire, incident report | Aqsor Range (Site 41), a steppe salt flat, 2030s | Portrait first | Classic JS + `build.js` (PEW stack), three vendored in `lib/` |
+| Frontier Lab | Polishing, **Level 2** | 0.1.70.0 | AI-lab tycoon (fork of Vault Street) | Real cities on procedural maps | Portrait | TypeScript, Preact, 2D canvas/SVG |
 
 Studio site trading projects (not games): Pre-market brief, AI Trading Journal,
 Agent Fleet.
@@ -248,7 +261,7 @@ are as of this snapshot.
 
 ### Prairie Engine Works (repo `350Chev`)
 
-- **Status:** Released. 1.76.78.0 (`const VERSION` in `src/app/state.js`; the CLAUDE.md header lags behind).
+- **Status:** Released, second in the order (it was the home spotlight from 8 December until that evening's lineup). 1.76.171.1 on 11 December 2026 (`const VERSION` in `src/app/state.js`; the CLAUDE.md header lags behind).
 - **Pitch:** a physics engine builder. Pick a layout, choose every part down to the rod bolts, put it on the dyno, race it, or run a shop that supplies race teams a season at a time.
 - **Loop:** 19 layouts, 56 part tables (268 options), 96 base engines. Dyno, endurance and over-rev tests. Ten event types: drag, bracket, pull, salt flats, bog, boat, road course, hill climb, oval, 24-hour. Career: supply race teams for 8-round seasons across 27 series, with certification, R&D, crew, sponsors, 3 rival shops and Legacy prestige. A test-cell sandbox.
 - **Setting and tone:** a prairie engine shop around Saskatoon ("Section Line Dragway · Saskatoon"). The real Pikes Peak and Bonneville appear. Money in `$` (en-CA). Hands-on gearhead.
@@ -289,7 +302,7 @@ are as of this snapshot.
 
 ### Lombard
 
-- **Status:** released **1.0.0.0 on 6 November 2026** (`VERSION` file; `package.json` stays at 0.1.0). The studio site still shows "In development" 0.1.1.0. Roadmap M0–M6 are done. Save `STATE_VERSION` is 9.
+- **Status:** "Polishing" on the site, for everyone; 1.10.0.0 on 11 December 2026 (`VERSION` file; `package.json` stays at 0.1.0). 1.0.0.0 shipped on 6 November 2026 with roadmap M0–M6 done.
 - **Pitch:** a first-person pawn shop sim. Stand at the counter of a canal-side *lombard*, inspect what people bring in, work out what it's worth and whether they're lying, then haggle.
 - **Loop:**
   - Customers: 8 sellers a day, each with an item and a story. Some are walk-ins built from templates; 40 are authored regulars.
@@ -371,7 +384,7 @@ are as of this snapshot.
 
 ### Scrapline
 
-- **Status:** the site shows "In development" 0.1.12.0; the repo is at 0.1.15.2 (`const VERSION` in `src/app/state.js`). All 10 plan PRs are done. There are no GitHub Releases, so the site lags.
+- **Status:** "Polishing" on the site, for everyone; 0.1.77.0 on 11 December 2026 (`const VERSION` in `src/app/state.js`; GitHub Releases now feed the site). All 10 plan PRs are done.
 - **Pitch:** build combat robots in a Haldis workshop and fight them in the arena.
 - **Loop:**
   - Five weight classes: Ant 150 g, Beetle 1.5 kg, Hobby 5.5 kg, Feather 14 kg, Heavy 110 kg.
@@ -418,7 +431,7 @@ are as of this snapshot.
 
 ### Season Ticket
 
-- **Status:** Released. 1.0 launched 2026-10-19; now 1.1.2.0 (`src/data/meta/version.json`).
+- **Status:** Released, for everyone. 1.0 launched 2026-10-19; 1.14.0.0 on 11 December 2026 (`src/data/meta/version.json`).
 - **Pitch:** a football club owner/GM sim with a live match engine whose tactics you change mid-game.
 - **Loop:**
   - Matches: a spatial 22-player engine, with three match-day modes (full control, game plan and big calls, coach).
@@ -470,7 +483,7 @@ are as of this snapshot.
 
 ### Frontier Lab
 
-- **Status:** the site shows "In development" 0.1.63.0 (`gameVersion` in `package.json`); save schema 39. Live, with post-launch fixes.
+- **Status:** "Polishing", Level 2 (Supporters, on the Workbench) since 8 December 2026; 0.1.70.0 on 11 December 2026 (`gameVersion` in `package.json`), when its Passport bridge went on.
 - **Lineage:** a fork of Vault Street (a bank tycoon), which was itself a system-for-system remake of the mobile tycoon *Coffee Inc 2*. The upstream remote is read-only. Vault Street save codes are rejected.
 - **Pitch:** found an AI lab and grow it into a global company.
 - **Loop:**
@@ -519,7 +532,7 @@ are as of this snapshot.
 
 ### Hull Down (repo `hull-down`)
 
-- **Status:** the site's label is "Prototype", hidden on the studio site. Plan of record `docs/HULL-DOWN-PLAN.md` (staged PRs in section 14); progress in `docs/STATUS.md`.
+- **Status:** the site's label is "Prototype", Level 2 (Supporters, on the Workbench) since 8 December 2026; 1.13.0.0 on 11 December 2026, when its Passport bridge went on. Plan of record `docs/HULL-DOWN-PLAN.md` (staged PRs in section 14); progress in `docs/STATUS.md`.
 - **Pitch:** run a state tank design bureau. Design a tank against a weight limit, watch it at trial, read the after-action report, fix it. An engineering game about trade-offs.
 - **Setting and tone:** Tarnovia, from the 1980s to today. No real countries, wars, vehicles, companies or insignia; no gore, crew are status icons. Generic engineering terms are fine.
 - **Look:** a drawing office. Paper `#e9ece6`, grid `#c9d0c8`, ink `#1f3558`, pencil red `#b23a2e`, stamp green `#3d6b4f`; "blueprint" is the dark option (`#12305a`). Archivo Narrow, Archivo and Spline Sans Mono, self-hosted. The protection map never relies on colour alone.
@@ -529,7 +542,7 @@ are as of this snapshot.
 
 ### Funded
 
-- **Status:** listed on the site since 12 November 2026, "Polishing". The design spec is `docs/HANDOFF.md`; progress is in the repo's `CLAUDE.md`.
+- **Status:** listed on the site since 12 November 2026, "Polishing", for everyone; 0.14.0.0 on 11 December 2026. Save code `FND1:`. The design spec is `docs/HANDOFF.md`; progress is in the repo's `CLAUDE.md`.
 - **Pitch:** a prop-firm trading game. The firm gives you an account and five days: hit the target without breaking the daily loss limit or the drawdown floor. Pass to climb from the stock desk to futures, then options.
 - **Loop:** a roguelike career. Pick 1 of 3 edge cards after each day survived, optional mandates (handicaps) for more Reputation, a perk shop between careers; a firing sends the next career back to the first desk.
 - **Setting and tone:** a trading firm's desk that changes with the career (back row, mid-floor, window seat, the cardboard box). Fictional tickers only.
@@ -539,7 +552,7 @@ are as of this snapshot.
 
 ### Burn Rate (repo `BurnRate`)
 
-- **Status:** listed on the site since 15 November 2026 (it took Frontier Lab's place), "Released". The plan is `docs/BURN-RATE-PLAN.md`; progress in `docs/PROGRESS.md`.
+- **Status:** "Released", Level 2 (Supporters, on the Workbench) since 8 December 2026; 1.7.6.0 on 11 December 2026. It was listed from 15 November (when it took Frontier Lab's place). The plan is `docs/BURN-RATE-PLAN.md`; progress in `docs/PROGRESS.md`.
 - **Pitch:** a solid rocket motor design game. Clients bring a spec; you design a motor (grain, nozzle, case, igniter), the predictor draws the curve you expect, then you fire it for real and the real motor never quite matches.
 - **Setting and tone:** a two-person startup renting a stand at Aqsor Range, the old state programme's Site 41, on a steppe salt flat in the 2030s. Ruslan Abenov, the Range Safety Officer, signs the incident reports. **Propellants are stat blocks, never recipes**: fictional named grades with performance numbers only.
 - **Look:** "Faded state-range", light first: concrete greys, faded state green, stencil red, hazard amber; the startup's own controls in graphite and cobalt. Saira Semi Condensed, Saira Stencil One and Martian Mono, self-hosted. Measured traces red `#C8341E`, predicted blue `#1F5FA8`.
@@ -549,7 +562,7 @@ are as of this snapshot.
 
 ### Bump Stop (repo `BumpStop`)
 
-- **Status:** "Released", listed on the studio site since 27 November 2026 (added hidden 25 November). 1.0 shipped on 26 November with the whole of `docs/BUMP-STOP-PLAN.md` built; 1.20.0.0 on 27 November (`VERSION` file). `docs/STATUS.md` says where it stands.
+- **Status:** "Released", listed on the studio site since 27 November 2026 (added hidden 25 November). 1.0 shipped on 26 November with the whole of `docs/BUMP-STOP-PLAN.md` built; 1.48.0.0 on 11 December 2026 (`VERSION` file). `docs/STATUS.md` says where it stands.
 - **Pitch:** a rally-raid truck builder. Build the truck from about 12 part slots under the class weight and a budget, run it on the shop's rigs (shaker rig, washboard ladder, torture loop) until something lets go, read the trace, tune it, then enter multi-day raids where you call the pace and patch the truck at the bivouac each night. Three classes from day one: light 4x4, heavy truck, side-by-side. Damper heat and fade are the signature failure, shown as a trace. Design and watch only, no steering; nobody gets hurt.
 - **Setting and tone:** Birchland, a made-up northern country of boreal forest, lakes, eskers, muskeg and tundra, summer and winter raids, 1985 to 2025, with English-flavoured names (Kelbo's pick). Money is "cr." after the number. Places: Larchport (the capital), Great Larch Lake, Sawbuck (the garage's mill town), Gritstone, Ptarmigan Point. Raids (Kelbo, 26 November 2026): Cold Start 300, Frozen Knuckle, Washboard 800, Dust Supper, Polar Night Raid and the finale, the Whole Damn Country (the Blackfly Classic is free play only; the Gravel Pit Derby is out for now). Rival teams: the Ironwood Brothers, the Tundra Dogs, Goldpan Racing, Jackrabbit Sport. Sponsors: Two Pines Hardware, Loonlight Diner, Muskeg Tire Co., Hoarfrost Cola, Boreal Bolt & Nut, Ptarmigan Lard Oil. The full list is Bump Stop's `docs/NAMES.md`. Dusty, cold, hands-on and a bit funny. Fictional teams and parts makers; real suspension terms.
 - **Look:** "Roadbook": a rally roadbook's paper strips and tulip diagrams, birch-white paper, graphite ink, one fluorescent magenta highlighter (`#FF4FB2`); light first with a night-stage dark mode. Traces are cool blue, amber and red, always with a word. Big Shoulders and Overpass Mono.
@@ -559,7 +572,7 @@ are as of this snapshot.
 
 ### On the Record (repo `On-The-Record`)
 
-- **Status:** "Released" since version 1.0 on 6 December 2026 (Kelbo: "roll it into 1.0"); before that "In development" (added to `projects.json` hidden on 4 December 2026 and listed on the site the same day, first in the order and the home spotlight, Kelbo). Repo made 3 December 2026. Listed before 1.0, so `noindex` is gone and its `robots.txt` lets search engines in; the Longlight Passport bridge is on. Address `https://ontherecord.longlight.games/` (DNS line in longlight-assets). The plan is its `docs/HANDOFF.md`, progress `docs/STATUS.md`.
+- **Status:** "Released" since version 1.0 on 6 December 2026 (Kelbo: "roll it into 1.0"); before that "In development" (added to `projects.json` hidden on 4 December 2026 and listed on the site the same day, first in the order and the home spotlight, Kelbo; first and the spotlight again since 8 December). 1.8.0.0 on 11 December 2026. Repo made 3 December 2026. Listed before 1.0, so `noindex` is gone and its `robots.txt` lets search engines in; the Longlight Passport bridge is on. Address `https://ontherecord.longlight.games/` (DNS line in longlight-assets). The plan is its `docs/HANDOFF.md`, progress `docs/STATUS.md`.
 - **Pitch:** a courtroom career game and the studio's planned flagship. Pick Crown or defence, then work hand-written cases from intake to verdict: investigation (leads, prep days), pretrial (offers, a theory, one motion), then the trial in action-point rounds on an issues board, with objections, the record and closing picks. Your win/loss record is the career: junior to your own firm, then the bench. 76 cases planned (42 a career), judge alone early and juries from King's Bench, one appeal per lost case, the Court of Appeal and a firm phase at stage 4.
 - **Setting and tone:** Northmark, a fictional Canadian-style province (dollars, the present day): Carrow, the capital, on the Sallow River (Downtown, the Flats, Old Market, Calder Heights, Westbank, Ironbridge); towns Pellam, Greyhorn, Duckwater, Merrin. Grounded drama with dry wit; one story thread (Det. Sgt. Wendell Hask's methods) runs through the career. Names: the firm Ostrander Bell LLP (Celeste Amadi, Hugh Ostrander, Benedikt Ruiz); Crown Fiona Crake, Desmond Achterberg, Rafael Duquette; defence rivals Lorna Feist, Ines Haldane, Gideon Marr; judges Miriam Okafor, Theodore Lisle, Annette Bergeron, Justices Harold Venn, Sunita Rao, Colm Fairweather, Chief Justice Margaret Strathearn. The full lists are its `docs/bible/` (world, cast, writing guide) and `docs/continuity.md`.
 - **Look:** realistic 3D, modern glass, fixed cameras (baked with headless Blender, Lombard's pipeline; people from Microsoft Rocketbox and MakeHuman). Its interface uses the Longlight brand itself (Space Grotesk, the five colours, the official logo files), the one game that does. Voice lines (ElevenLabs) live on `assets.longlight.games/ontherecord/`, its only outside host (Kelbo, 3 December 2026).
@@ -569,13 +582,13 @@ are as of this snapshot.
 
 ### Late Checkout (repo `Late-Checkout`)
 
-- **Status:** "Polishing", listed on the site (added to `projects.json` and listed on 5 December 2026, last of the listed games, with a "GF's pick" label; the Passport bridge is on and the Release Writer writes its lines). All seven build stages of its `docs/design-doc.md` are in; the 50 campaign seeds are bot-checked and still want a play-check by hand. Address `https://latecheckout.longlight.games/` (DNS line in longlight-assets). Its card carries the label "GF's pick" (Kelbo, 5 December 2026).
+- **Status:** "Polishing", for everyone, last of the listed games; 1.46.0.0 on 11 December 2026 (added to `projects.json` and listed on 5 December 2026, with a "GF's pick" label; the Passport bridge is on and the Release Writer writes its lines). All seven build stages of its `docs/design-doc.md` are in; the 50 campaign seeds are bot-checked and still want a play-check by hand. Address `https://latecheckout.longlight.games/` (DNS line in longlight-assets). Its card carries the label "GF's pick" (Kelbo, 5 December 2026).
 - **Pitch:** a phone-first, tap-to-queue hotel time-management game. You play Maggie Hale, who cashes out of office life, buys the run-down Starlite Motel on impulse and runs it single-handed: room each party (colour match pays more), haul the bags on a two-slot cart, answer towel, pillow, meal and repair requests, collect at checkout and turn the room. Every tap joins a queue of up to six jobs, and the elevator is slow, so routing is the skill. Every shift is generated from a seed, ten guest types, ten stations and an arrival curve; the same generator makes the 50 campaign shifts, a seeded Daily Shift and an endless mode. Score is cash for renovations; expert scores earn gold keys for the owner's suite.
 - **Setting and tone:** the fictional Tamarack Coast: the Starlite Motel (roadside motor inn), Hotel Marlow (downtown boutique), Stillwater Lodge (lakeside), Larch Ridge Resort (mountains) and The Grand Tamarack. Cosy storybook, warm and a little wry; light comic panels follow Maggie from motel to grand hotel.
 - **Look:** "Crisp Gouache": sage-grey sky, cream, terracotta, ink brown, mustard for Maggie; big-headed characters with dot eyes and rosy cheeks, a faint paper grain, a colour scheme per hotel; Fraunces (Google Fonts). Sound effects are synthesised with Web Audio; music and ambience are recorded loops, one per hotel.
 - **Stack:** plain HTML, canvas and SVG with ES modules; no engine, bundler or runtime dependencies. Pages from `main`'s root; installable, with a home-screen icon. Music and ambience loops are files in `audio/` (credited in its `CREDITS.md`). Tests `node test/sim.test.js` (the Tests workflow), balance `node test/balance.js`, seed picker `tools/pick-seeds.js`. A page-policy meta tag, `VERSION` in `js/config.js`, and `publish-release.yml` for the studio site.
 - **Rules worth knowing:** shift rules in `js/sim.js` stay free of DOM and run under Node; every tunable number in `js/config.js`; seeded RNG (`js/rng.js`). Goals and expert scores are 60% and 85% of a bot's best on the same seed.
-- **Saves:** localStorage `late-checkout-save-v1`, checked field by field on load (`tidySave`); Passport stamp `late-checkout-passport`; caches `lc-` (a service worker from `tools/make-sw.cjs`, with the "New version ready" bar). One save, written on every change and again when the app is hidden; a shift in progress isn't saved (it pauses, and a closed app just replays that shift). Save code `LC2:z<deflate-raw, base64url>.<7-character FNV-1a check>` since 1.30 (6 December 2026; old plain `LC1:` codes still load), a backup file `late-checkout-backup-YYYY-MM-DD.txt`, `persist()` and a 14-day backup reminder. Cloud backup, opt-in since 1.30: the only Longlight game with an online copy (`cloud/worker.js`, see its README).
+- **Saves:** localStorage `late-checkout-save-v1`, checked field by field on load (`tidySave`); Passport stamp `late-checkout-passport`; caches `lc-` (a service worker from `tools/make-sw.cjs`, with the "New version ready" bar). One save, written on every change and again when the app is hidden; a shift in progress isn't saved (it pauses, and a closed app just replays that shift). Save code `LC2:z<deflate-raw, base64url>.<7-character FNV-1a check>` since 1.30 (6 December 2026; old plain `LC1:` codes still load), a backup file `late-checkout-backup-YYYY-MM-DD.txt`, `persist()` and a 14-day backup reminder. Cloud backup, opt-in since 1.30, through its own older Worker (`cloud/worker.js`, see its README); the other games use the studio's shared saves Worker.
 
 
 ---
