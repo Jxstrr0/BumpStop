@@ -16,7 +16,7 @@
  * of sight while the player works in the build screen or the shop, so when a
  * step ticks off there a small note pops up at the top of the screen saying
  * so and what's next, with a button back to the guide (Kelbo's playtest,
- * 26 November 2026). On screen, the ticked step just flashes. "Hide the guide" folds it to one
+ * 26 November 2026). It stays until closed or until a tap lands anywhere else. On screen, the ticked step just flashes. "Hide the guide" folds it to one
  * button. How far the player got lives in localStorage (`bumpstop.guide`),
  * tied to the career's seed, so it isn't part of the save: losing it only
  * means the run steps tick again.
@@ -176,8 +176,14 @@ function makeToast(): Toast {
   let onShowNext = () => {}
   // It stays until the player is done with it: it used to go by itself after nine seconds, often before
   // its buttons could be tapped (playtest of 1 Dec 2026, finding 48).
+  // It sits over the top of the screen (on the build screen, over the pinned budget line), so a tap
+  // anywhere else on the page puts it away too; that tap still does what it was for (Dec 11 play-check).
+  const outside = (ev: Event) => {
+    if (!(ev.target instanceof Node) || !bar.contains(ev.target)) hide()
+  }
   const hide = () => {
     bar.hidden = true
+    document.removeEventListener('pointerdown', outside, true)
   }
   open.addEventListener('click', () => {
     hide()
@@ -198,6 +204,7 @@ function makeToast(): Toast {
       nextLine.textContent = next ?? ''
       nextLine.hidden = next === null
       bar.hidden = false
+      document.addEventListener('pointerdown', outside, true)
     },
   }
 }
