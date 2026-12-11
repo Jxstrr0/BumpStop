@@ -52,8 +52,8 @@ then send it into a multi-day raid where damage stacks from stage to stage.
 - Hosting: GitHub Pages from Actions.
 - No backend, accounts, ads or API keys. Analytics: the cookieless
   Cloudflare Web Analytics beacon at the end of `index.html`, which counts
-  visits and load speed like every Longlight game (it shares Scrapline's Web
-  Analytics site; visits are told apart by address), and the anonymous play
+  visits and load speed like every Longlight game (Bump Stop's own Web
+  Analytics site since 11 December 2026), and the anonymous play
   counts below (`src/analytics.ts`). Nothing else.
 - The built page carries a Content-Security-Policy (1.43.5.0, adapted from
   Hull Down): `src/pwa/pagePolicy.ts` writes it into `dist/index.html` in the
