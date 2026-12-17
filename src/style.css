@@ -1847,6 +1847,7 @@ html.on-start .tabs { visibility: hidden; }
 .start-foot { text-align: center; }
 .start-foot .ll-supporter-line { justify-content: center; }
 .start-version { margin: 4px 0 0; font: 500 13px/1.4 var(--studio); color: var(--muted); }
+.start-leaf { width: 1.05em; height: 1.05em; fill: currentColor; vertical-align: -0.16em; margin-left: 0.3em; }
 @media (max-height: 640px) {
   .start-inner > .roadbook { display: none; }
 }
