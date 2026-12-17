@@ -29,6 +29,10 @@ import { safePlaces } from './settings'
 import { supporterLine } from './supporterLine'
 import { readTab, type TabId } from './tabs'
 
+/** The studio's single-colour maple leaf, the same path as longlight.games. */
+const MAPLE_LEAF =
+  'm11.46 24 0.27-5.14a0.57 0.57 0 0 0-0.66-0.58l-5.12 0.9 0.69-1.91a0.39 0.39 0 0 0-0.12-0.43l-5.6-4.54 1.26-0.59a0.39 0.39 0 0 0 0.2-0.47l-1.11-3.41 3.23 0.68a0.39 0.39 0 0 0 0.43-0.23l0.63-1.47 2.52 2.7a0.39 0.39 0 0 0 0.66-0.34l-1.21-6.27 1.95 1.13a0.39 0.39 0 0 0 0.54-0.16l1.98-3.88 1.98 3.88a0.39 0.39 0 0 0 0.54 0.16l1.95-1.13-1.21 6.27a0.39 0.39 0 0 0 0.66 0.34l2.52-2.7 0.63 1.47a0.39 0.39 0 0 0 0.43 0.23l3.23-0.68-1.11 3.41a0.39 0.39 0 0 0 0.2 0.47l1.26 0.59-5.6 4.54a0.39 0.39 0 0 0-0.12 0.43l0.69 1.91-5.12-0.9a0.57 0.57 0 0 0-0.66 0.58l0.27 5.14z'
+
 export interface StartParts {
   garage: Garage
   cloud: Cloud
@@ -127,7 +131,12 @@ export function startScreen(p: StartParts): HTMLElement {
   shared.append(saves, settings, help)
 
   const foot = el('footer', 'start-foot')
-  foot.append(supporterLine(false), el('p', 'start-version', tf('start.version', { v: __GAME_VERSION__ })))
+  // Made in Canada (Kelbo, 17 Dec 2026): the same maple leaf as longlight.games, in the line's own colour.
+  const version = el('p', 'start-version', t('start.made'))
+  const leaf = svg('svg', { class: 'start-leaf', viewBox: '0 0 24 24', 'aria-hidden': 'true', focusable: 'false' })
+  leaf.append(svg('path', { d: MAPLE_LEAF }))
+  version.append(leaf, ' ·\u00a0', tf('start.version', { v: __GAME_VERSION__ }))
+  foot.append(supporterLine(false), version)
 
   inner.append(roadbookStrip(), head, main, extras, shared, foot)
   box.append(inner)
