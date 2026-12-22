@@ -29,20 +29,22 @@ import { CLASSES, classOut, type ClassId } from '../data/classes'
 import { CONTESTS, ROUNDS } from '../data/contests'
 import type { TruckBuild } from '../data/kit'
 import { SLOTS, SPARE_IDS } from '../data/parts'
-import { DRIVER_IDS, DRIVERS, RAIDS, type DriverId } from '../data/raids'
+import { DRIVER_IDS, DRIVERS, RAIDS, type DriverId, type Raid } from '../data/raids'
 import { t, tf, type StringKey } from '../data/strings'
 import { checkBuild, findPart, shopRules, stockBuild, tidyBuild, type BuildProblem } from '../sim/build'
 import {
   buyTruck, buyUpgrade, cheapestBuild, contractProblems, contractRaid, contractRules, driveAutoStage, driverFee, driverName,
   dropContract, entryFee, fieldSize, tierPrizes, entryProblems, enterOwn, eventDays, fitCost, fitOwn, garageSpares, isBroke, longOneRoad, newCareer, nextEvent, offers, ownRules,
   sellShelfPart, sellTruck, setContractBuild, settle, shelfOf, shelfValue, sponsorName, sponsorOf, sponsorPay, takeContract, truckPrice, truckValue, upgradeProblem,
-  type CareerState, type Contract, type EntryProblem, type LongOneStory, type NewsItem, type Settlement,
+  type CareerState, type Contract, type EntryProblem, type LongOneStory, type NewsItem, type Settlement, lastYearsRaid, nextRaid,
 } from '../sim/career'
 import { ownLog } from '../sim/logbook'
 import { roundNo, roundsBeforeRaid, type EventProblem } from '../sim/careerEvents'
 import { grudgeLevel, grudgesNow, rivalDriver, type GrudgeNote } from '../sim/grudges'
 import { teamClass } from '../sim/teams'
-import { raidOf, standings, type RaidState } from '../sim/raid'
+import { raidOf, stageKm, standings, type RaidState } from '../sim/raid'
+import { routeChanges } from '../sim/routes'
+import { groundName } from './paceCheck'
 import { keepPhoto } from '../persist/album'
 import type { SlotNo } from '../persist/slots'
 import { setAlbumHook } from './album'
@@ -448,12 +450,12 @@ export function careerPanel(store: BuildStore, saves?: CareerSaves, showTerm: (i
       return
     }
     const e = nextEvent(career)
-    const raid = RAIDS[e.raid]
+    const raid = nextRaid(career)
     const head = el('h3', 'raid-sub', tf('career.next', { raid: t(raid.name) }))
     const facts = el('p', 'small', tf('career.nextFacts', {
       date: dateText(career.year, e.day), stages: String(raid.stages.length), days: String(eventDays(e)), tier: tierName(e.tier),
     }))
-    jobHolder.append(head, facts, el('p', 'small', `${t(raid.text)}${marathonWords(raid)}`))
+    jobHolder.append(head, facts, el('p', 'small', `${t(raid.text)}${marathonWords(raid)}`), routeBlock(raid, lastYearsRaid(career)))
     const job = career.job
     // What the raid's roads ask for, ticked against the truck on the bench: the privateer's, or your own (Kelbo's playtest, 1 December 2026).
     const bench = job?.kind === 'contract' ? job.build : career.own && store.build().cls === career.own.cls ? store.build() : career.own
@@ -611,9 +613,9 @@ export function careerPanel(store: BuildStore, saves?: CareerSaves, showTerm: (i
     lines.append(el('p', 'small', tf('career.prizes', { list: prizes })))
     // (A winter raid on plain tires is allowed, just slower: "What this raid asks for" above says so.)
     // Underside hits: how rocky the raid is for this truck's guards, before the fees are paid.
-    lines.append(raidRockLine(store.truck(), RAIDS[nextEvent(career).raid]))
+    lines.append(raidRockLine(store.truck(), nextRaid(career)))
     // Getting stuck: how often, and how many tows the kit (or the shovel alone) would leave for the sweep truck.
-    lines.append(raidStuckLine(store.truck(), RAIDS[nextEvent(career).raid]))
+    lines.append(raidStuckLine(store.truck(), nextRaid(career)))
     // The parts truck's spares (late crew and tools) come on top of the truck's own.
     const more = garageSpares(career)
     const hasMore = SPARE_IDS.some((id) => more[id] > 0)
@@ -897,6 +899,23 @@ export function careerPanel(store: BuildStore, saves?: CareerSaves, showTerm: (i
     const first = career.firstLongOne
     if (first) wrap.append(el('p', 'small', tf('career.firstLongOne', { year: String(first.year), cls: className(first.cls).toLowerCase(), nth: ordinal(first.seasons) })))
     wrap.append(list, el('p', 'small', tf('career.record', { raids: String(s.raids), wins: String(s.wins), podiums: String(s.podiums), contracts: String(s.contracts) })))
+    return wrap
+  }
+
+  /** This year's route: what changed since last year, and the days one by one (`routes.ts`). */
+  function routeBlock(raid: Raid, before: Raid | null): HTMLElement {
+    const wrap = el('div')
+    if (before) {
+      const changes = routeChanges(raid, before).slice(0, 3).map((c) => tf(c.now > c.before ? 'route.more' : 'route.less', {
+        ground: groundName(c.ground), now: num(c.now), before: num(c.before),
+      }))
+      wrap.append(el('p', 'small', changes.length ? tf('route.changed', { list: changes.join(', ') }) : t('route.moved')))
+    }
+    const days = el('details', 'route-days')
+    const list = el('ol', 'raid-list')
+    for (const s of raid.stages) list.append(el('li', 'small', tf('route.day', { tag: t(s.tag), km: num(stageKm(s)) })))
+    days.append(el('summary', 'small', t('route.title')), list)
+    wrap.append(days)
     return wrap
   }
 

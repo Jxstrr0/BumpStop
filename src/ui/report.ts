@@ -15,7 +15,7 @@
 import { CLASSES, type ClassId } from '../data/classes'
 import { FAILURES, WARM_SHARE, type CornerChannel, type FixTarget, type FrameChannel } from '../data/failures'
 import { PACE_CHECK } from '../data/paceCheck'
-import { PACE_SPEED, RAIDS, type RaidId } from '../data/raids'
+import { PACE_SPEED, type RaidId } from '../data/raids'
 import { isFixedRig, RAID_TEST, RIG_VIEW, type ShopRigId } from '../data/rigs'
 import { t, tf, type StringKey } from '../data/strings'
 import type { BuiltTruck } from '../sim/build'
@@ -46,6 +46,8 @@ export interface LapGhost {
   landings?: number[]
   /** The next-raid test: which raid it was for. */
   raid?: RaidId
+  /** And that raid's route, if it wasn't the roadbook's own. */
+  route?: number
 }
 
 export interface ReportContext {
@@ -215,7 +217,7 @@ export function fixButtons(fixes: readonly { target: FixTarget; text: StringKey;
 export function kicker(ctx: ReportContext): HTMLElement {
   const cls = CLASSES.find((c) => c.id === ctx.cls)!
   const rig = t(`rig.${ctx.rig}` as StringKey)
-  return el('p', 'kicker', tf('report.kicker', { rig: ctx.test ? `${rig}: ${t(RAIDS[ctx.test.raid].name)}` : rig, cls: t(cls.name) }))
+  return el('p', 'kicker', tf('report.kicker', { rig: ctx.test ? `${rig}: ${t(ctx.test.raid.name)}` : rig, cls: t(cls.name) }))
 }
 
 export function crewNote(text: string): HTMLElement {
@@ -423,7 +425,7 @@ export function lapReport(run: LapRun, stopped: boolean, ghost: LapGhost | null,
   // What the rig means on a raid (playtest, 26 November 2026: "the rigs don't predict the raids").
   if (ctx.test) {
     head.after(testLine(ctx.test, last?.speed ?? 0, ev !== null, stopped))
-    box.append(paceCheckBlock(ctx.truck, null, ctx.test.grounds, ctx.test.airC, 'paceCheck.leadTest', { raid: t(RAIDS[ctx.test.raid].name) }))
+    box.append(paceCheckBlock(ctx.truck, null, ctx.test.grounds, ctx.test.airC, 'paceCheck.leadTest', { raid: t(ctx.test.raid.name) }))
   } else if (isFixedRig(ctx.rig)) {
     box.append(paceCheckBlock(ctx.truck, null, PACE_CHECK.rigGround[ctx.rig], PACE_CHECK.shopAirC, 'paceCheck.leadRig'))
   }

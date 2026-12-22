@@ -51,7 +51,7 @@ import { CLASSES, type ClassId } from '../data/classes'
 import { WARM_SHARE } from '../data/failures'
 import { raidPlace } from '../data/places'
 import { isFixedRig, RIGS, RIG_VIEW, SHAKER, SHOP_RIGS, VIEW_3D, type LapRigId, type RigPiece, type ShopRigId } from '../data/rigs'
-import { FREE_RAID_IDS, RAIDS, type RaidId } from '../data/raids'
+import { FREE_RAID_IDS, RAIDS, type Raid, type RaidId } from '../data/raids'
 import { t, tf, type StringKey } from '../data/strings'
 import { buildTruck, type BuiltTruck } from '../sim/build'
 import { scopeOf, scoped, unscoped } from '../persist/ghost'
@@ -99,7 +99,7 @@ export interface ShopSaves {
    */
   scope?(): string
   /** The career's next raid, or null in free play: what the next-raid test drives. */
-  nextRaid?(): RaidId | null
+  nextRaid?(): Raid | null
 }
 
 
@@ -210,7 +210,7 @@ export function shopPanel(store: BuildStore, saves?: ShopSaves, coach?: Coach): 
   let rig: ShopRigId = 'washboardLadder'
   /** The raid the next-raid test drives in free play; in a career it's always the next one. */
   let freeRaid: RaidId = FREE_RAID_IDS[0]!
-  const testRaid = (): RaidId => saves?.nextRaid?.() ?? freeRaid
+  const testRaid = (): Raid => saves?.nextRaid?.() ?? RAIDS[freeRaid]
   let active: Active | null = null
   let raf = 0
   let last = 0
@@ -467,7 +467,7 @@ export function shopPanel(store: BuildStore, saves?: ShopSaves, coach?: Coach): 
   /** The last run on this rig, if there is one to compare with: a next-raid test only compares with one for the same raid. */
   function lastRun(): Ghost | null {
     const g = ghosts.get(ghostKey(store.cls(), rig)) ?? null
-    return rig === 'raidTest' && g?.kind === 'laps' && g.raid !== testRaid() ? null : g
+    return rig === 'raidTest' && g?.kind === 'laps' && (g.raid !== testRaid().id || g.route !== testRaid().route) ? null : g
   }
 
   function lastRunText(): string {
@@ -500,7 +500,7 @@ export function shopPanel(store: BuildStore, saves?: ShopSaves, coach?: Coach): 
     }
     if (rig === 'raidTest') {
       const test = raidTest(testRaid(), store.cls())
-      rigText.textContent = tf('rig.raidTestText', { raid: t(RAIDS[test.raid].name), grounds: test.grounds.map(groundName).join(', '), air: num(test.airC) })
+      rigText.textContent = tf('rig.raidTestText', { raid: t(test.raid.name), grounds: test.grounds.map(groundName).join(', '), air: num(test.airC) })
     } else rigText.textContent = t(`rig.${rig}Text` as StringKey)
     raidRow.hidden = rig !== 'raidTest' || !!saves?.nextRaid?.()
     for (const { id, b } of raidButtons) {
@@ -528,7 +528,7 @@ export function shopPanel(store: BuildStore, saves?: ShopSaves, coach?: Coach): 
     } else {
       const test = isFixedRig(rig) ? null : raidTest(testRaid(), cls)
       const course = isFixedRig(rig) ? RIGS[rig] : test!.rig
-      const seed = test ? raidTestSeed(test.raid, cls) : seedFor(cls, rig)
+      const seed = test ? raidTestSeed(test.raid.id, cls) : seedFor(cls, rig)
       const air = test ? fromCelsius(test.airC) : AIR
       const runner = startLaps(truck.ride, truck.wear, course, seed, { airTemp: air, poses: VIEW_3D.poseSeconds })
       // The ghost drives the very same road from the same start, so step for step it's exactly where its run was.
@@ -862,7 +862,7 @@ export function shopPanel(store: BuildStore, saves?: ShopSaves, coach?: Coach): 
         stopped,
         trace: run.trace,
         history: run.history,
-        ...(a.test ? { raid: a.test.raid } : {}),
+        ...(a.test ? { raid: a.test.raid.id, ...(a.test.raid.route === undefined ? {} : { route: a.test.raid.route }) } : {}),
         ...(run.landings.length > 0 ? { landings: run.landings.map((l) => l.score) } : {}),
       })
     }

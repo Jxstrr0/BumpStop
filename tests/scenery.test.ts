@@ -198,7 +198,7 @@ describe('planting', () => {
 })
 
 /** Every stage of every raid, with ground that suits it. */
-const STAGES = (Object.keys(RAIDS) as RaidId[]).flatMap((raid) => RAIDS[raid].stages.map((_, stage) => ({ raid, stage, place: raidPlace(raid, stage) })))
+const STAGES = (Object.keys(RAIDS) as RaidId[]).flatMap((raid) => RAIDS[raid].stages.map((_, stage) => ({ raid, stage, place: raidPlace(RAIDS[raid], stage) })))
 const groundsOf = (place: Place): GroundId[] => (place.winter ? ['snow', 'ice', 'snow'] : ['graded', 'rough', 'rocks'])
 
 describe('where the raids go', () => {

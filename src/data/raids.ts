@@ -295,6 +295,8 @@ export interface Raid {
   season: Season
   /** Every entry drives the same roads, so a second go shows what a change did. */
   seed: number
+  /** The number this year's route was drawn from (`src/sim/routes.ts`); missing for the route written here. */
+  route?: number
   stages: readonly RaidStage[]
   /**
    * A rest day after this many stages (plan PR 13): the Long One's halfway

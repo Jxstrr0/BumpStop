@@ -6,14 +6,14 @@
  * `src/data/rigs.ts`; the laps are driven by `laps.ts` like any other rig.
  */
 import type { ClassId } from '../data/classes'
-import { RAIDS, STEADY_KMH, type RaidGround, type RaidId } from '../data/raids'
+import { STEADY_KMH, type Raid, type RaidGround, type RaidId } from '../data/raids'
 import { RAID_TEST, type Rig } from '../data/rigs'
 import { groundsToCheck } from './paceCheck'
 import { hashString } from './rng'
 import { kmhToMs } from './units'
 
 export interface RaidTest {
-  raid: RaidId
+  raid: Raid
   rig: Rig
   /** Air for the whole run (°C): the raid's coldest stage in winter, its hottest in summer. */
   airC: number
@@ -25,8 +25,8 @@ export interface RaidTest {
   steady: number
 }
 
-export function raidTest(raid: RaidId, cls: ClassId): RaidTest {
-  const { season, stages } = RAIDS[raid]
+export function raidTest(raid: Raid, cls: ClassId): RaidTest {
+  const { season, stages } = raid
   const segments = stages.flatMap((s) => s.segments)
   const grounds = groundsToCheck(segments.map((x) => x.ground))
   const km = grounds.map((g) => segments.reduce((sum, x) => sum + (x.ground === g ? x.km : 0), 0))

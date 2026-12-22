@@ -21,7 +21,7 @@ export interface RaidNeed extends NeedSpec {
 }
 
 /** Kilometres of the given grounds over the whole raid. */
-function kmOf(raid: Raid, grounds: readonly RaidGround[]): number {
+export function kmOf(raid: Raid, grounds: readonly RaidGround[]): number {
   let km = 0
   for (const st of raid.stages) for (const seg of st.segments) if (grounds.includes(seg.ground)) km += seg.km
   return km

@@ -457,8 +457,34 @@ The career (`docs/CAREER.md`) adds three raids to the data: Dust Supper
 (14). Its six-raid year also runs the two winter raids and the Washboard 800.
 The Gravel Pit Derby (`midsummerSprint`, 3 stages) stays in the data but
 left the calendar when the year went from eight raids to six. The free-play panel offers the two summer raids and the two winter
-raids (`FREE_RAID_IDS`). A career raid's entry also carries three things a
+raids (`FREE_RAID_IDS`). A career raid's entry also carries four things a
 free-play raid leaves out: `seed` (this year's roads, so the same raid is a
-new road each year), `field` (the rival teams with the trucks they have
+new road each year), `route` (from the second season on), `field` (the rival teams with the trucks they have
 that year, from `src/sim/teams.ts`) and `hours` (the garage's mechanic
 hours at each bivouac, more with a bigger crew).
+
+## Routes that change each year (1.60)
+
+Until 1.60 a raid had the same stages in the same order every year; only the
+road seed changed, so one good truck answered the same raid for 40 years
+(fresh idea 5, picked by Kelbo on 22 December 2026).
+
+- **The first season drives the roadbook** as written in `RAIDS`, and so do
+  free-play raids. Every year after gets a new route (`src/sim/routes.ts`).
+- **What moves:** the stages come in a new order, about a quarter of them (at
+  least one) are swapped for another kind from the same season, and the whole
+  raid gets 1.6 times as much of one rough ground and 0.6 times as much of
+  another. Graded road or packed snow makes up the difference, so days stay
+  about as long. The numbers are in `src/data/routes.ts`.
+- **What stays:** the number of days, the rest day and the marathon nights,
+  and each day's temperature and nightfall (they belong to the date). So the
+  calendar, the results and old saves still line up.
+- **Everything reads the route:** what the raid asks for, a customer's budget,
+  the rock and stuck lines, the next-raid test (a ghost from another route is
+  not compared), the rivals and the scenery. Use `raidOf(state)` for a raid
+  under way and `nextRaid(career)` for the next one, never `RAIDS[id].stages`.
+- **On the Career tab**, the next raid says what changed since last year ("more
+  rock garden (22 km, was 12)") and folds out the days one by one.
+- **Saves:** the raid's entry keeps the number its route was drawn from
+  (`route`). A raid saved before 1.60 has none and finishes on the old roads.
+  Changing how a route is drawn also changes a raid already under way.

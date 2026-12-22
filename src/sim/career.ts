@@ -34,7 +34,7 @@ import {
 } from '../data/career'
 import { KITS, type AxleSettings, type TruckBuild } from '../data/kit'
 import { FIRST_YEAR, LAST_YEAR, PARTS, SLOTS, SPARES_CARRIED, SPARE_IDS, type SlotId, type SpareId } from '../data/parts'
-import { DRIVER_IDS, JOBS, RAID, RAIDS, type DriverId, type PaceId, type RaidId, type Rival, type Season } from '../data/raids'
+import { DRIVER_IDS, JOBS, RAID, RAIDS, type DriverId, type PaceId, type Raid, type RaidId, type Rival, type Season } from '../data/raids'
 import type { ContestId } from '../data/contests'
 import type { StringKey } from '../data/strings'
 import { UNDER_PARTS } from '../data/underside'
@@ -44,8 +44,9 @@ import {
 } from './build'
 import {
   bivouacJobs, checkJobs, doJobs, driveStage, enterRaid, finishStage, harshShare, raidTruck, rivalMarathonRisk, stageKm, stageLegs, standings,
-  startStage, type Job as NightJob, type RaidState,
+  startStage, type Job as NightJob, type RaidEntry, type RaidState,
 } from './raid'
+import { raidOn } from './routes'
 import { logBought, logParts, logRaid, logSold, ownLog, type TruckLog } from './logbook'
 import { cheapestAskBuild } from './raidNeeds'
 import { rivalStages } from './rivals'
@@ -210,6 +211,27 @@ export function eventSeed(c: CareerState): number {
   return hashString(`${c.seed}:${c.season}:${c.next}:${RAIDS[nextEvent(c).raid].seed}`) % 1_000_000
 }
 
+/** This year's route for a raid on the calendar (`routes.ts`). The first season drives the roadbook as written. */
+function routeOf(c: CareerState, season: number, next: number): number | undefined {
+  return season < 1 ? undefined : hashString(`${c.seed}:${season}:${next}:route`)
+}
+
+/** The next raid, on this year's route. */
+export function nextRaid(c: CareerState): Raid {
+  return raidOn(nextEvent(c).raid, routeOf(c, c.season, c.next))
+}
+
+/** The same raid as it ran last year, or null in the first season. */
+export function lastYearsRaid(c: CareerState): Raid | null {
+  return c.season < 1 ? null : raidOn(nextEvent(c).raid, routeOf(c, c.season - 1, c.next))
+}
+
+/** The next raid's roads, for its entry: this year's seed, and the route after the first season. */
+function eventRoads(c: CareerState): Pick<RaidEntry, 'seed' | 'route'> {
+  const { route } = nextRaid(c)
+  return { seed: eventSeed(c), ...(route === undefined ? {} : { route }) }
+}
+
 /** How many days the next raid takes, travel and any rest day included. */
 export function eventDays(e: CalendarEvent): number {
   const raid = RAIDS[e.raid]
@@ -330,7 +352,7 @@ export function offers(c: CareerState): Contract[] {
     const offered = round(KITS[cls].budget * (firstJob ? CONTRACTS.firstJob.budget : share) * scale)
     // Never less than a truck that ticks everything on the raid's "asks for" card costs, with a little room
     // (Kelbo's playtest, 1 December 2026: a 1985 Winter Raid job was 4,400 cr. short of one). The fee stays on the budget they first offered.
-    const asks = cheapestAskBuild(RAIDS[e.raid], cls, c.year)
+    const asks = cheapestAskBuild(nextRaid(c), cls, c.year)
     const floor = asks ? Math.ceil((asks.cost * (1 + CONTRACTS.askRoom)) / CONTRACTS.round) * CONTRACTS.round : 0
     const budget = Math.max(offered, floor)
     const fee = round(offered * CONTRACTS.fee)
@@ -438,7 +460,7 @@ export function contractRaid(c: CareerState): RaidState {
   const e = nextEvent(c)
   const cls = c.job.contract.cls
   return enterRaid(e.raid, c.job.build, c.job.contract.driver, {
-    seed: eventSeed(c),
+    ...eventRoads(c),
     field: careerRivals(c, cls, e.tier),
     hours: RAID.bivouacHours,
   })
@@ -685,7 +707,7 @@ export function enterOwn(c: CareerState, driver: DriverId, bench?: TruckBuild): 
   const b: TruckBuild = bench ? { cls: own.cls, parts: own.parts, front: bench.front, rear: bench.rear, ...(bench.load ? { load: bench.load } : {}) } : own
   // Parts at the bivouacs come out of the garage's own money (none when broke), and are settled after the raid.
   return enterRaid(e.raid, b, driver, {
-    seed: eventSeed(c), field: careerRivals(c, cls, e.tier), hours: crewHours(c), budget: Math.max(0, c.money),
+    ...eventRoads(c), field: careerRivals(c, cls, e.tier), hours: crewHours(c), budget: Math.max(0, c.money),
     extraSpares: garageSpares(c), ...garageCare(c),
   })
 }
@@ -795,9 +817,8 @@ export function repairBill(c: CareerState, state: RaidState): { repairs: number;
 
 /** The class results of a raid the player wasn't in: the rivals' estimates only. */
 function rivalsOnly(c: CareerState, cls: ClassId): string[] {
-  const e = nextEvent(c)
-  const raid = RAIDS[e.raid]
-  const field = careerRivals(c, cls, e.tier)
+  const raid = nextRaid(c)
+  const field = careerRivals(c, cls, nextEvent(c).tier)
   const sums = new Map<string, number>()
   raid.stages.forEach((spec, k) => {
     const legs = stageLegs(cls, spec)

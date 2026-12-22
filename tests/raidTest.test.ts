@@ -15,7 +15,7 @@ import { raidTest, raidTestSeed } from '../src/sim/raidTest'
 import { fromCelsius, kmhToMs } from '../src/sim/units'
 import { inHand } from '../src/ui/report'
 
-const every = RAID_IDS.flatMap((raid) => CLASSES.map((c) => ({ raid, cls: c.id, test: raidTest(raid, c.id) })))
+const every = RAID_IDS.flatMap((raid) => CLASSES.map((c) => ({ raid, cls: c.id, test: raidTest(RAIDS[raid], c.id) })))
 
 describe('the next-raid test', { timeout: 60_000 }, () => {
   it('drives every kind of rough ground the raid has, once a lap, and nothing it doesn’t', () => {
@@ -36,14 +36,14 @@ describe('the next-raid test', { timeout: 60_000 }, () => {
   })
 
   it('takes the raid’s own air: the coldest stage in winter, the hottest in summer', () => {
-    expect(raidTest('winterSprint', 'light4x4')).toMatchObject({ airC: -28, stage: 2 })
-    expect(raidTest('summerRaid', 'light4x4')).toMatchObject({ airC: 28, stage: 3 })
+    expect(raidTest(RAIDS.winterSprint, 'light4x4')).toMatchObject({ airC: -28, stage: 2 })
+    expect(raidTest(RAIDS.summerRaid, 'light4x4')).toMatchObject({ airC: 28, stage: 3 })
   })
 
   it('is the same road every run, and the cold shows in the oil', () => {
     const truck = buildTruck(stockBuild('light4x4'))
     const go = (raid: 'winterSprint' | 'summerRaid') => {
-      const test = raidTest(raid, 'light4x4')
+      const test = raidTest(RAIDS[raid], 'light4x4')
       return runLaps(truck.ride, truck.wear, test.rig, raidTestSeed(raid, 'light4x4'), { airTemp: fromCelsius(test.airC), trace: false })
     }
     const cold = go('winterSprint')

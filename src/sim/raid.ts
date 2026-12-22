@@ -71,7 +71,7 @@ import { GROUND, WINTER_GROUND } from '../data/ground'
 import { KITS } from '../data/kit'
 import { SPARES_CARRIED, SPARE_IDS, type SpareId } from '../data/parts'
 import {
-  CLASS_WORK, DRIVERS, RIVAL_WINTER_WEIGHT, JOB_KINDS, JOBS, MARATHON, PACE_SPEED, PACES, RAID, RAIDS, ROADSIDE, STEADY_KMH,
+  CLASS_WORK, DRIVERS, RIVAL_WINTER_WEIGHT, JOB_KINDS, JOBS, MARATHON, PACE_SPEED, PACES, RAID, ROADSIDE, STEADY_KMH,
   type DriverId, type JobKind, type JobPart, type PaceId, type Raid, type RaidGround, type RaidId, type RaidStage, type Rival,
 } from '../data/raids'
 import type { TruckBuild } from '../data/kit'
@@ -93,6 +93,7 @@ import { stageRubs } from './encounters'
 import { rivalsIn, rivalStages, type RivalStage } from './rivals'
 import { rideFeel } from './rideFeel'
 import { hashString, Rng } from './rng'
+import { raidOn } from './routes'
 import { runStage } from './stage'
 import { fromCelsius } from './units'
 import { newFatigue, newWearState, worstDamage, type BreakEvent, type Fatigue, type WearState } from './wear'
@@ -115,6 +116,8 @@ export interface RaidEntry {
    * them out and use the raid's own seed, the usual rivals and `RAID.bivouacHours`.
    */
   seed?: number
+  /** Career raids after the first season: this year's route (`routes.ts`). Missing means the roadbook's own, as in every raid from before 1.60. */
+  route?: number
   field?: Rival[]
   hours?: number
   /**
@@ -503,7 +506,7 @@ export function nightOutlook(spec: RaidStage, truck: BuiltTruck, driver: DriverI
 // ── Entering ──
 
 export function raidOf(state: RaidState): Raid {
-  return RAIDS[state.entry.raid]
+  return raidOn(state.entry.raid, state.entry.route)
 }
 
 /** The roads' seed for this running of the raid. */
@@ -591,13 +594,14 @@ export function raidField(state: RaidState): readonly Rival[] {
 /** Career raids pass `extra`: the year's seed, the field, the crew's hours and the money for parts (see `RaidEntry`). */
 export function enterRaid(
   raid: RaidId, build: TruckBuild, driver: DriverId,
-  extra?: Pick<RaidEntry, 'seed' | 'field' | 'hours' | 'budget' | 'extraSpares' | 'oilWear' | 'springSag'>,
+  extra?: Pick<RaidEntry, 'seed' | 'route' | 'field' | 'hours' | 'budget' | 'extraSpares' | 'oilWear' | 'springSag'>,
 ): RaidState {
   const b = structuredClone(build)
   // Every truck carries the same spares (`SPARES_CARRIED`), plus any the parts truck brings.
   const carries = SPARES_CARRIED
   const entry: RaidEntry = { raid, build: b, driver }
   if (extra?.seed !== undefined) entry.seed = extra.seed
+  if (extra?.route !== undefined) entry.route = extra.route
   if (extra?.field) entry.field = structuredClone(extra.field)
   if (extra?.hours !== undefined) entry.hours = extra.hours
   if (extra?.budget !== undefined) entry.budget = Math.max(0, extra.budget)
