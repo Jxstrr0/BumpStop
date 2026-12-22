@@ -18,7 +18,8 @@ import { msToKmh, toCelsius } from '../sim/units'
 import { BAND_WORD } from './charts'
 import { el, num } from './dom'
 
-const groundName = (g: RaidGround) => t(`ground.${g}` as StringKey).toLowerCase()
+/** A kind of ground, as it reads mid-sentence. */
+export const groundName = (g: RaidGround) => t(`ground.${g}` as StringKey).toLowerCase()
 
 /** One pace call's line, in plain words. */
 export function verdictText(v: PaceVerdict): string {
@@ -50,14 +51,14 @@ const BAND_CLASS: Record<CheckBand, string> = { cool: 'cool-text', warm: 'warm-t
  * ride lets the driver go. `grounds` should be `groundsToCheck`ed; with
  * none, it says the ground is all fast and smooth.
  */
-export function paceCheckBlock(truck: BuiltTruck, driver: DriverId | null, grounds: readonly RaidGround[], airC: number, lead: StringKey): HTMLElement {
+export function paceCheckBlock(truck: BuiltTruck, driver: DriverId | null, grounds: readonly RaidGround[], airC: number, lead: StringKey, words: Record<string, string> = {}): HTMLElement {
   const box = el('div', 'pace-check')
   box.append(el('h4', 'raid-sub', t('paceCheck.head')))
   if (!grounds.length) {
     box.append(el('p', 'small', t('paceCheck.none')))
     return box
   }
-  box.append(el('p', 'small', tf(lead, { air: num(airC) })))
+  box.append(el('p', 'small', tf(lead, { air: num(airC), ...words })))
   const list = el('ul', 'raid-list')
   const working = el('li', 'small', t('paceCheck.working'))
   list.append(working)

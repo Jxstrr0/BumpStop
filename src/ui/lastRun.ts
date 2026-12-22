@@ -9,7 +9,7 @@
  *
  * Pure: no DOM, no storage.
  */
-import { RIGS, type RigId } from '../data/rigs'
+import { RAID_TEST, RIGS, type RigId } from '../data/rigs'
 import { SAVE } from '../data/save'
 import type { RunHistory } from '../sim/laps'
 import type { ShakerPoint } from '../sim/shaker'
@@ -22,7 +22,7 @@ export type Ghost = LapGhostRun | { kind: 'shaker'; points: ShakerPoint[] }
 const isObj = (v: unknown): v is Record<string, unknown> => typeof v === 'object' && v !== null && !Array.isArray(v)
 const isNums = (v: unknown): v is number[] => Array.isArray(v) && v.length <= SAVE.maxGhostPoints && v.every((x) => typeof x === 'number' && Number.isFinite(x))
 /** No rig runs more laps than this, so a saved lap count past it can't be real. */
-const LAP_CAP = Math.max(...Object.values(RIGS).map((rig) => rig.maxLaps))
+const LAP_CAP = Math.max(RAID_TEST.maxLaps, ...Object.values(RIGS).map((rig) => rig.maxLaps))
 /** A whole lap count a real run could have saved: 0 to the rig's laps. */
 const isLapCount = (v: unknown, maxLaps: number): boolean => Number.isInteger(v) && (v as number) >= 0 && (v as number) <= maxLaps
 /** The most laps the rig in a last-run key (`<class>:<rig>`, maybe after a career scope) can run. */

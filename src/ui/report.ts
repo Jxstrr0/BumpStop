@@ -15,10 +15,12 @@
 import { CLASSES, type ClassId } from '../data/classes'
 import { FAILURES, WARM_SHARE, type CornerChannel, type FixTarget, type FrameChannel } from '../data/failures'
 import { PACE_CHECK } from '../data/paceCheck'
-import { RIG_VIEW, type ShopRigId } from '../data/rigs'
+import { PACE_SPEED, RAIDS, type RaidId } from '../data/raids'
+import { isFixedRig, RAID_TEST, RIG_VIEW, type ShopRigId } from '../data/rigs'
 import { t, tf, type StringKey } from '../data/strings'
 import type { BuiltTruck } from '../sim/build'
 import type { LapRun } from '../sim/laps'
+import type { RaidTest } from '../sim/raidTest'
 import { shakerPeaks, shakerVerdict, washboardSpeed, type ShakerGrade, type ShakerPoint } from '../sim/shaker'
 import type { BreakTrace } from '../sim/trace'
 import { msToKmh } from '../sim/units'
@@ -42,6 +44,8 @@ export interface LapGhost {
   trace: BreakTrace | null
   /** The jump ramp: each landing's score, jump by jump. */
   landings?: number[]
+  /** The next-raid test: which raid it was for. */
+  raid?: RaidId
 }
 
 export interface ReportContext {
@@ -53,6 +57,8 @@ export interface ReportContext {
   /** Jump to a fix on the build screen. */
   onFix: (jump: Jump) => void
   onRunAgain: () => void
+  /** The next-raid test: the raid it was for. */
+  test?: RaidTest | null
 }
 
 type Channel = CornerChannel | FrameChannel
@@ -208,7 +214,8 @@ export function fixButtons(fixes: readonly { target: FixTarget; text: StringKey;
 
 export function kicker(ctx: ReportContext): HTMLElement {
   const cls = CLASSES.find((c) => c.id === ctx.cls)!
-  return el('p', 'kicker', tf('report.kicker', { rig: t(`rig.${ctx.rig}` as StringKey), cls: t(cls.name) }))
+  const rig = t(`rig.${ctx.rig}` as StringKey)
+  return el('p', 'kicker', tf('report.kicker', { rig: ctx.test ? `${rig}: ${t(RAIDS[ctx.test.raid].name)}` : rig, cls: t(cls.name) }))
 }
 
 export function crewNote(text: string): HTMLElement {
@@ -362,7 +369,28 @@ export function traceBlock(ev: BreakEvent, trace: BreakTrace, ghost: LapGhost | 
   return box
 }
 
-/** The report for a washboard ladder or torture loop run. */
+/** The next-raid test: what a run that got to this many times Steady leaves in hand. */
+export function inHand(share: number, broke: boolean): Band {
+  if (!broke || share >= RAID_TEST.hand[1]) return 'cool'
+  return share >= RAID_TEST.hand[0] ? 'warm' : 'hot'
+}
+
+/** The next-raid test's own line: how fast it got against the raid's Steady speed, and what that means. */
+function testLine(test: RaidTest, speed: number, broke: boolean, stopped: boolean): HTMLElement {
+  const share = speed / test.steady
+  const band = inHand(share, broke)
+  const p = el('p', 'compare')
+  if (stopped) p.append(t('raidTest.stopped'))
+  else {
+    p.append(
+      el('span', `chip ${band}`, BAND_WORD[band]), ' ',
+      tf('raidTest.at', { times: num(share, 1), push: num(PACE_SPEED.push, 2) }), ' ', t(`raidTest.${band}`),
+    )
+  }
+  return p
+}
+
+/** The report for a washboard ladder, torture loop or next-raid test run. */
 export function lapReport(run: LapRun, stopped: boolean, ghost: LapGhost | null, ctx: ReportContext): HTMLElement {
   const box = el('section', 'report')
   box.setAttribute('aria-labelledby', 'report-head')
@@ -393,7 +421,10 @@ export function lapReport(run: LapRun, stopped: boolean, ghost: LapGhost | null,
     if (cmp) box.append(cmp)
   }
   // What the rig means on a raid (playtest, 26 November 2026: "the rigs don't predict the raids").
-  if (ctx.rig !== 'shaker') {
+  if (ctx.test) {
+    head.after(testLine(ctx.test, last?.speed ?? 0, ev !== null, stopped))
+    box.append(paceCheckBlock(ctx.truck, null, ctx.test.grounds, ctx.test.airC, 'paceCheck.leadTest', { raid: t(RAIDS[ctx.test.raid].name) }))
+  } else if (isFixedRig(ctx.rig)) {
     box.append(paceCheckBlock(ctx.truck, null, PACE_CHECK.rigGround[ctx.rig], PACE_CHECK.shopAirC, 'paceCheck.leadRig'))
   }
   box.append(runAgainButton(ctx))

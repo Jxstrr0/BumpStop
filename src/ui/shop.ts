@@ -25,6 +25,9 @@
  * shows exactly what the fix changed. The truck is copied when the run
  * starts: changing the build mid-run changes the next run, not this one.
  *
+ * The next-raid test (v1.57) builds its lap from a raid (`raidTest.ts`): the
+ * career's next one, or the one picked here in free play.
+ *
  * Sound (plan PR 6): each frame hands what the truck felt to the sound
  * (`src/audio/sound.ts`), which plays the engine, the clatter, the hits and
  * the hiss, and the break when something lets go. Sound and Buzz switches
@@ -46,13 +49,16 @@ import { heatShare } from '../audio/cues'
 import { makeSound } from '../audio/sound'
 import { CLASSES, type ClassId } from '../data/classes'
 import { WARM_SHARE } from '../data/failures'
-import { RIGS, RIG_VIEW, SHAKER, SHOP_RIGS, VIEW_3D, type RigId, type RigPiece, type ShopRigId } from '../data/rigs'
+import { raidPlace } from '../data/places'
+import { isFixedRig, RIGS, RIG_VIEW, SHAKER, SHOP_RIGS, VIEW_3D, type LapRigId, type RigPiece, type ShopRigId } from '../data/rigs'
+import { FREE_RAID_IDS, RAIDS, type RaidId } from '../data/raids'
 import { t, tf, type StringKey } from '../data/strings'
 import { buildTruck, type BuiltTruck } from '../sim/build'
 import { scopeOf, scoped, unscoped } from '../persist/ghost'
 import { ghostFromRun } from '../sim/ghost'
 import type { LandingScore } from '../sim/landing'
 import { advanceLaps, lapLength, lapResult, rollOut, startLaps, takeFeel, type LapRunner, type RunHistory } from '../sim/laps'
+import { raidTest, raidTestSeed, type RaidTest } from '../sim/raidTest'
 import { advanceShaker, shakerSteps, startShaker, type ShakerPoint, type ShakerRunner } from '../sim/shaker'
 import { fromCelsius, msToKmh } from '../sim/units'
 import type { BuildStore } from './buildStore'
@@ -68,9 +74,11 @@ import { distanceText, ghostRace, raceText, type GhostPick } from './ghostRace'
 import { jumpReport } from './jumpReport'
 import { gradeChip, landingSummary } from './landingText'
 import { keyMaxLaps, readGhost, type Ghost, type LapGhostRun } from './lastRun'
+import { groundName } from './paceCheck'
 import { lapReport, shakerReport } from './report'
 import { posesBetween, rigView, type LandingClip } from './rigView'
 
+/** The air in the shop's yard (K). The next-raid test runs in the raid's own instead. */
 const AIR = fromCelsius(20)
 const C0 = 273.15
 const STEPS_PER_SECOND = 500
@@ -90,6 +98,8 @@ export interface ShopSaves {
    * (`careerScope`), so free play's last runs and best ghosts stay out of it.
    */
   scope?(): string
+  /** The career's next raid, or null in free play: what the next-raid test drives. */
+  nextRaid?(): RaidId | null
 }
 
 
@@ -105,10 +115,14 @@ interface Race {
 type Active =
   | {
       kind: 'laps'
-      rig: RigId
+      rig: LapRigId
+      /** The raid being tested for, on the next-raid test. */
+      test: RaidTest | null
       cls: ClassId
       truck: BuiltTruck
       runner: LapRunner
+      /** Outside air (K). */
+      air: number
       ghost: LapGhostRun | null
       race: Race | null
       /** The jump ramp: landings already shown, and each one's moments for its replay, by jump number. */
@@ -194,6 +208,9 @@ export function shopPanel(store: BuildStore, saves?: ShopSaves, coach?: Coach): 
     },
   })
   let rig: ShopRigId = 'washboardLadder'
+  /** The raid the next-raid test drives in free play; in a career it's always the next one. */
+  let freeRaid: RaidId = FREE_RAID_IDS[0]!
+  const testRaid = (): RaidId => saves?.nextRaid?.() ?? freeRaid
   let active: Active | null = null
   let raf = 0
   let last = 0
@@ -230,6 +247,20 @@ export function shopPanel(store: BuildStore, saves?: ShopSaves, coach?: Coach): 
     return { id, b }
   })
   const rigText = el('p', 'small rig-text')
+  const raidRow = el('div', 'btn-row chip-row')
+  raidRow.setAttribute('role', 'group')
+  raidRow.setAttribute('aria-label', t('raidTest.pick'))
+  const raidButtons = FREE_RAID_IDS.map((id) => {
+    const b = el('button', 'btn chip-btn', t(RAIDS[id].name))
+    b.type = 'button'
+    b.addEventListener('click', () => {
+      if (active) return
+      freeRaid = id
+      reset()
+    })
+    raidRow.append(b)
+    return { id, b }
+  })
   const lastLine = el('p', 'small')
   const start = el('button', 'btn start-btn')
   start.type = 'button'
@@ -433,10 +464,15 @@ export function shopPanel(store: BuildStore, saves?: ShopSaves, coach?: Coach): 
     }, 600)
   }
 
+  /** The last run on this rig, if there is one to compare with: a next-raid test only compares with one for the same raid. */
+  function lastRun(): Ghost | null {
+    const g = ghosts.get(ghostKey(store.cls(), rig)) ?? null
+    return rig === 'raidTest' && g?.kind === 'laps' && g.raid !== testRaid() ? null : g
+  }
+
   function lastRunText(): string {
-    const g = ghosts.get(ghostKey(store.cls(), rig))
-    if (!g) return ''
-    if (g.kind === 'shaker') return ''
+    const g = lastRun()
+    if (g?.kind !== 'laps') return ''
     if (g.broken) return tf('report.lastBroke', { what: t(`fail.${g.broken.kind}` as StringKey), lap: String(g.brokenLap), speed: num(msToKmh(g.lastSpeed)) })
     return g.stopped ? tf('report.lastStopped', { lap: String(g.laps) }) : tf('report.lastLasted', { laps: String(g.laps) })
   }
@@ -462,7 +498,15 @@ export function shopPanel(store: BuildStore, saves?: ShopSaves, coach?: Coach): 
       b.setAttribute('aria-pressed', String(id === rig))
       b.disabled = active !== null
     }
-    rigText.textContent = t(`rig.${rig}Text` as StringKey)
+    if (rig === 'raidTest') {
+      const test = raidTest(testRaid(), store.cls())
+      rigText.textContent = tf('rig.raidTestText', { raid: t(RAIDS[test.raid].name), grounds: test.grounds.map(groundName).join(', '), air: num(test.airC) })
+    } else rigText.textContent = t(`rig.${rig}Text` as StringKey)
+    raidRow.hidden = rig !== 'raidTest' || !!saves?.nextRaid?.()
+    for (const { id, b } of raidButtons) {
+      b.setAttribute('aria-pressed', String(id === freeRaid))
+      b.disabled = active !== null
+    }
     lastLine.textContent = lastRunText()
     start.textContent = t(rig === 'shaker' ? 'shop.startShaker' : 'shop.start')
     start.disabled = active !== null
@@ -476,22 +520,26 @@ export function shopPanel(store: BuildStore, saves?: ShopSaves, coach?: Coach): 
     sound.wake()
     const cls = store.cls()
     const truck = store.truck()
-    const ghost = ghosts.get(ghostKey(cls, rig)) ?? null
+    const ghost = lastRun()
     if (rig === 'shaker') {
       const runner = startShaker(truck.ride, AIR, VIEW_3D.poseSeconds)
       active = { kind: 'shaker', cls, truck, runner, ghost: ghost?.kind === 'shaker' ? ghost.points : null, total: shakerSteps(runner), taken: 0 }
       sound.startShaker(truck.build.parts.engine, cls)
     } else {
-      const runner = startLaps(truck.ride, truck.wear, RIGS[rig], seedFor(cls, rig), { airTemp: AIR, poses: VIEW_3D.poseSeconds })
+      const test = isFixedRig(rig) ? null : raidTest(testRaid(), cls)
+      const course = isFixedRig(rig) ? RIGS[rig] : test!.rig
+      const seed = test ? raidTestSeed(test.raid, cls) : seedFor(cls, rig)
+      const air = test ? fromCelsius(test.airC) : AIR
+      const runner = startLaps(truck.ride, truck.wear, course, seed, { airTemp: air, poses: VIEW_3D.poseSeconds })
       // The ghost drives the very same road from the same start, so step for step it's exactly where its run was.
-      const pick = race.pick(cls, rig)
+      const pick = isFixedRig(rig) ? race.pick(cls, rig) : null
       let rival: Race | null = null
       if (pick) {
         const ghostTruck = buildTruck(pick.ghost.build)
-        const ghostRunner = startLaps(ghostTruck.ride, ghostTruck.wear, RIGS[rig], seedFor(cls, rig), { airTemp: AIR, poses: VIEW_3D.poseSeconds, trace: false })
+        const ghostRunner = startLaps(ghostTruck.ride, ghostTruck.wear, course, seed, { airTemp: air, poses: VIEW_3D.poseSeconds, trace: false })
         rival = { pick, truck: ghostTruck, runner: ghostRunner, said: '' }
       }
-      active = { kind: 'laps', rig, cls, truck, runner, ghost: ghost?.kind === 'laps' ? ghost : null, race: rival, shown: 0, clips: new Map() }
+      active = { kind: 'laps', rig, test, cls, truck, runner, air, ghost: ghost?.kind === 'laps' ? ghost : null, race: rival, shown: 0, clips: new Map() }
       sound.startLaps(truck.build.parts.engine, cls)
     }
     fast = false
@@ -517,7 +565,7 @@ export function shopPanel(store: BuildStore, saves?: ShopSaves, coach?: Coach): 
     if (active.kind === 'laps') {
       const r = active.race
       const ghostRun = r ? { truck: r.truck, log: r.runner.poses!, broken: () => r.runner.run.w.broken } : null
-      view3d.begin({ truck, road: active.runner.road, log: active.runner.poses!, ghost: ghostRun, trueSpeed: active.rig === 'jumpRig' })
+      view3d.begin({ truck, road: active.runner.road, log: active.runner.poses!, ghost: ghostRun, trueSpeed: active.rig === 'jumpRig', ...(active.test ? { place: raidPlace(active.test.raid, active.test.stage) } : {}) })
     } else {
       const sr = active.runner
       view3d.begin({ truck, road: null, log: sr.poses!, beat: () => sr.freqs[Math.min(sr.index, sr.freqs.length - 1)] as number })
@@ -719,7 +767,7 @@ export function shopPanel(store: BuildStore, saves?: ShopSaves, coach?: Coach): 
     }
     const lines =
       channel === 'oil'
-        ? { warm: ride.front.damper.warmFrom - C0, limit: ride.front.damper.redLine - C0, include: [AIR - C0] }
+        ? { warm: ride.front.damper.warmFrom - C0, limit: ride.front.damper.redLine - C0, include: [a.air - C0] }
         : channel === 'travel'
           ? { warm: Math.min(...[ride.front, ride.rear].map((x) => (1 - x.bumpStopLength / x.bumpTravel) * 100)), limit: 100, include: [0] }
           : { warm: WARM_SHARE * 100, limit: 100, include: [0] }
@@ -802,8 +850,8 @@ export function shopPanel(store: BuildStore, saves?: ShopSaves, coach?: Coach): 
       report =
         a.rig === 'jumpRig'
           ? jumpReport(run, stopped, a.ghost, ctx, rival, view3d.works() && a.clips.size > 0 ? watch : null)
-          : lapReport(run, stopped, a.ghost, ctx)
-      if (!stopped && !coach) raceVerdict(report, a, ghostFromRun(a.cls, a.rig, a.truck.build, run))
+          : lapReport(run, stopped, a.ghost, { ...ctx, test: a.test })
+      if (!stopped && !coach && isFixedRig(a.rig)) raceVerdict(report, a, ghostFromRun(a.cls, a.rig, a.truck.build, run))
       const lastLap = run.laps[run.laps.length - 1]
       ghosts.set(ghostKey(a.cls, a.rig), {
         kind: 'laps',
@@ -814,6 +862,7 @@ export function shopPanel(store: BuildStore, saves?: ShopSaves, coach?: Coach): 
         stopped,
         trace: run.trace,
         history: run.history,
+        ...(a.test ? { raid: a.test.raid } : {}),
         ...(run.landings.length > 0 ? { landings: run.landings.map((l) => l.score) } : {}),
       })
     }
@@ -902,7 +951,7 @@ export function shopPanel(store: BuildStore, saves?: ShopSaves, coach?: Coach): 
     }
   })
 
-  box.append(testing, rigRow, rigText, lastLine, start, race.element, soundRow, live, reportHolder)
+  box.append(testing, rigRow, raidRow, rigText, lastLine, start, race.element, soundRow, live, reportHolder)
   sync()
   coach?.ready({ begin, stop: reset, fast: () => { fast = true } })
   return box

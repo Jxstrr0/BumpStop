@@ -14,6 +14,7 @@ The sim is in `src/sim/laps.ts` and `src/sim/shaker.ts`; the screens are in
 | Washboard ladder | 600 m of washboard and 1.2 km of rough gravel, from 40 km/h, 5 km/h faster each lap | The speed where the dampers fade |
 | Torture loop | Whoops, a rock garden, a graded bit and jumps, from 30 km/h, 5 km/h faster each lap | Bottoming, cracked mounts, snapped axles, cut tires, cracked frames |
 | Jump ramp | One tabletop jump a lap, six jumps from 45 to 70 km/h | How cleanly the truck lands: a score out of 100 for each landing |
+| Next-raid test | The next raid's own rough ground as one lap, in its own air, a tenth of Steady faster each lap (v1.57) | What gives first on that raid, and how far past its Steady speed the truck gets |
 
 Each class and rig always drives the same road, so running again after a
 fix shows exactly what the fix changed.
@@ -135,6 +136,44 @@ jump ground.
 
 The ghost truck works on the jump ramp like on the loops: your best run is
 the one that took the most jumps.
+
+## The next-raid test
+
+Added in v1.57 (Kelbo picked it, 22 December 2026). Every other rig is the
+same ground on a mild 20 °C day, so none of them said how a truck would take
+a frozen lake road, and from 1995 on the best parts last every lap. This one
+is built from the raid (`src/sim/raidTest.ts`, numbers in `RAID_TEST`):
+
+- **The ground:** each kind of rough ground the raid has, once a lap, in
+  proportion to its kilometres (at least 120 m each, about 1.5 km a lap).
+  Graded road and lake ice are left out: nothing on them wears a truck.
+- **The air:** the raid's coldest stage in winter, its hottest in summer,
+  and the 3D view is set in that stage's country.
+- **The speed:** each piece at its Steady speed for the class, times the
+  lap's share: 0.9 on lap 1, 1 on lap 2, 1.1 (about Push) on lap 3, up to
+  2.4 on lap 16. The speed shown is the average round the lap.
+- **The raid:** the career's next one, or one of the free-play raids picked
+  under the rig buttons.
+
+The report says how many times Steady the truck got to and what that leaves
+in hand (under 1.25 it won't hold Push, under 1.7 a bit, past that plenty),
+then runs the pace check on the raid's own ground and air. What trucks did
+when it was set (times Steady, best suspension parts of the year, no tuning):
+
+| | Stock | 1985 | 2005 | 2015 |
+| --- | --- | --- | --- | --- |
+| Light 4x4, Cold Start 300 (-28 °C) | tire 1.1 | tire 1.2 | tire 1.4 | tire 1.4 |
+| Light 4x4, Washboard 800 (28 °C) | tire 1.6 | fade 1.9 | tire 1.8 | tire 2.1 |
+| Heavy truck, Cold Start 300 | lasts | lasts | lasts | lasts |
+| Heavy truck, Washboard 800 | fade 2.2 | fade 2.0 | lasts | lasts |
+| Side-by-side, Washboard 800 | fade 1.6 | | lasts (2006) | lasts |
+
+In the cold nothing fades: the oil never gets past 55 °C, and what gives is
+a tire on a rock. A truck that lasts here isn't short of strength, so the
+way to a better place is a better ride (`docs/RAIDS.md`, Ride feel).
+
+There's no ghost truck to race on it, because the road changes with the
+calendar; the last run for the same raid still shows as the dashed line.
 
 ## Live
 

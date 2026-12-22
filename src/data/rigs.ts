@@ -11,6 +11,9 @@
  * - **Jump ramp** (v1.22, Kelbo picked it, 27 November 2026): one tabletop
  *   jump a lap, 5 km/h faster each time, with every landing scored: how
  *   level it came down, the bump stops, bottoming and bounces.
+ * - **Next-raid test** (v1.57, Kelbo picked it, 22 December 2026): the next
+ *   raid's own rough ground and cold as one lap, faster every time
+ *   (`src/sim/raidTest.ts` builds it from the raid).
  *
  * Each lap of a loop drives the same road (the loop doesn't change), at the
  * lap's speed times each piece's `pace`: slower through the rocks, flat out
@@ -35,8 +38,10 @@ export type LoopRigId = Exclude<RigId, 'jumpRig'>
  * Every rig in the shop, in the order the shop shows them. New rigs go on
  * the end: each rig's road seed comes from its place in this list.
  */
-export type ShopRigId = 'shaker' | RigId
-export const SHOP_RIGS: readonly ShopRigId[] = ['shaker', 'washboardLadder', 'tortureLoop', 'jumpRig']
+export type ShopRigId = 'shaker' | RigId | 'raidTest'
+/** The rigs that drive laps: everything but the shaker. */
+export type LapRigId = Exclude<ShopRigId, 'shaker'>
+export const SHOP_RIGS: readonly ShopRigId[] = ['shaker', 'washboardLadder', 'tortureLoop', 'jumpRig', 'raidTest']
 
 /**
  * A built tabletop jump, laid on top of a piece's ground (metres along the
@@ -78,7 +83,7 @@ export interface RigPiece {
 export type CourseId = `course:${string}`
 
 export interface Rig {
-  id: RigId | CourseId
+  id: LapRigId | CourseId
   pieces: readonly RigPiece[]
   /** First lap's speed (m/s). */
   startSpeed: number
@@ -125,6 +130,31 @@ export const RIGS: Readonly<Record<RigId, Rig>> = {
     maxLaps: 6,
   },
 }
+
+/**
+ * The next-raid test's lap (`src/sim/raidTest.ts`): the raid's rough ground,
+ * each kind once, in proportion to how much of it the raid has. Speeds are
+ * shares of the raid's Steady speed, so lap 2 is Steady and lap 3 is about
+ * Push; the last lap is 2.4 times Steady.
+ */
+export const RAID_TEST = {
+  /** About how long a lap is (m), and the least of any one ground on it. */
+  lap: 1500,
+  leastPiece: 120,
+  /** The first lap's speed and what each lap adds, as shares of Steady. */
+  firstLap: 0.9,
+  step: 0.1,
+  maxLaps: 16,
+  /**
+   * The report's word for what's in hand, by the share of Steady the truck
+   * broke at: below the first it can't hold Push for long, below the second
+   * it holds but wear will add up over the days.
+   */
+  hand: [1.25, 1.7],
+} as const
+
+/** The rigs whose lap is written down here, so it never changes; the next-raid test's comes from the raid. */
+export const isFixedRig = (rig: ShopRigId): rig is RigId => rig in RIGS
 
 /** Where a tabletop's lip, the end of its top and the foot of its landing are (m into the piece). */
 export function tableMarks(j: TableJump): { lip: number; topEnd: number; landEnd: number } {
