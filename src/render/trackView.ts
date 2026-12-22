@@ -49,7 +49,7 @@
 import * as THREE from 'three'
 import type { ClassId } from '../data/classes'
 import { PHOTO_LIFT, SWING, TRACK_CAMERA, type TruckLook } from '../data/graphics'
-import { LAND, LAND_COLOUR, SHAKER_FLOOR, SKY } from '../data/scenery'
+import { LAND, LAND_COLOUR, SHAKER_FLOOR } from '../data/scenery'
 import type { FailureKind } from '../data/wear'
 import { WEATHER_LOOK, type WeatherId } from '../data/weather'
 import type { TruckPaint } from '../data/livery'
@@ -65,9 +65,10 @@ import { addLights, applyLook, applyTier, cssColour, isDark, makeRenderer, onLoo
 import { TruckLamps, type NightLamps } from './lamps'
 import { NIGHT_LOOK } from '../data/graphics'
 import { Puffs } from './particles'
+import type { Place } from '../data/places'
 import { loadKit, plant, Props, Wires, type Kit } from './scenery'
-import { Sky, SKY_RADIUS, SUN_DIRECTION } from './sky'
-import { buildGround, isWinter, placePieces, wholeRows, type Ground } from './terrain'
+import { Sky, SKY_RADIUS } from './sky'
+import { buildGround, homePlace, placePieces, wholeRows, type Ground } from './terrain'
 import { frameTime, onTierChange, tierSettings } from './tiers'
 import { TruckModel, type FittedParts, type Stance, type TruckPose } from './truckModel'
 
@@ -166,6 +167,8 @@ export interface RunSetup {
   paint?: TruckPaint | null
   /** The road climbs this much per metre (the hill climb): only the picture tilts, the ride sim is the same. Left out for flat. */
   grade?: number
+  /** The country it's driven through (`src/data/places.ts`); left out for the test track's own. */
+  place?: Place
   /** Clips may show a rival truck (a raid stage): load one, the lighter model. */
   rivals?: boolean
 }
@@ -307,6 +310,8 @@ export function createTrackView(canvas: HTMLCanvasElement): TrackView {
   let ground: Ground | null = null
   // The scenery kit arrives a moment after the first truck does.
   let props: Props | null = null
+  // The raids' own pieces (a second kit), once a raid has asked for them.
+  let raidside = false
 
   // The shaker rig: the workshop, its floor, and four hydraulic posts with a pan under each wheel.
   const shop = new THREE.Group()
@@ -416,7 +421,9 @@ export function createTrackView(canvas: HTMLCanvasElement): TrackView {
     const dark = darkNow()
     // A pale northern sky by day; a deep blue one for night stages. Weather greys it, whitens it or browns it.
     const w = WEATHER_LOOK[weather]
-    const haze = new THREE.Color(dark ? w.dark : w.light)
+    const place = run?.road ? run.place?.sky ?? null : null
+    sky.setLook(weather, dark, place)
+    const haze = sky.horizon(new THREE.Color())
     const fog = scene.fog as THREE.Fog
     fog.color.copy(haze)
     if (run && !run.road) {
@@ -441,9 +448,15 @@ export function createTrackView(canvas: HTMLCanvasElement): TrackView {
       fog.far = Math.min(w.far, NIGHT_LOOK.fogFar)
       if (run?.road) scene.background = fog.color.clone()
     }
-    sky.setLook(weather, dark)
+    if (place && !dark && weather === 'clear') {
+      // The place's own daylight.
+      lights.hemi.intensity = place.sky
+      lights.hemi.groundColor.set(place.bounce)
+      lights.sun.color.set(place.sun.colour)
+      lights.sun.intensity = place.sun.power
+    }
     // Still water takes the colour of the sky above it.
-    waterMat.color.setHex(dark ? LAND_COLOUR.waterNight : LAND_COLOUR.water).lerp(new THREE.Color(dark ? SKY[weather].zenithDark : SKY[weather].zenith), 0.3)
+    waterMat.color.setHex(dark ? LAND_COLOUR.waterNight : run?.place?.colours.water ?? LAND_COLOUR.water).lerp(sky.zenith(new THREE.Color()), 0.3)
     shopFloorMat.color.copy(cssColour('--panel-2', '#ece8dc'))
     // The workshop's lights are dimmer on a night stage.
     shopMat.color.setScalar(dark ? 0.5 : 1)
@@ -453,13 +466,18 @@ export function createTrackView(canvas: HTMLCanvasElement): TrackView {
   }
   /** Dust off gravel; a white spray off snow and ice. */
   function dustColour(): void {
-    const snow = !!run?.road && isWinter(run.road)
+    const snow = !!run?.road && placeOf(run).winter
     const c = darkNow() ? (snow ? 0x8e99a8 : 0x6b6457) : (snow ? 0xf2f5f8 : 0xc8b89a)
     dust.setColour(c)
     // The cloud off a truck ahead is a shade darker than your own dust, so it reads against the pale road by day.
     rivalDust.setColour(new THREE.Color(c).multiplyScalar(darkNow() ? 1 : 0.86))
   }
   const stopLook = onLookChange(look)
+
+  /** The country a run is driven through. */
+  function placeOf(r: RunSetup): Place {
+    return r.place ?? homePlace(r.road ?? [])
+  }
 
   /** Fit the lens to a picture this shape: a tall one (full page on a phone) opens it up. */
   function frame(aspect: number): void {
@@ -507,19 +525,19 @@ export function createTrackView(canvas: HTMLCanvasElement): TrackView {
       ? wholeRows(first.distance - STREAM_BEHIND, first.distance + streamLap + STREAM_AHEAD)
       : wholeRows(first.distance - BEHIND, last.distance + AHEAD)
     const tier = tierSettings()
-    const winter = isWinter(run.road)
+    const place = placeOf(run)
     dustColour()
     strip.geometry.dispose()
     hills.geometry.dispose()
-    ground = buildGround({ pieces, halfTrack: truck.track / 2, winter, lap }, { from, to, origin, step: tier.roadStep, night })
+    ground = buildGround({ pieces, halfTrack: truck.track / 2, place, lap }, { from, to, origin, step: tier.roadStep, night })
     strip.geometry = ground.strip
     hills.geometry = ground.hills
-    // One sheet of water under the whole left side: it shows wherever the land dips below it. Frozen over in winter.
+    // One sheet of water under all the land: it shows wherever the land dips below it. Frozen over in winter.
     const far = LAND.columns[LAND.columns.length - 1]!
-    water.scale.set(ground.to - ground.from, far - LAND.seam, 1)
-    water.position.set((ground.from + ground.to) / 2 - origin, LAND.water, -(far + LAND.seam) / 2)
-    waterMat.roughness = winter ? 0.7 : 0.18
-    if (winter) waterMat.color.setHex(LAND_COLOUR.ice).multiplyScalar(night ? 0.45 : 1)
+    water.scale.set(ground.to - ground.from, far * 2, 1)
+    water.position.set((ground.from + ground.to) / 2 - origin, LAND.water, 0)
+    waterMat.roughness = place.winter ? 0.7 : 0.18
+    if (place.winter) waterMat.color.setHex(place.colours.ice ?? LAND_COLOUR.ice).multiplyScalar(night ? 0.45 : 1)
     if (props) {
       // Nothing tall between the cameras and the truck: the side-on camera stands 2.2 truck lengths out.
       const lane = 2.2 * truck.length + 4
@@ -778,7 +796,7 @@ export function createTrackView(canvas: HTMLCanvasElement): TrackView {
     camera.position.copy(world.localToWorld(aimPos.copy(camPos)))
     camera.lookAt(world.localToWorld(aimAt.copy(camTarget)))
     const sun = world.localToWorld(aimAt.set(tx, 0, 0))
-    lights.sun.position.copy(sun).addScaledVector(SUN_DIRECTION, 19)
+    lights.sun.position.copy(sun).addScaledVector(sky.toSun, 19)
     lights.sun.target.position.copy(sun)
     sky.follow(camera.position)
   }
@@ -1083,10 +1101,15 @@ export function createTrackView(canvas: HTMLCanvasElement): TrackView {
     async setRun(next) {
       const mine = ++ticket
       // The scenery kit too. If it can't be fetched the truck still drives, on bare land.
-      if (!props) {
-        const kit = await loadKit().catch(() => null)
-        if (mine !== ticket) return
-        if (kit) useKit(kit)
+      const [kit, more] = await Promise.all([
+        props ? null : loadKit().catch(() => null),
+        next.place && !raidside ? loadKit('raidside').catch(() => null) : null,
+      ])
+      if (mine !== ticket) return
+      if (kit) useKit(kit)
+      if (more && props) {
+        props.add(more)
+        raidside = true
       }
       if (truck?.cls !== next.cls) {
         const model = await TruckModel.load(next.cls)
@@ -1142,12 +1165,13 @@ export function createTrackView(canvas: HTMLCanvasElement): TrackView {
       }
       const indoors = !next.road
       const wasIndoors = !!run && !run.road
+      const moved = run?.place !== next.place
       run = next
       // Uphill along the road (+x): a tilt about the cross-track axis.
       world.rotation.z = Math.atan(next.road ? next.grade ?? 0 : 0)
       clip = []
-      // Indoors and outdoors have different air (haze, background).
-      if (indoors !== wasIndoors) look()
+      // Indoors and outdoors have different air (haze, background), and so do two places.
+      if (indoors !== wasIndoors || moved) look()
       truck.stance = next.stance
       truck.fit(next.parts)
       truck.breakCorner(null)

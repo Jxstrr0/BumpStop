@@ -16,18 +16,24 @@
  * the truck's left) and the truck. The suspension is the show.
  */
 import * as THREE from 'three'
-import { CAUTION, LAND, ROADSIDE, START_LINE, SUMMER, WINTER, type Scatter } from '../data/scenery'
+import type { Line } from '../data/places'
+import { CAUTION, LAKE_ICE, LAND, ROADSIDE, START_LINE } from '../data/scenery'
 import { loadGlb } from './glb'
-import { hash2, lumps, wood, type Ground } from './terrain'
+import { hash2, lumps, onLake, wood, type Ground } from './terrain'
 
 /** Every piece's shape, by name. */
 export type Kit = ReadonlyMap<string, THREE.BufferGeometry>
 
-let kit: Promise<Kit> | null = null
+/** The two kits: Birchland's own scenery, and what the raids add to it (`src/data/places.ts`). */
+export type KitName = 'scenery' | 'raidside'
 
-/** Fetch the scenery kit (once; every view shares it). */
-export function loadKit(): Promise<Kit> {
-  kit ??= loadGlb('scenery').then((root) => {
+const kits = new Map<KitName, Promise<Kit>>()
+
+/** Fetch a scenery kit (once; every view shares it). */
+export function loadKit(name: KitName = 'scenery'): Promise<Kit> {
+  const had = kits.get(name)
+  if (had) return had
+  const kit = loadGlb(name).then((root) => {
     const out = new Map<string, THREE.BufferGeometry>()
     root.updateMatrixWorld(true)
     root.traverse((o) => {
@@ -38,7 +44,8 @@ export function loadKit(): Promise<Kit> {
     return out
   })
   // A failed fetch isn't kept: the next view tries again.
-  kit.catch(() => (kit = null))
+  kit.catch(() => kits.delete(name))
+  kits.set(name, kit)
   return kit
 }
 
@@ -46,6 +53,9 @@ export function loadKit(): Promise<Kit> {
 export function kitMaterial(): THREE.MeshStandardMaterial {
   return new THREE.MeshStandardMaterial({ vertexColors: true, roughness: 0.9, metalness: 0, side: THREE.DoubleSide })
 }
+
+/** A piece called `Glow_<name>` is the part of `<name>` that gives off light: it stands on the same spot and never dims. */
+const GLOW = 'Glow_'
 
 /** How dark the scenery goes on a night stage. */
 const NIGHT_DIM = 0.5
@@ -62,11 +72,17 @@ export interface Planter {
 export class Props implements Planter {
   readonly group = new THREE.Group()
   readonly material = kitMaterial()
+  private glow = new THREE.MeshBasicMaterial({ vertexColors: true, side: THREE.DoubleSide })
   private meshes = new Map<string, THREE.InstancedMesh>()
   /** Per piece: x, y, z, turn, size, tint for each copy. */
   private lists = new Map<string, number[]>()
 
   constructor(private kit: Kit) {}
+
+  /** Add another kit's pieces. */
+  add(more: Kit): void {
+    this.kit = new Map([...this.kit, ...more])
+  }
 
   begin(): void {
     for (const list of this.lists.values()) list.length = 0
@@ -76,6 +92,7 @@ export class Props implements Planter {
     let list = this.lists.get(piece)
     if (!list) this.lists.set(piece, (list = []))
     list.push(x, y, z, turn, size, tint)
+    if (this.kit.has(GLOW + piece)) this.put(GLOW + piece, x, y, z, turn, size)
   }
 
   end(night: boolean): void {
@@ -85,8 +102,9 @@ export class Props implements Planter {
     const s = new THREE.Vector3()
     const up = new THREE.Vector3(0, 1, 0)
     const c = new THREE.Color()
-    const dim = night ? NIGHT_DIM : 1
     for (const [piece, list] of this.lists) {
+      const lit = piece.startsWith(GLOW)
+      const dim = night && !lit ? NIGHT_DIM : 1
       const count = list.length / 6
       let mesh = this.meshes.get(piece)
       if (count > (mesh?.instanceMatrix.count ?? 0)) {
@@ -97,7 +115,7 @@ export class Props implements Planter {
           this.group.remove(mesh)
           mesh.dispose()
         }
-        mesh = new THREE.InstancedMesh(geometry, this.material, Math.ceil(count * 1.4) + 4)
+        mesh = new THREE.InstancedMesh(geometry, lit ? this.glow : this.material, Math.ceil(count * 1.4) + 4)
         // Scenery neither casts nor takes the truck's shadow (the sun's shadow only reaches round the truck).
         mesh.castShadow = false
         mesh.receiveShadow = false
@@ -124,6 +142,7 @@ export class Props implements Planter {
   dispose(): void {
     for (const mesh of this.meshes.values()) mesh.dispose()
     this.material.dispose()
+    this.glow.dispose()
   }
 }
 
@@ -202,15 +221,43 @@ export function plant(props: Planter, ground: Ground, o: PlantOptions): number[]
   /** A spacing near `want` that divides the lap, so things come round in the same place each lap. */
   const every = (want: number) => (lap > 0 ? lap / Math.max(1, Math.round(lap / want)) : want)
 
+  /** One spot every `want` metres or so, the same each lap: its number `n`, and `s` along the road. */
+  const spots = (want: number, salt: number) => {
+    const gap = every(want)
+    const out: { n: number; s: number; gap: number }[] = []
+    for (let k = Math.floor(ground.from / gap); k * gap <= ground.to; k++) {
+      const n = lap > 0 ? mod(k, Math.round(lap / gap)) : k
+      out.push({ n, s: (k + 0.2 + hash2(n, salt) * 0.6) * gap, gap })
+    }
+    return out
+  }
+
   // --- Things people put there (first, so the forest can leave room for them). ---
   /** Circles to keep clear: s, z, radius. */
   const clear: number[] = []
-  const lineRuns = (s: number) => lumps(s, 0, 420, lap, 7) > 0.5
-  const wallRuns = (s: number) => o.cover >= ROADSIDE.wallCover && lumps(s, 0, 260, lap, 8) > 0.6
+  /** Is this spot, with `room` metres round it, inside one of them? */
+  const blocked = (s: number, z: number, room = 0) => {
+    for (let i = 0; i < clear.length; i += 3) {
+      if (Math.hypot(s - clear[i]!, z - clear[i + 1]!) < clear[i + 2]! + room) return true
+    }
+    return false
+  }
+  const place = land.place
+  /** On the ice of a lake, on dry land, or (coming ashore) neither. */
+  const iceAt = (s: number) => onLake(land, s) > 0.7
+  const dryAt = (s: number) => onLake(land, s) === 0
+  const lineRuns = (s: number) => place.poles === 'all' || (place.poles === 'some' && dryAt(s) && lumps(s, 0, 420, lap, 7) > 0.5)
+  /** Does this fence, wall or bank run here? (The first of them keeps the test track's walls where they were.) */
+  const runs = (l: Line, i: number, s: number) =>
+    (l.piece !== 'Wall' || o.cover >= ROADSIDE.wallCover) && (l.ice ? iceAt(s) : dryAt(s)) && lumps(s, 0, 260, lap, 8 + i * 0.37) > 1 - l.share
 
   // Marker posts down the far side.
   const postGap = every(ROADSIDE.postEvery)
-  for (let k = Math.ceil(ground.from / postGap); k * postGap <= ground.to; k++) here(k * postGap, edge + 0.55, 'Post')
+  for (let k = Math.ceil(ground.from / postGap); k * postGap <= ground.to; k++) {
+    // Out on a lake the road is marked with spruce boughs stood in the snow, as real ice roads are.
+    if (iceAt(k * postGap)) here(k * postGap, edge + 1.5, 'IceMarker', k)
+    else here(k * postGap, edge + 0.55, 'Post')
+  }
 
   // A caution board before rough ground, like the roadbook's own danger marks.
   land.pieces.forEach((p, i) => {
@@ -235,28 +282,48 @@ export function plant(props: Planter, ground: Ground, o: PlantOptions): number[]
     poles.push(s - o.origin, y - 0.1, ROADSIDE.poleOut)
   }
 
-  // A dry-stone wall along the right in places, with a gate now and then.
-  const wallGap = every(ROADSIDE.wallLength)
-  for (let k = Math.ceil((o.from - 60) / wallGap); k * wallGap <= o.to + 90; k++) {
-    const s = k * wallGap
-    if (!wallRuns(s)) continue
-    const gate = mod(k, 23) === 11
-    here(s, ROADSIDE.wallOut, gate ? 'Gate' : 'Wall', 0, 1, 0.92 + hash2(k, 5) * 0.14, gate ? 0 : 0.06)
-  }
+  // Walls (with a gate now and then), fences and snowbanks along the right, in lengths.
+  place.lines.forEach((line, i) => {
+    const gap = every(ROADSIDE.lineLength)
+    for (let k = Math.ceil((o.from - 60) / gap); k * gap <= o.to + 90; k++) {
+      const s = k * gap
+      if (!runs(line, i, s)) continue
+      const gate = line.piece === 'Wall' && mod(k, 23) === 11
+      here(s, line.out, gate ? 'Gate' : line.piece, 0, 1, 0.92 + hash2(k, 5) * 0.14, gate ? 0 : 0.06)
+    }
+  })
 
   // A stone bothy back from the road, its door to the road, and a cairn on the verge further on.
-  const bothyGap = every(ROADSIDE.bothyEvery)
-  for (let k = Math.floor(ground.from / bothyGap); k * bothyGap <= ground.to; k++) {
-    const n = lap > 0 ? mod(k, Math.round(lap / bothyGap)) : k
-    const s = (k + 0.2 + hash2(n, 21) * 0.6) * bothyGap
-    const z = 15 + hash2(n, 22) * 5
-    if (s > ground.from && s < ground.to) {
-      here(s, z, 'Bothy', Math.PI + (hash2(n, 23) - 0.5) * 0.5, 1, 1, 0.15)
-      clear.push(s, z, 8.5)
+  if (place.bothies) {
+    for (const { n, s, gap } of spots(ROADSIDE.bothyEvery, 21)) {
+      const z = 15 + hash2(n, 22) * 5
+      if (s > ground.from && s < ground.to) {
+        here(s, z, 'Bothy', Math.PI + (hash2(n, 23) - 0.5) * 0.5, 1, 1, 0.15)
+        clear.push(s, z, 8.5)
+      }
+      const cairn = s + gap * 0.45
+      if (cairn > ground.from && cairn < ground.to) here(cairn, edge + 4.2, 'Cairn', hash2(n, 24) * 6)
     }
-    const cairn = s + bothyGap * 0.45
-    if (cairn > ground.from && cairn < ground.to) here(cairn, edge + 4.2, 'Cairn', hash2(n, 24) * 6)
   }
+
+  // What the place has standing back from the road: farmyards, log decks, ice huts, a headframe.
+  place.stands.forEach((stand, i) => {
+    for (const { n, s } of spots(stand.every, 41 + i)) {
+      if (s < ground.from + 12 || s > ground.to - 12 || !(stand.ice ? iceAt(s) : dryAt(s))) continue
+      const z = stand.near + hash2(n, 47 + i) * (stand.far - stand.near)
+      const group = stand.groups[Math.floor(hash2(n, 53 + i) * stand.groups.length)]!
+      // Not on top of something else, and not in a pond or half in one.
+      if (stand.clear > 0 && group.some(([, along, out]) => blocked(s + along, z + out, stand.clear))) continue
+      if (!stand.ice && group.some(([, along, out]) => ground.at(s + along, z + out) < LAND.water + 0.35)) continue
+      for (const [piece, along, out, turn = 0, size = 1] of group) {
+        // On the lowest of the ground under it, so nothing big stands with a corner in the air.
+        const reach = stand.clear > 7 ? 2 : 0
+        const y = Math.min(...[-reach, reach].flatMap((a) => [-reach, reach].map((b) => ground.at(s + along + a, z + out + b))))
+        props.put(piece, s + along - o.origin, y - 0.05, z + out, turn, size)
+        if (stand.clear > 0) clear.push(s + along, z + out, stand.clear)
+      }
+    }
+  })
 
   // The test loop's start line: the arch over the road, the timing hut, tire stacks, pennants and straw bales.
   if (o.loop && lap > 0) {
@@ -276,16 +343,8 @@ export function plant(props: Planter, ground: Ground, o: PlantOptions): number[]
     }
   }
 
-  const blocked = (s: number, z: number) => {
-    for (let i = 0; i < clear.length; i += 3) {
-      if (Math.hypot(s - clear[i]!, z - clear[i + 1]!) < clear[i + 2]!) return true
-    }
-    return false
-  }
-
   // --- The forest and the ground cover, from the tables. ---
-  const layers: readonly Scatter[] = land.winter ? WINTER : SUMMER
-  layers.forEach((layer, li) => {
+  place.layers.forEach((layer, li) => {
     // Small things only near the camera; trees all the way into the haze.
     const small = layer.cell < 3.5
     const a0 = small ? o.from - 20 : ground.from
@@ -309,10 +368,13 @@ export function plant(props: Planter, ground: Ground, o: PlantOptions): number[]
           let chance = (layer.chance + (layer.chanceFar - layer.chance) * u) * o.cover
           if (layer.wood) chance *= 0.1 + 0.9 * wood(land, s, z)
           if (hash2(ci, key + 3.9) > chance) continue
+          // Lake ice has its own things on it, and nothing else grows there this side of the far shore.
+          const ice = onLake(land, s)
+          if (layer.ice ? ice < 0.7 : ice > 0 && d < LAND.seam + LAKE_ICE.shore[1]) continue
           // Keep the cameras' view of the truck clear.
           if (layer.tall && side < 0 && d < o.lane) continue
           // Room for the power line and the wall on the right.
-          if (layer.tall && side > 0 && d < 12.5 && (lineRuns(s) || wallRuns(s))) continue
+          if (layer.tall && side > 0 && d < 12.5 && (lineRuns(s) || place.lines.some((l, i) => runs(l, i, s)))) continue
           if (blocked(s, z)) continue
           const y = ground.at(s, z)
           const shore = y < LAND.water + 0.6

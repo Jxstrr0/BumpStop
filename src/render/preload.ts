@@ -6,7 +6,7 @@
  * track view's code all at once, and the picture stalled. A moment after the
  * game has loaded and the phone has nothing else to do, this does that work
  * ahead of time: the truck for the class on the build screen, the scenery
- * kit, and the track view's code. Each is kept, so the views pick them up
+ * kits, and the track view's code. Each is kept, so the views pick them up
  * at once (the loaders share one copy of each; see `truckModel.ts` and
  * `scenery.ts`).
  *
@@ -25,4 +25,6 @@ export async function preload3d(cls: ClassId): Promise<void> {
     loadKit(),
     import('./trackView'),
   ])
+  // The raids' own scenery last: the Build and Test tabs don't need it.
+  await loadKit('raidside').catch(() => undefined)
 }
