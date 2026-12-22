@@ -36,7 +36,7 @@ const SHOT_H_LOG = 440
 const CARD_SLOTS: readonly SlotId[] = ['frontSusp', 'rearSusp', 'dampers', 'bumpStops', 'tires', 'axles', 'engine']
 const ADDRESS = 'bumpstop.longlight.games'
 
-const HEAD = "'Big Shoulders', 'Arial Narrow', sans-serif"
+const HEAD = "'Kanit', 'Arial Black', sans-serif"
 const MONO = "'Overpass Mono', ui-monospace, monospace"
 const UI = "system-ui, -apple-system, 'Segoe UI', Roboto, sans-serif"
 const STUDIO = "'Space Grotesk', system-ui, sans-serif"
@@ -62,7 +62,7 @@ async function prepareCard(): Promise<void> {
   const img = logo(isDark())
   await Promise.all([
     document.fonts?.load(`800 100px ${HEAD}`),
-    document.fonts?.load(`700 50px ${HEAD}`),
+    document.fonts?.load(`600 44px ${HEAD}`),
     document.fonts?.load(`600 30px ${MONO}`),
     document.fonts?.load(`400 24px ${MONO}`),
     document.fonts?.load(`500 20px ${STUDIO}`),
@@ -85,13 +85,12 @@ export function drawCard(store: BuildStore, shot: HTMLCanvasElement | null): HTM
   const cls = CLASSES.find((c) => c.id === b.cls)!
   const dark = isDark()
   const c = {
-    bg: cssVar('--bg', '#f4f1e8'),
-    panel: cssVar('--panel-2', '#ece8dc'),
-    line: cssVar('--line', '#d4cebf'),
-    ink: cssVar('--ink', '#25272b'),
-    muted: cssVar('--muted', '#5b5d61'),
+    bg: cssVar('--bg', '#dccdb0'),
+    panel: cssVar('--panel-2', '#f3ece0'),
+    line: cssVar('--line', '#cdbfa6'),
+    ink: cssVar('--ink', '#1b1c1f'),
+    muted: cssVar('--muted', '#57524a'),
     accent: cssVar('--accent', '#ff4fb2'),
-    onAccent: cssVar('--on-accent', '#25272b'),
   }
   const card = document.createElement('canvas')
   card.width = W
@@ -102,18 +101,20 @@ export function drawCard(store: BuildStore, shot: HTMLCanvasElement | null): HTM
   g.fillRect(0, 0, W, H)
   g.textBaseline = 'alphabetic'
 
-  // The title on its highlighter swipe, like the top of the page.
-  g.font = `800 100px ${HEAD}`
+  // The title on its door plate, like the top of the page.
+  g.font = `800 84px ${HEAD}`
   const title = t('game.name').toUpperCase()
   const tw = g.measureText(title).width
+  g.fillStyle = '#fffdf8'
+  g.fillRect(M, 58, tw + 40, 112)
   g.fillStyle = c.accent
-  g.fillRect(M - 10, 66, tw + 20, 96)
-  g.fillStyle = c.onAccent
-  g.fillText(title, M, 150)
+  g.fillRect(M, 158, tw + 40, 12)
+  g.fillStyle = '#1b1c1f'
+  g.fillText(title, M + 18, 142)
   // The class and the year, right-aligned.
   g.textAlign = 'right'
   g.fillStyle = c.ink
-  g.font = `700 50px ${HEAD}`
+  g.font = `600 44px ${HEAD}`
   g.fillText(t(cls.name).toUpperCase(), W - M, 112)
   g.font = `600 32px ${MONO}`
   g.fillStyle = c.muted

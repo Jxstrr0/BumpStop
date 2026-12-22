@@ -44,7 +44,7 @@ export function isFullTruckModel(path: string): boolean {
  */
 export function precacheList(paths: readonly string[]): string[] {
   return paths
-    .filter((p) => p !== 'sw.js' && p !== 'CNAME')
+    .filter((p) => p !== 'sw.js' && p !== 'CNAME' && p !== 'og.jpg')
     .filter((p) => !p.endsWith('.map') && !p.endsWith('.woff'))
     .filter((p) => !isFullTruckModel(p))
     .slice()
