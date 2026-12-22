@@ -20,7 +20,7 @@ async function shoot(html, width, height, path, type = 'png') {
   await page.setViewportSize({ width, height })
   await page.setContent(`<style>*{margin:0;box-sizing:border-box}body{width:${width}px;height:${height}px;overflow:hidden}</style>${html}`)
   await page.evaluate('document.fonts.ready')
-  await page.screenshot({ path, type, omitBackground: type === 'png', ...(type === 'jpeg' ? { quality: 86 } : {}) })
+  await page.screenshot({ path, type, omitBackground: type === 'png', ...(type === 'jpeg' ? { quality: 90 } : {}) })
 }
 
 if (what === 'icons') {

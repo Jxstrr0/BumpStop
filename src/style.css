@@ -1847,10 +1847,12 @@ html.on-start .tabs { visibility: hidden; }
   height: clamp(220px, 41vh, 400px);
   margin: 0 -16px;
   object-fit: cover;
-  object-position: 50% 40%;
+  object-position: 50% 30%;
   clip-path: polygon(0 0, 100% 0, 100% 88%, 0 100%);
 }
 .start-title { position: relative; margin-top: clamp(-104px, -12vh, -60px); padding: 0; }
+/* Wide enough for the name on one line: a shorter plate, so it stays off the wheels. */
+@media (min-width: 480px) { .start-title { margin-top: -52px; } }
 .start-title h1 { font-size: clamp(48px, 17vw, 76px); line-height: 0.86; margin: 0 0 16px -4px; }
 .start-title .tagline { margin: 0; font-size: 18px; font-weight: 700; line-height: 1.35; }
 @media (prefers-color-scheme: dark) {
