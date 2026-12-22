@@ -24,7 +24,7 @@ import { detExp } from './det'
 import { heightAt, type Profile } from './ground'
 
 export const CORNERS = 4
-const DT = 1 / SIM.stepsPerSecond
+export const DT = 1 / SIM.stepsPerSecond
 const G = SIM.gravity
 
 /** Everything that changes from step to step. Plain numbers, so it can be saved and restored exactly. */

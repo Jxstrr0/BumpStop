@@ -1,5 +1,5 @@
 <svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 512 512">
-  <!-- Bump Stop: a coil-over shock in door-plate white over the works stripes (the "Works livery" look, 1.54). scripts/pictures.mjs renders the PNGs. -->
+  <!-- Bump Stop: a coil-over shock in door-plate white over the works stripes (the "Works livery" look, 1.55). scripts/pictures.mjs renders the PNGs. -->
   <clipPath id="tile"><rect width="512" height="512" rx="96"/></clipPath>
   <g clip-path="url(#tile)">
     <rect width="512" height="512" fill="#1b1c1f"/>

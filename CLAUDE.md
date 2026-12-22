@@ -94,7 +94,7 @@ docs/         the plan, NAMES.md, STATUS.md
   fix it" jump. Fade comes out of the damper heat physics, never a dice roll.
 - Player-facing text lives in `src/data/strings.ts`.
 
-## Look ("Works livery"; Kelbo picked it, 22 December 2026, 1.54.0.0)
+## Look ("Works livery"; Kelbo picked it, 22 December 2026, 1.55.0.0)
 
 The paint of a 1980s rally team. Sand pages, white panels with three slanted
 stripes along the top, slanted lettering, the name on a tilted white door

@@ -8,11 +8,13 @@
  * It's worked out a ground at a time between frames, so the page never
  * freezes while the ride sim drives.
  */
+import { RIDE_FEEL } from '../data/rideFeel'
 import { PACES, type DriverId, type PaceId, type RaidGround } from '../data/raids'
 import { t, tf, type StringKey } from '../data/strings'
 import type { BuiltTruck } from '../sim/build'
 import { checkGround, verdict, type CheckBand, type GroundCheck, type PaceVerdict } from '../sim/paceCheck'
-import { toCelsius } from '../sim/units'
+import { rideFeel } from '../sim/rideFeel'
+import { msToKmh, toCelsius } from '../sim/units'
 import { BAND_WORD } from './charts'
 import { el, num } from './dom'
 
@@ -31,11 +33,21 @@ export function verdictText(v: PaceVerdict): string {
   return tf('paceCheck.line', { pace: t(`pace.${v.pace}` as StringKey), oil, wear })
 }
 
+/** How fast the driver takes a ground at Steady, and what the truck's ride has to do with it. */
+export function rideText(speed: number, feel: number, ground: RaidGround): string {
+  const pct = Math.round(Math.abs(feel - 1) * 100)
+  const ride = Math.abs(feel - 1) < RIDE_FEEL.likeStock
+    ? t('paceCheck.rideStock')
+    : tf(feel > 1 ? 'paceCheck.rideFaster' : 'paceCheck.rideSlower', { pct: num(pct) })
+  return tf('paceCheck.ride', { ground: t(`ground.${ground}` as StringKey), kmh: num(msToKmh(speed)), ride })
+}
+
 const BAND_CLASS: Record<CheckBand, string> = { cool: 'cool-text', warm: 'warm-text', hot: 'hot-text' }
 
 /**
- * The pace check block: a heading, a line on what it is, then a line per
- * pace call once worked out. `grounds` should be `groundsToCheck`ed; with
+ * The pace check block: a heading, a line on what it is, then once worked
+ * out a line per pace call, and a line per ground on how fast the truck's
+ * ride lets the driver go. `grounds` should be `groundsToCheck`ed; with
  * none, it says the ground is all fast and smooth.
  */
 export function paceCheckBlock(truck: BuiltTruck, driver: DriverId | null, grounds: readonly RaidGround[], airC: number, lead: StringKey): HTMLElement {
@@ -67,6 +79,9 @@ export function paceCheckBlock(truck: BuiltTruck, driver: DriverId | null, groun
       const v = verdict(p, checks[p])
       list.append(el('li', BAND_CLASS[v.band], verdictText(v)))
     }
+    const rides = el('ul', 'raid-list')
+    for (const c of checks.steady) rides.append(el('li', undefined, rideText(c.speed, rideFeel(truck, c.ground), c.ground)))
+    box.append(el('p', 'small', t('paceCheck.rideLead')), rides)
   }
   window.setTimeout(step, 0)
   return box
