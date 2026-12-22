@@ -91,6 +91,7 @@ import { iceReading, type IceBand } from './ice'
 import { raidGrudges } from './grudges'
 import { stageRubs } from './encounters'
 import { rivalsIn, rivalStages, type RivalStage } from './rivals'
+import { rideFeel } from './rideFeel'
 import { hashString, Rng } from './rng'
 import { runStage } from './stage'
 import { fromCelsius } from './units'
@@ -344,16 +345,21 @@ export function studFactor(truck: BuiltTruck, ground: RaidGround): number {
 /** The fastest the truck can take the tightest corner on this winter ground (m/s), or Infinity on summer ground. */
 export function cornerSpeed(truck: BuiltTruck, ground: RaidGround): number {
   if (!WINTER_GROUND.includes(ground)) return Infinity
-  return STEADY_KMH[truck.build.cls][ground] * KMH * CORNERS.margin * detPow(gripRatio(truck, ground), CORNERS.gripPower)
+  // The ride counts here as much as in the speed itself, so going faster for a better one never puts the truck off the road.
+  return STEADY_KMH[truck.build.cls][ground] * KMH * CORNERS.margin * detPow(gripRatio(truck, ground), CORNERS.gripPower) * rideFeel(truck, ground)
 }
 
-/** The speed the driver takes a piece of ground at, on this pace call (m/s). */
+/** The speed an average driver (no quicker or harder than par) takes a piece of ground at, on this pace call (m/s): faster in a truck that rides well (`rideFeel.ts`). */
+export function averageSpeed(truck: BuiltTruck, ground: RaidGround, pace: PaceId, power = powerFactor(truck)): number {
+  const v = STEADY_KMH[truck.build.cls][ground] * KMH * PACE_SPEED[pace] * studFactor(truck, ground) * rideFeel(truck, ground)
+  return RAID.fastGround.includes(ground) ? v * power : v
+}
+
+/** The speed this driver takes a piece of ground at, on this pace call (m/s). */
 export function groundSpeed(truck: BuiltTruck, driver: DriverId, ground: RaidGround, pace: PaceId, power = powerFactor(truck)): number {
   const d = DRIVERS[driver]
-  let v = STEADY_KMH[truck.build.cls][ground] * KMH * PACE_SPEED[pace] * d.speed * studFactor(truck, ground)
-  if (RAID.harshGround.includes(ground)) v *= 1 + RAID.hardSpeed * d.hardness
-  if (RAID.fastGround.includes(ground)) v *= power
-  return v
+  const v = averageSpeed(truck, ground, pace, power) * d.speed
+  return RAID.harshGround.includes(ground) ? v * (1 + RAID.hardSpeed * d.hardness) : v
 }
 
 /** Better lines save time on the driver's good ground without changing the hits. */
