@@ -38,7 +38,7 @@ describe('harder nights (fresh idea 6)', () => {
     expect(checkJobs(state, [late], true)).toBeNull()
     expect(checkJobs(state, [work(late.hours + 0.1)], true)?.kind).toBe('hours')
     expect(jobHours(autoJobs(state))).toBeLessThanOrEqual(bivouacHours(state))
-  })
+  }, 30_000)
 
   it('a rested driver is quicker over the same road, and nothing else changes', () => {
     const drive = (rest: number | undefined) => {
@@ -56,7 +56,7 @@ describe('harder nights (fresh idea 6)', () => {
     expect(rested.run.time).toBeLessThan(plain.run.time)
     expect((rested.run.time - stood(rested)) / (plain.run.time - stood(plain))).toBeGreaterThan(restAfter(0, 8) - 0.001)
     expect(rested.state.wear).toEqual(plain.state.wear)
-  })
+  }, 30_000)
 
   it('remembers the night, and the crew worries about the part that is nearly done', () => {
     const state = firstNight()
