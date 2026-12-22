@@ -154,6 +154,23 @@ export const ROADSIDE = {
   bothyEvery: 520,
 } as const
 
+/** Tire tracks on the road (`src/render/tracks.ts`). Distances across the road are in half track widths, so the ruts sit under any truck's wheels. */
+export const TRACKS = {
+  /** The picture's size (px), and how much road it covers: metres along, and half track widths each side of the middle. */
+  size: [512, 1024],
+  length: 12,
+  half: 2.1,
+  /** A tire's width (half track widths), and one row of tread (m). */
+  tire: 0.34,
+  tread: 0.09,
+  /** Each track: how far across, how far it wanders, how many bends in the picture, and how dark (0 to 1). */
+  lines: [
+    [-1, 0.03, 1, 0.3], [1, 0.03, 1, 0.3],
+    [-0.72, 0.2, 1, 0.16], [1.28, 0.2, 1, 0.16],
+    [-1.35, 0.16, 2, 0.13], [0.6, 0.16, 2, 0.13],
+  ],
+} as const
+
 /** The test loop's start line (rigs only): where things stand, in metres past the start of the lap. */
 export const START_LINE = {
   arch: 8,
