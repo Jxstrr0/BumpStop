@@ -12,7 +12,7 @@
  *
  *   PR 12d: Offline play and install — v0.12.3.0 (#68)   (this repo's merges)
  *   0.12.3.0: Offline play and install
- *   Offline play and install (0.12.3.0)
+ *   Offline play and install (0.12.3.0), or (v0.12.3.0)
  *
  * The first is how every merge here is titled; before this script only the
  * other two were looked for, so every release was titled "update".
@@ -44,8 +44,9 @@ export function releaseSummary(version, titles) {
         const tail = ` ${dash} v${version}`
         if (title.endsWith(tail)) summary = title.slice(0, -tail.length)
       }
-      const bracket = ` (${version})`
-      if (!summary && title.endsWith(bracket)) summary = title.slice(0, -bracket.length)
+      for (const bracket of [` (${version})`, ` (v${version})`]) {
+        if (!summary && title.endsWith(bracket)) summary = title.slice(0, -bracket.length)
+      }
     }
     summary = summary.replace(STAGE, '').trim()
     if (summary) found = summary
