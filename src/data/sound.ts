@@ -176,6 +176,8 @@ export const BUZZ = {
   hit: [14],
   hardHit: [28],
   break: [40, 60, 140],
+  warn: [15, 60, 15],
+  lasted: [30, 80, 30],
 } as const
 
 /** The sound each failure makes when it lets go. */

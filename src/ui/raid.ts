@@ -31,6 +31,7 @@
  */
 import { clipCall } from '../audio/pacenotes'
 import { getRadio } from '../audio/radio'
+import { makeSound } from '../audio/sound'
 import { CLASSES } from '../data/classes'
 import type { TruckPaint } from '../data/livery'
 import type { RadioLine } from '../data/radio'
@@ -75,6 +76,7 @@ import { darkAt, darkFrom } from '../sim/night'
 import type { BuildStore } from './buildStore'
 import { BAND_WORD, bandOf, lineChart, type Band, type LineChart } from './charts'
 import { raidNeedsCard } from './raidNeeds'
+import { breakMoment } from './breakFeel'
 import { el, num, showTabFor } from './dom'
 import { setRaidUnderWay } from './events'
 import { endOf, fixJump, fixUseful, jumpTo } from './fixes'
@@ -400,6 +402,8 @@ export function raidPanel(store: BuildStore, saves?: RaidSaves, career?: RaidCar
   let onViewFail: () => void = () => {}
   const view3d = raidView(() => onViewFail())
   const radio = getRadio()
+  // Only for the moments: a break, and the finish.
+  const sound = makeSound()
   /** Stops the last stage's captions listener. */
   let unCaption: () => void = () => {}
   /** Hand the garage a copy, so a stage driven after this can't change what's saved. */
@@ -760,6 +764,7 @@ export function raidPanel(store: BuildStore, saves?: RaidSaves, career?: RaidCar
     // Every way in here is a tap, which is when browsers let sound start.
     radio.hush()
     radio.wake()
+    sound.wake()
     const raid = raidOf(s)
     const totalM = stageKm(r.spec) * 1000
     const head = el('h3', 'raid-day', `${tf('raidUi.day', { n: String(r.stage + 1), total: String(raid.stages.length) })} · ${t(r.spec.tag)}`)
@@ -1035,6 +1040,8 @@ export function raidPanel(store: BuildStore, saves?: RaidSaves, career?: RaidCar
         const eased = r.stops.filter((st) => st.leg === leg && st.at <= c.at).length
         headline(c.at, t(`ground.${c.ground}` as StringKey), PACES[Math.max(0, PACES.indexOf(pace) - Math.min(RAID.easeSteps, eased))] as PaceId)
       }
+      // Which clip's break has had its moment.
+      let broke = -1
       const frame = (now: number) => {
         if (run !== r) return
         const c = clips[i]
@@ -1042,6 +1049,12 @@ export function raidPanel(store: BuildStore, saves?: RaidSaves, career?: RaidCar
         const span = c.poses[c.poses.length - 1]!.t - c.poses[0]!.t
         const played = Math.min(span, ((now - clipStart) / 1000) * (c.broken ? BREAK_RATE : 1))
         draw(Math.max(shownTo, c.at + played * c.speed))
+        // The slow-motion clip reaches the break: the same moment as on the test track.
+        if (c.broken && played >= span && broke !== i) {
+          broke = i
+          sound.broke(c.broken.kind)
+          breakMoment(view3d.element, c.broken)
+        }
         if ((now - clipStart) / 1000 >= duration) {
           i++
           begin()
@@ -1101,6 +1114,7 @@ export function raidPanel(store: BuildStore, saves?: RaidSaves, career?: RaidCar
       const go = button(t('raidUi.goOn'), 'btn start-btn')
       go.addEventListener('click', () => {
         radio.wake()
+        sound.wake()
         leaveCheckpoint(r, pace)
         driveLeg()
       })
@@ -1401,6 +1415,14 @@ export function raidPanel(store: BuildStore, saves?: RaidSaves, career?: RaidCar
     show(head, el('p', 'readout-line', tf('raidUi.finalPlace', { pos: ordinal(pos), n: String(table.length), time: clock(mine) })), standingsTable(table, null), again, support)
     focusHead(head)
     // src/analytics.ts: a raid run to its end (not when a saved one reopens on its results).
+    if (!restoring) {
+      sound.wake()
+      sound.lasted()
+      const place = pos === 1 ? t('feel.winner') : pos <= 3 ? tf('feel.podium', { pos: ordinal(pos) }) : tf('feel.place', { pos: ordinal(pos), n: String(table.length) })
+      const stamp = el('div', 'finish-stamp fresh', place)
+      stamp.setAttribute('aria-hidden', 'true')
+      head.after(stamp)
+    }
     if (!restoring) track('raid_finished', { place: pos, field: table.length, career: inCareer })
   }
 

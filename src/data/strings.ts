@@ -1998,6 +1998,29 @@ const STRINGS = {
   'hall.endHead': 'That’s 2025 done: the end of the road.',
   'hall.endText': 'The garage’s 1985 to 2025 career is over. The hall of fame looks back on all of it. The raids carry on, if you want more.',
   'hall.open': 'Open the hall of fame',
+
+  // The moments that matter (src/ui/breakFeel.ts)
+  'feel.where': '{place}, {when}',
+  'feel.lap': 'lap {lap}',
+  'feel.lasted': 'It lasted',
+  'feel.allLaps': 'All {laps} laps',
+  'feel.winner': 'Winner',
+  'feel.podium': 'Podium: {pos}',
+  'feel.place': '{pos} of {n}',
+
+  // The coached first run (src/ui/firstRun.ts)
+  'first.skip': 'Skip the intro',
+  'first.loading': 'Rolling your truck out…',
+  'first.watch': 'This is your truck on the washboard. You don’t drive it. You watch what gives up.',
+  'first.heat': 'Every bump heats the shock oil. Keep an eye on the rear two.',
+  'first.near': 'The rear shocks are nearly cooked.',
+  'first.broke': 'Lap {lap}: {what}, {where}. Those thin old shocks got too hot to hold the truck.',
+  'first.fit': 'Fit bigger shocks, run again',
+  'first.again': 'Same road, bigger shocks. More oil, so they take longer to heat up.',
+  'first.past': 'Past lap {lap}, where the last ones quit. Speeding it up.',
+  'first.better': 'Lap {after} this time, up from lap {before}. That’s the game: break it, read why, fix it, go again.',
+  'first.lasted': 'It lasted. That’s the game: break it, read why, fix it, go again.',
+  'first.go': 'Start my own garage',
 } as const
 
 export type StringKey = keyof typeof STRINGS

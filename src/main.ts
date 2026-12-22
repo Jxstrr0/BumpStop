@@ -14,6 +14,7 @@ import '@fontsource/big-shoulders/latin-800.css'
 import '@fontsource/overpass-mono/latin-400.css'
 import '@fontsource/overpass-mono/latin-600.css'
 import './style.css'
+import './ui/feel.css'
 import { startPlayCounts, track } from './analytics'
 import type { ClassId } from './data/classes'
 import { t } from './data/strings'
@@ -33,6 +34,7 @@ import { backupReminder, savesPanel } from './ui/saves'
 import { Cloud } from './persist/cloud'
 import { joinGarages } from './persist/cloudCopy'
 import { hasProgress } from './persist/save'
+import { firstRunDue, openFirstRun } from './ui/firstRun'
 import { listSlots } from './persist/slots'
 import { moreTab, settingsPanel } from './ui/settings'
 import { checkSupporter } from './persist/supporter'
@@ -129,7 +131,12 @@ function gameScreen(app: HTMLElement, garage: Garage): void {
   })
   app.append(footer(), tabs.bar)
   // The start screen opens over the tabs on every launch (Kelbo, 8 December 2026).
-  app.append(startScreen({ garage, cloud, show: tabs.show, settings, help: help.element }))
+  // A new player's first Start is the coached run on the test track; the career opens after it.
+  const show = (id: Parameters<typeof tabs.show>[0]) => {
+    if (id === 'career' && !hasProgress(garage.current()) && firstRunDue()) openFirstRun(app, () => tabs.show(id))
+    else tabs.show(id)
+  }
+  app.append(startScreen({ garage, cloud, show, settings, help: help.element }))
 }
 
 /**

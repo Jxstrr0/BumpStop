@@ -22,7 +22,7 @@
 import type { ClassId } from '../data/classes'
 import type { FailureKind } from '../data/wear'
 import { ENGINE_TONE, HISS, MIX, SHAKER_HUM } from '../data/sound'
-import { breakCues, lapCues, newCueState, shakerClatter, type CueState, type Cues, type LapFrame } from './cues'
+import { breakCues, lastedCues, warnCues, lapCues, newCueState, shakerClatter, type CueState, type Cues, type LapFrame } from './cues'
 import { engineHarmonics, engineSound, engineSpeedFor } from './profile'
 import { loadRecordings, type LoadedRecording } from './recordings'
 import { renderVoice, VOICE_NAMES, type VoiceName } from './voices'
@@ -53,6 +53,10 @@ export interface Sound {
   shakerFrame(realDt: number, beat: number, wheel: number, minBeat: number, maxBeat: number): void
   /** Something let go. */
   broke(kind: FailureKind): void
+  /** A corner is close to giving up. */
+  warn(): void
+  /** The truck lasted every lap, or a raid is over. */
+  lasted(): void
   /** The run is over (or stopped): fade it all out. */
   stop(): void
 }
@@ -148,7 +152,7 @@ export function makeSound(): Sound {
     document.addEventListener('visibilitychange', () => {
       if (!ctx) return
       if (document.hidden) void ctx.suspend()
-      else if (run) void ctx.resume()
+      else if (soundOn) void ctx.resume()
     })
   }
 
@@ -380,6 +384,12 @@ export function makeSound(): Sound {
     release(0.05)
   }
 
+  /** A one-off, with or without a run going (the raid has none). With the sound off it still buzzes. */
+  function moment(cues: Cues): void {
+    if (ctx && soundOn) play(cues)
+    else if (cues.buzz && buzzOn && canBuzz) navigator.vibrate([...cues.buzz])
+  }
+
   function wake(): void {
     if (!soundOn) return
     setUp()
@@ -454,10 +464,10 @@ export function makeSound(): Sound {
         if (r.engine) r.engine.osc.frequency.setTargetAtTime(engineSound(r.engineId).idle / 160, t, 0.35)
         release(1.6)
         play(cues)
-      } else if (cues.buzz && buzzOn && canBuzz) {
-        navigator.vibrate([...cues.buzz])
-      }
+      } else moment(cues)
     },
+    warn: () => moment(warnCues()),
+    lasted: () => moment(lastedCues()),
     stop() {
       release(0.4)
     },

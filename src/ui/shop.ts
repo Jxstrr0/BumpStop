@@ -58,6 +58,9 @@ import { fromCelsius, msToKmh } from '../sim/units'
 import type { BuildStore } from './buildStore'
 import { BAND_WORD, bandOf, ghostLegend, lineChart, shakerChart, type Band, type Series } from './charts'
 import { el, num, reveal } from './dom'
+import { FEEL, FIRST_RUN } from '../data/feel'
+import type { BreakEvent } from '../sim/wear'
+import { breakMoment, lastedMoment } from './breakFeel'
 import { SHOP_EVENT, type ShopEvent } from './events'
 import { jumpTo, type Jump } from './fixes'
 import { readFullPage, writeFullPage } from './fullPage'
@@ -139,7 +142,21 @@ function cornerWear(r: LapRunner, i: number): number {
   return Math.max(w.bottoming[i]!.damage, w.mount[i]!.damage, w.axle[i]!.damage, w.tire[i]!.damage)
 }
 
-export function shopPanel(store: BuildStore, saves?: ShopSaves): HTMLElement {
+/** The coached first run (firstRun.ts) drives this panel itself: full page, its own words and buttons, nothing saved. */
+export interface Coach {
+  /** What the coach is saying, under the lap line. */
+  line: HTMLElement
+  /** Called once with the panel's own handles. */
+  ready(run: { begin: () => void; stop: () => void; fast: () => void }): void
+  /** This phone can't draw the 3D view. */
+  failed(): void
+  /** Every frame: the lap, and how near the worst corner is to its red line (1 = there). */
+  frame(lap: number, heat: number): void
+  /** The run is over: what broke (or nothing), on which lap. Returns the words and the button for the end bar. */
+  ended(broken: BreakEvent | null, lap: number): { words: string; button: HTMLElement }
+}
+
+export function shopPanel(store: BuildStore, saves?: ShopSaves, coach?: Coach): HTMLElement {
   const box = el('section', 'panel shop')
   box.id = 'shop'
   box.append(el('h2', '', t('shop.title')), el('p', 'lead', t('shop.lead')))
@@ -187,7 +204,13 @@ export function shopPanel(store: BuildStore, saves?: ShopSaves): HTMLElement {
   let lastChartDraw = 0
   let lastChartSamples = -1
   /** The run takes the whole page (the player's pick, remembered), not a box in the page. */
-  let full = readFullPage()
+  let full = coach ? true : readFullPage()
+  // The end bar waits a beat after a break or a full run, so the moment is seen first.
+  let holding = 0
+  // One warning a run, the first time a corner gets near its limit.
+  let warned = false
+  // The coached run waits for the 3D view to load, so nothing breaks unseen.
+  let waitUntil = 0
   /** A full-page run has ended and its replay still has the screen; the report waits under it. */
   let ended = false
 
@@ -327,6 +350,7 @@ export function shopPanel(store: BuildStore, saves?: ShopSaves): HTMLElement {
   // The 3D view of the run (plan PR 5). It moves into the report when the run ends, so the slow-motion replay is in sight.
   // If the phone can't do 3D there's nothing to fill the page with: back to the traces.
   const view3d = rigView(() => {
+    coach?.failed()
     layout()
     if (active) live.scrollIntoView({ behavior: 'auto', block: 'start' })
   })
@@ -334,6 +358,10 @@ export function shopPanel(store: BuildStore, saves?: ShopSaves): HTMLElement {
   const hud = el('div', 'live-hud')
   const headBox = el('div', 'live-headbox')
   headBox.append(liveTop, progress, frameLine, landingLine, raceLine)
+  if (coach) {
+    headBox.append(coach.line)
+    controls.replaceChildren()
+  }
   hud.append(headBox, corners)
   const traces = el('div', 'traces')
   traces.append(channelRow, chartTitle, chartHolder, legendHolder, ghostNote)
@@ -345,9 +373,14 @@ export function shopPanel(store: BuildStore, saves?: ShopSaves): HTMLElement {
     const on = full && (active !== null || ended) && view3d.works()
     live.classList.toggle('full', on)
     // The swap button is for a run in progress; afterwards "See the report" is the way out.
-    sizeBtn.hidden = active === null || !view3d.works()
+    sizeBtn.hidden = active === null || !view3d.works() || coach !== undefined
     sizeBtn.textContent = t(on ? 'shop.traces' : 'shop.fullPage')
-    endBar.hidden = !(on && ended)
+    endBar.hidden = !(on && ended) || holding !== 0
+  }
+
+  function endHold(): void {
+    window.clearTimeout(holding)
+    holding = 0
   }
 
   /** From the full-page replay to the report: the 3D view moves under its heading, as it does in the page. */
@@ -409,6 +442,7 @@ export function shopPanel(store: BuildStore, saves?: ShopSaves): HTMLElement {
   /** Back to the start: no run, no report. */
   function reset(): void {
     cancelAnimationFrame(raf)
+    endHold()
     sound.stop()
     active = null
     ended = false
@@ -461,15 +495,18 @@ export function shopPanel(store: BuildStore, saves?: ShopSaves): HTMLElement {
     fast = false
     skipping = false
     carry = 0
+    warned = false
+    endHold()
     fastBtn.disabled = false
     skipBtn.disabled = false
     fastBtn.setAttribute('aria-pressed', 'false')
-    controls.hidden = false
+    controls.hidden = coach !== undefined
     ended = false
     rerun.hidden = true
     reportHolder.replaceChildren()
     const laps = active.kind === 'laps'
     for (const n of [corners, frameLine, channelRow]) n.hidden = !laps
+    if (coach) frameLine.hidden = true
     ghostNote.textContent = active.ghost ? t('shop.ghostNote') : ''
     raceLine.textContent = ''
     landingLine.replaceChildren()
@@ -494,6 +531,7 @@ export function shopPanel(store: BuildStore, saves?: ShopSaves): HTMLElement {
     // the run already has the screen; this still brings up the Test tab.
     reveal(live, { behavior: reducedMotion() ? 'auto' : 'smooth', block: 'start' })
     last = performance.now()
+    waitUntil = coach ? last + FIRST_RUN.waitMs : 0
     raf = requestAnimationFrame(tick)
   }
 
@@ -503,6 +541,11 @@ export function shopPanel(store: BuildStore, saves?: ShopSaves): HTMLElement {
     // A long pause (the tab was hidden) shouldn't jump the run ahead.
     const dt = Math.min(0.1, (now - last) / 1000)
     last = now
+    if (now < waitUntil && view3d.element.dataset.state === 'loading') {
+      raf = requestAnimationFrame(tick)
+      return
+    }
+    waitUntil = 0
     if (skipping) {
       const until = performance.now() + RIG_VIEW.skipBudgetMs
       while (!a.runner.done && performance.now() < until) step(a, 2000)
@@ -624,6 +667,7 @@ export function shopPanel(store: BuildStore, saves?: ShopSaves): HTMLElement {
     setProgress((r.run.w.distance - r.lapStart) / lapLength(r.rig), 'live.progress')
 
     const ride = a.truck.ride
+    let hottest = 0
     for (let i = 0; i < 4; i++) {
       const axle = i < 2 ? ride.front : ride.rear
       const c = cornerCells[i]!
@@ -640,7 +684,15 @@ export function shopPanel(store: BuildStore, saves?: ShopSaves): HTMLElement {
       c.wear.textContent = tf('live.cornerWear', { pct: num(wear * 100) })
       c.wear.className = `corner-line ${bandOf(wear, WARM_SHARE, 1)}-text`
       c.cell.dataset.band = band
+      const near = Math.max(heatShare(r.s.oilTemp[i] as number, axle.damper.warmFrom, axle.damper.redLine), wear)
+      c.cell.toggleAttribute('data-near', near >= FEEL.nearShare)
+      if (near >= FEEL.nearShare && near < 1 && !warned && !skipping && !force) {
+        warned = true
+        sound.warn()
+      }
+      hottest = Math.max(hottest, near)
     }
+    coach?.frame(r.lap, hottest)
     frameLine.textContent = tf('live.frame', { pct: num(Math.max(...r.run.w.frame.map((f) => f.damage)) * 100) })
     drawRace(a)
 
@@ -749,7 +801,7 @@ export function shopPanel(store: BuildStore, saves?: ShopSaves): HTMLElement {
         a.rig === 'jumpRig'
           ? jumpReport(run, stopped, a.ghost, ctx, rival, view3d.works() && a.clips.size > 0 ? watch : null)
           : lapReport(run, stopped, a.ghost, ctx)
-      if (!stopped) raceVerdict(report, a, ghostFromRun(a.cls, a.rig, a.truck.build, run))
+      if (!stopped && !coach) raceVerdict(report, a, ghostFromRun(a.cls, a.rig, a.truck.build, run))
       const lastLap = run.laps[run.laps.length - 1]
       ghosts.set(ghostKey(a.cls, a.rig), {
         kind: 'laps',
@@ -765,7 +817,7 @@ export function shopPanel(store: BuildStore, saves?: ShopSaves): HTMLElement {
     }
     ghostsChanged()
     // The first-job guide (plan PR 11b) listens for this: a finished run, not a stopped one.
-    if (!stopped) document.dispatchEvent(new CustomEvent<ShopEvent>(SHOP_EVENT, { detail: { kind: 'run', cls: a.cls, rig: a.kind === 'laps' ? a.rig : 'shaker' } }))
+    if (!stopped && !coach) document.dispatchEvent(new CustomEvent<ShopEvent>(SHOP_EVENT, { detail: { kind: 'run', cls: a.cls, rig: a.kind === 'laps' ? a.rig : 'shaker' } }))
     reportHolder.replaceChildren(report)
     sync()
     const head = report.querySelector<HTMLElement>('.report-head')
@@ -778,16 +830,42 @@ export function shopPanel(store: BuildStore, saves?: ShopSaves): HTMLElement {
       // Full page: the replay keeps the screen, with the report's own headline and the way to the rest of it.
       ended = true
       endHead.replaceChildren(...(head ? [...head.childNodes].map((n) => n.cloneNode(true)) : []))
+      let first: HTMLElement = seeReport
+      if (coach && a.kind === 'laps') {
+        const end = coach.ended(broken, a.runner.lap)
+        endHead.textContent = end.words
+        first = end.button
+        endRow.replaceChildren(first)
+      }
+      if (a.kind === 'laps' && !stopped) {
+        holding = window.setTimeout(() => {
+          holding = 0
+          layout()
+          first.focus({ preventScroll: true })
+        }, FEEL.holdMs)
+      }
       layout()
       view3d.finish(broken, done)
-      seeReport.focus({ preventScroll: true })
+      if (a.kind === 'laps' && !stopped) moment(a, live)
+      if (!holding) first.focus({ preventScroll: true })
       return
     }
     layout()
     head?.after(view3d.element)
     view3d.finish(broken, done)
+    if (a.kind === 'laps' && !stopped) moment(a, view3d.element)
     head?.focus({ preventScroll: true })
     report.scrollIntoView({ behavior: reducedMotion() ? 'auto' : 'smooth', block: 'start' })
+  }
+
+  /** The stamp for how a run on the laps ended, with its sound: the break's own comes from `finish`. */
+  function moment(a: Extract<Active, { kind: 'laps' }>, host: HTMLElement): void {
+    const broken = a.runner.run.w.broken
+    if (broken) breakMoment(host, broken, tf('feel.lap', { lap: String(a.runner.lap) }))
+    else {
+      lastedMoment(host, a.runner.rig.maxLaps)
+      sound.lasted()
+    }
   }
 
   /**
@@ -820,7 +898,8 @@ export function shopPanel(store: BuildStore, saves?: ShopSaves): HTMLElement {
 
   box.append(testing, rigRow, rigText, lastLine, start, race.element, soundRow, live, reportHolder)
   // The re-run bar shows on the Build tab after a fix jump, while this panel's tab is hidden, so it lives on the page itself.
-  document.body.append(rerun)
+  if (!coach) document.body.append(rerun)
   sync()
+  coach?.ready({ begin, stop: reset, fast: () => { fast = true } })
   return box
 }
