@@ -11,7 +11,7 @@
  * - **Jump ramp** (v1.22, Kelbo picked it, 27 November 2026): one tabletop
  *   jump a lap, 5 km/h faster each time, with every landing scored: how
  *   level it came down, the bump stops, bottoming and bounces.
- * - **Next-raid test** (v1.56, Kelbo picked it, 22 December 2026): the next
+ * - **Next-raid test** (v1.57, Kelbo picked it, 22 December 2026): the next
  *   raid's own rough ground and cold as one lap, faster every time
  *   (`src/sim/raidTest.ts` builds it from the raid).
  *

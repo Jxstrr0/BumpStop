@@ -14,7 +14,7 @@ The sim is in `src/sim/laps.ts` and `src/sim/shaker.ts`; the screens are in
 | Washboard ladder | 600 m of washboard and 1.2 km of rough gravel, from 40 km/h, 5 km/h faster each lap | The speed where the dampers fade |
 | Torture loop | Whoops, a rock garden, a graded bit and jumps, from 30 km/h, 5 km/h faster each lap | Bottoming, cracked mounts, snapped axles, cut tires, cracked frames |
 | Jump ramp | One tabletop jump a lap, six jumps from 45 to 70 km/h | How cleanly the truck lands: a score out of 100 for each landing |
-| Next-raid test | The next raid's own rough ground as one lap, in its own air, a tenth of Steady faster each lap (v1.56) | What gives first on that raid, and how far past its Steady speed the truck gets |
+| Next-raid test | The next raid's own rough ground as one lap, in its own air, a tenth of Steady faster each lap (v1.57) | What gives first on that raid, and how far past its Steady speed the truck gets |
 
 Each class and rig always drives the same road, so running again after a
 fix shows exactly what the fix changed.
@@ -139,7 +139,7 @@ the one that took the most jumps.
 
 ## The next-raid test
 
-Added in v1.56 (Kelbo picked it, 22 December 2026). Every other rig is the
+Added in v1.57 (Kelbo picked it, 22 December 2026). Every other rig is the
 same ground on a mild 20 °C day, so none of them said how a truck would take
 a frozen lake road, and from 1995 on the best parts last every lap. This one
 is built from the raid (`src/sim/raidTest.ts`, numbers in `RAID_TEST`):

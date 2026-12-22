@@ -25,7 +25,7 @@
  * shows exactly what the fix changed. The truck is copied when the run
  * starts: changing the build mid-run changes the next run, not this one.
  *
- * The next-raid test (v1.56) builds its lap from a raid (`raidTest.ts`): the
+ * The next-raid test (v1.57) builds its lap from a raid (`raidTest.ts`): the
  * career's next one, or the one picked here in free play.
  *
  * Sound (plan PR 6): each frame hands what the truck felt to the sound
