@@ -8,9 +8,10 @@ import { gunzipSync } from 'node:zlib'
 import { describe, expect, it } from 'vitest'
 import { TIERS } from '../src/data/graphics'
 import { CROWD, CROWDS, type Crowd } from '../src/data/crowd'
-import { COUNTRIES, HOME, SETTINGS, placeOf, raidPlace, type CountryId, type Place } from '../src/data/places'
+import { COUNTRIES, HOME, SETTINGS, eventPlace, placeOf, raidPlace, type CountryId, type Place } from '../src/data/places'
+import { CONTEST_IDS, CONTESTS } from '../src/data/contests'
 import { RAIDS, type RaidId } from '../src/data/raids'
-import { LAND, RIDGES, SUMMER, WINTER } from '../src/data/scenery'
+import { LAND, RIDGES, START_LINE, SUMMER, WINTER } from '../src/data/scenery'
 import { plant, type PlantOptions, type Planter } from '../src/render/scenery'
 import { buildGround, homePlace, isWinter, lumps, onLake, type Land, type PlacedPiece } from '../src/render/terrain'
 import { buildProfile } from '../src/sim/ground'
@@ -205,7 +206,7 @@ describe('where the raids go', () => {
   const all = new Map([...meshesOf(kitJson()), ...kit])
 
   it('has every piece the places ask for, in one kit or the other', () => {
-    const places = Object.keys(COUNTRIES).flatMap((c) => ['', ...Object.keys(SETTINGS)].map((tag) => placeOf(c as CountryId, tag)))
+    const places = Object.keys(COUNTRIES).flatMap((c) => ['', ...Object.keys(SETTINGS)].map((tag) => placeOf(c as CountryId, tag))).concat(CONTEST_IDS.map(eventPlace))
     const wanted = new Set(['IceMarker', 'Tape', 'Camera'])
     for (const crowd of Object.values(CROWDS) as Crowd[]) {
       for (const piece of [...crowd.people, crowd.marshal, ...crowd.camps.flatMap((camp) => camp.map(([p]) => p))]) wanted.add(piece)
@@ -254,6 +255,28 @@ describe('where the raids go', () => {
     }
     // The test track is private.
     expect(planted(['graded', 'whoops'], 300, 700).puts.some((p) => /^(Fan_|Marshal|Tape)/.test(p.piece))).toBe(false)
+  })
+
+  it('gives each one-day event its own ground, clear on the cameras side, with a crowd', () => {
+    expect(new Set(CONTEST_IDS.map((id) => eventPlace(id).id)).size).toBe(CONTEST_IDS.length)
+    for (const id of CONTEST_IDS) {
+      const { puts, lap } = planted(CONTESTS[id].course.map((p) => p.ground), 300, 520, {}, true, eventPlace(id))
+      expect(puts.filter((p) => p.piece.startsWith('Fan_')).length, id).toBeGreaterThan(3)
+      for (const p of puts) {
+        if (p.z < 0 && p.z > -14) expect(LOW.has(p.piece), `${id}: ${p.piece} at z ${p.z.toFixed(1)}`).toBe(true)
+        // Nobody stands in the start line's hut.
+        if (/^(Fan_|Tape)/.test(p.piece)) expect(((p.x + 300) % lap + lap) % lap, id).toBeGreaterThan(START_LINE.arch + 6)
+      }
+    }
+  })
+
+  it('faces the fair\'s grandstand to the jump', () => {
+    const table = CONTESTS.jumpOff.course[0]!.table!
+    const { puts, lap } = planted(['graded'], 380, 620, {}, true, eventPlace('jumpOff'))
+    const stand = puts.filter((p) => p.piece === 'Grandstand')
+    expect(stand.length).toBeGreaterThan(0)
+    const jump = table.at + table.entry + table.top / 2
+    for (const p of stand) expect(Math.abs(((p.x + 380) % lap) - jump)).toBeLessThan(15)
   })
 
   it('has no walls, trees or rocks standing on the lake ice', () => {

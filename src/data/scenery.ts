@@ -177,6 +177,8 @@ export const START_LINE = {
   /** Pink pennants down the right-hand verge after the arch: how many and how far apart. */
   pennants: 6,
   pennantEvery: 7,
+  /** Nobody and nothing else stands in the first stretch of the lap (m). */
+  room: 24,
 } as const
 
 /** The shaker rig stands this far above the workshop floor, on its four posts (m). */

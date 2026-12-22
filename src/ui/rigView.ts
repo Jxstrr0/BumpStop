@@ -22,6 +22,7 @@
  * three.js loads the first time a run starts. If the phone can't do WebGL,
  * the view hides itself and the rigs carry on in 2D.
  */
+import type { Place } from '../data/places'
 import { ROLL_OUT, VIEW_3D } from '../data/rigs'
 import { t, tf, type StringKey } from '../data/strings'
 import type { BuiltTruck } from '../sim/build'
@@ -53,6 +54,8 @@ export interface RigRun {
   finishText?: string
   /** The road climbs this much per metre in 3D (the hill climb); left out for flat. */
   grade?: number
+  /** An event's own ground; left out for the test track. */
+  place?: Place
 }
 
 /** A landing's moments, kept when it was scored so it can be replayed after the run: your truck's poses and the ghost's. */
@@ -219,7 +222,7 @@ export function rigView(onFail: () => void = () => {}): RigView {
         if (!v || current !== run) return
         try {
           const ghost = run.ghost ? { stance: stanceOf(run.ghost.truck), parts: run.ghost.truck.build.parts } : null
-          await v.setRun({ cls: run.truck.build.cls, stance: stanceOf(run.truck), parts: run.truck.build.parts, road: run.road, wheelbase: setup.cgToFront + setup.cgToRear, ghost, loop: true, grade: run.grade, paint: benchPaint(run.truck.build.cls) })
+          await v.setRun({ cls: run.truck.build.cls, stance: stanceOf(run.truck), parts: run.truck.build.parts, road: run.road, wheelbase: setup.cgToFront + setup.cgToRear, ghost, loop: true, grade: run.grade, place: run.place, paint: benchPaint(run.truck.build.cls) })
         } catch (err) {
           fail(err)
           return

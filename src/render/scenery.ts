@@ -254,12 +254,13 @@ export function plant(props: Planter, ground: Ground, o: PlantOptions): number[]
   const every = (want: number) => (lap > 0 ? lap / Math.max(1, Math.round(lap / want)) : want)
 
   /** One spot every `want` metres or so, the same each lap: its number `n`, and `s` along the road. */
-  const spots = (want: number, salt: number) => {
-    const gap = every(want)
+  const spots = (want: number, salt: number, at?: number) => {
+    // One exact spot a lap, or one somewhere in every `want` metres.
+    const gap = at === undefined ? every(want) : lap
     const out: { n: number; s: number; gap: number }[] = []
     for (let k = Math.floor(ground.from / gap); k * gap <= ground.to; k++) {
       const n = (lap > 0 ? mod(k, Math.round(lap / gap)) : k) + place.seed
-      out.push({ n, s: (k + 0.2 + hash2(n, salt) * 0.6) * gap, gap })
+      out.push({ n, s: at === undefined ? (k + 0.2 + hash2(n, salt) * 0.6) * gap : k * gap + at, gap })
     }
     return out
   }
@@ -283,7 +284,10 @@ export function plant(props: Planter, ground: Ground, o: PlantOptions): number[]
   const runs = (l: Line, i: number, s: number) =>
     (l.piece !== 'Wall' || o.cover >= ROADSIDE.wallCover) &&
     // A fence stops where people stand behind their tape instead.
-    (l.out < LAND.seam || !gatherings.some((g) => Math.abs(g.s - s) < tapeHalf + ROADSIDE.lineLength / 2)) && (l.ice ? iceAt(s) : dryAt(s)) && lumps(s, 0, 260, lap, 8 + i * 0.37) > 1 - l.share
+    (l.out < CROWD.tape - 0.5 || !gatherings.some((g) => Math.abs(g.s - s) < tapeHalf + ROADSIDE.lineLength / 2)) && (l.ice ? iceAt(s) : dryAt(s)) && lumps(s, 0, 260, lap, 8 + i * 0.37) > 1 - l.share
+
+  /** Leave room by a loop's start line for its hut and pennants. */
+  const nearStart = (s: number) => o.loop && lap > 0 && mod(s, lap) < START_LINE.room
 
   // Where people have gathered: more of them where the road is worth watching.
   const crowd = place.crowd
@@ -292,6 +296,7 @@ export function plant(props: Planter, ground: Ground, o: PlantOptions): number[]
       const at = pieceAt(land.pieces, s)?.profile.ground
       const rough = !!at && CAUTION[at] !== undefined
       if (hash2(n, 63) > (rough ? crowd.rough : crowd.plain)) return []
+      if (nearStart(s)) return []
       // Dry feet only.
       if (ground.at(s, CROWD.tape + 2) < LAND.water + 0.3) return []
       return [{ n, s, rough }]
@@ -333,7 +338,7 @@ export function plant(props: Planter, ground: Ground, o: PlantOptions): number[]
 
   // Walls (with a gate now and then), fences and snowbanks along the right, in lengths.
   place.lines.forEach((line, i) => {
-    const gap = every(ROADSIDE.lineLength)
+    const gap = every(line.length ?? ROADSIDE.lineLength)
     for (let k = Math.ceil((o.from - 60) / gap); k * gap <= o.to + 90; k++) {
       const s = k * gap
       if (!runs(line, i, s)) continue
@@ -357,8 +362,8 @@ export function plant(props: Planter, ground: Ground, o: PlantOptions): number[]
 
   // What the place has standing back from the road: farmyards, log decks, ice huts, a headframe.
   place.stands.forEach((stand, i) => {
-    for (const { n, s } of spots(stand.every, 41 + i)) {
-      if (s < ground.from + 12 || s > ground.to - 12 || !(stand.ice ? iceAt(s) : dryAt(s))) continue
+    for (const { n, s } of spots(stand.every, 41 + i, stand.at)) {
+      if (s < ground.from + 12 || s > ground.to - 12 || (stand.at === undefined && nearStart(s)) || !(stand.ice ? iceAt(s) : dryAt(s))) continue
       const z = stand.near + hash2(n, 47 + i) * (stand.far - stand.near)
       const group = stand.groups[Math.floor(hash2(n, 53 + i) * stand.groups.length)]!
       // Not on top of something else, and not in a pond or half in one.
