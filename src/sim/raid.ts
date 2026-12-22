@@ -1205,7 +1205,7 @@ export function isCondPart(part: JobPart | CondPart | UnderPart): part is CondPa
 }
 
 /** True for the oil pan, diff and fuel tank: one of each, under the truck. */
-export function isUnderPart(part: JobPart | CondPart | UnderPart): part is UnderPart {
+export function isUnderPart(part: string): part is UnderPart {
   return UNDER_SET.has(part)
 }
 
