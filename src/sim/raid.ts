@@ -96,6 +96,7 @@ import { hashString, Rng } from './rng'
 import { runStage } from './stage'
 import { fromCelsius } from './units'
 import { newFatigue, newWearState, worstDamage, type BreakEvent, type Fatigue, type WearState } from './wear'
+import { fadeAsk, radioAsk, type RadioAsk, type RadioCall } from './radioCalls'
 import { leakPerKm, newUnderside, patchHours, rollStrikes, type Underside } from './underside'
 import { UNDER_PARTS, UNDERSIDE, type UnderPart } from '../data/underside'
 import { jackFactor, recovery, rollStuck, snowbankRecovery } from './recovery'
@@ -243,7 +244,7 @@ export interface Leg {
   par: number
 }
 
-export type StageStatus = 'driving' | 'checkpoint' | 'finished'
+export type StageStatus = 'driving' | 'checkpoint' | 'asking' | 'finished'
 
 /** A stage being driven. Not saved. */
 export interface StageRun {
@@ -308,6 +309,14 @@ export interface StageRun {
   fuelStops: number
   fuel: number
   nextFuel: number
+  /** Whether the co-driver asks you things between checkpoints (`radioCalls.ts`): on the raid screen only. A truck driven out of sight never waits for an answer. */
+  asks: boolean
+  /** What he's waiting for an answer to (while `status` is 'asking'). */
+  ask: RadioAsk | null
+  /** What he has asked so far, and what you said. */
+  calls: RadioCall[]
+  /** For the rest of this piece of ground: this many pace calls down from the leg's (up, below 0), on your say (`ANSWER_EASE`). */
+  nudge: number
 }
 
 // ── Speeds and times ──
@@ -370,7 +379,7 @@ export function lineFactor(driver: DriverId, ground: RaidGround): number {
 
 /** The pace call after easing off `steps` times. */
 export function easedPace(pace: PaceId, steps: number): PaceId {
-  return PACES[Math.max(0, PACES.indexOf(pace) - steps)] as PaceId
+  return PACES[Math.min(PACES.length - 1, Math.max(0, PACES.indexOf(pace) - steps))] as PaceId
 }
 
 /** Par time for some ground: Steady, average driver, stock engine, no stops (s). */
@@ -683,6 +692,10 @@ export function startStage(state: RaidState, fresh: BuiltTruck, pace: PaceId): S
     fuelStops: 0,
     fuel: 0,
     nextFuel: firstFuelStop(truck, stageKm(spec) * 1000),
+    asks: false,
+    ask: null,
+    calls: [],
+    nudge: 0,
   }
 }
 
@@ -706,9 +719,9 @@ function refuel(run: StageRun): void {
   }
 }
 
-/** The pace call the driver is on now, after any easing off. */
+/** The pace call the driver is on now, after any easing off and anything you said on the radio. */
 export function currentPace(run: StageRun): PaceId {
-  return easedPace(run.paces[run.leg] as PaceId, run.eased)
+  return easedPace(run.paces[run.leg] as PaceId, run.eased + run.nudge)
 }
 
 /** The stage's closing time (s). */
@@ -728,6 +741,13 @@ export function advanceStage(state: RaidState, run: StageRun): void {
   if (!seg) {
     endLeg(run)
     return
+  }
+  if (run.asks) {
+    run.ask = radioAsk(state, run)
+    if (run.ask) {
+      run.status = 'asking'
+      return
+    }
   }
   const remaining = seg.length - run.segDone
   const driver = state.entry.driver
@@ -833,8 +853,16 @@ export function advanceStage(state: RaidState, run: StageRun): void {
       else slideOff(run)
       run.restarts++
     } else if (broken && run.segDone < seg.length - 1) {
-      roadsideFix(state, run, broken)
       run.restarts++
+      if (run.asks && broken.kind === 'fade') {
+        run.ask = fadeAsk(state, run, broken)
+        if (run.ask) {
+          run.wear.broken = null
+          run.status = 'asking'
+          return
+        }
+      }
+      roadsideFix(state, run, broken)
     } else if (broken) {
       // It let go on the last metre of the piece: fix it, then carry on to the next.
       roadsideFix(state, run, broken)
@@ -847,6 +875,7 @@ export function advanceStage(state: RaidState, run: StageRun): void {
     run.segDone = 0
     run.restarts = 0
     run.shore = false
+    run.nudge = 0
   }
   if (run.time > closingTime(run)) {
     run.late = true
@@ -857,7 +886,7 @@ export function advanceStage(state: RaidState, run: StageRun): void {
 }
 
 /** Mark where the truck is now on the stage's clock, if it has moved or the clock has run since the last mark. */
-function clockTick(run: StageRun): void {
+export function clockTick(run: StageRun): void {
   const c = run.clock
   if (c.at[c.at.length - 1] === run.at && c.time[c.time.length - 1] === run.time) return
   c.at.push(run.at)
@@ -875,14 +904,10 @@ function placeOn(state: RaidState, run: StageRun, what: string, from: number, to
 
 /** A winter stop with nothing broken: lose the time, let the oil cool, ease off. */
 function winterStop(run: StageRun, kind: 'ice' | 'slide', fix: Stop['fix'], lost: number): void {
-  coolFor(run, lost)
-  run.time += lost
+  standFor(run, lost)
   run.stops.push({ leg: run.leg, at: run.at, kind, corner: -1, zone: null, lost, fix, estimated: false })
   run.legStops++
   run.eased = Math.min(RAID.easeSteps, run.eased + 1)
-  run.trace.distance.push(run.at)
-  run.trace.oil.push(Math.max(...run.oil))
-  run.trace.wear.push(worstDamage(run.wear))
 }
 
 /** The ice cracked under the truck: back off onto thick ice and take the shore track for the rest of this stretch. */
@@ -909,9 +934,7 @@ function limp(run: StageRun, ground: RaidGround, distance: number): void {
   run.limped = true
   coolFor(run, time)
   refuel(run)
-  run.trace.distance.push(run.at)
-  run.trace.oil.push(Math.max(...run.oil))
-  run.trace.wear.push(worstDamage(run.wear))
+  markTrace(run)
 }
 
 function endLeg(run: StageRun): void {
@@ -942,6 +965,20 @@ export function driveStage(state: RaidState, run: StageRun, paces: readonly Pace
     if (run.status === 'checkpoint') leaveCheckpoint(run, paces[run.leg + 1] ?? (run.paces[run.leg] as PaceId))
     else advanceStage(state, run)
   }
+}
+
+/** Add where the truck is now to the stage's trace. */
+function markTrace(run: StageRun): void {
+  run.trace.distance.push(run.at)
+  run.trace.oil.push(Math.max(...run.oil))
+  run.trace.wear.push(worstDamage(run.wear))
+}
+
+/** Stand at the roadside: the time goes by and the oil cools. */
+export function standFor(run: StageRun, seconds: number): void {
+  coolFor(run, seconds)
+  run.time += seconds
+  markTrace(run)
 }
 
 /** Let the oil cool while the truck stands (or crawls) for `seconds`. */
@@ -1001,9 +1038,25 @@ function zoneIndex(zone: BreakEvent['zone']): number {
   return zone === 'front' ? 0 : zone === 'rear' ? 2 : 1
 }
 
-function roadsideFix(state: RaidState, run: StageRun, ev: BreakEvent): void {
-  const cls = run.truck.build.cls
-  const driver = DRIVERS[state.entry.driver]
+/** Seconds this driver takes over an hour's work on this truck at the roadside. */
+function workSeconds(state: RaidState, run: StageRun): number {
+  return CLASS_WORK[run.truck.build.cls] * DRIVERS[state.entry.driver].fixTime * 3600
+}
+
+/** Seconds to fit a spare for this part at the roadside. A high-lift jack gets a wheel off the ground quicker. */
+export function swapSeconds(state: RaidState, run: StageRun, part: JobPart): number {
+  return ROADSIDE[part].withSpare * workSeconds(state, run) * jackFactor(run.truck)
+}
+
+/** Fit the spare for a part: one fewer on board, and the part starts fresh. */
+export function fitSpare(run: StageRun, part: JobPart, index: number): void {
+  const spare = ROADSIDE[part].spare!
+  run.spares[spare]--
+  setFatigue(run.wear, part, index, newFatigue())
+  if (spare === 'shock') freshShock(run, index)
+}
+
+export function roadsideFix(state: RaidState, run: StageRun, ev: BreakEvent): void {
   let lost: number
   let fix: Stop['fix']
   if (ev.kind === 'fade') {
@@ -1012,30 +1065,22 @@ function roadsideFix(state: RaidState, run: StageRun, ev: BreakEvent): void {
   } else {
     const r = ROADSIDE[ev.kind]
     const index = ev.kind === 'frame' ? zoneIndex(ev.zone) : ev.corner
-    const spare = r.spare
-    const work = CLASS_WORK[cls] * driver.fixTime * 3600
     // A high-lift jack gets a wheel off the ground quicker for a tire, shock or CV swap.
     const lift = ev.kind === 'tire' || ev.kind === 'bottoming' || ev.kind === 'axle' ? jackFactor(run.truck) : 1
-    if (spare && run.spares[spare] > 0) {
-      run.spares[spare]--
-      setFatigue(run.wear, ev.kind, index, newFatigue())
-      if (spare === 'shock') freshShock(run, index)
-      lost = r.withSpare * work * lift
+    if (r.spare && run.spares[r.spare] > 0) {
+      fitSpare(run, ev.kind, index)
+      lost = swapSeconds(state, run, ev.kind)
       fix = 'spare'
     } else {
       setFatigue(run.wear, ev.kind, index, worn(r.bodgeWear))
-      lost = r.bodge * work * lift
+      lost = r.bodge * workSeconds(state, run) * lift
       fix = 'bodge'
     }
   }
-  coolFor(run, lost)
-  run.time += lost
+  standFor(run, lost)
   run.stops.push({ leg: run.leg, at: run.at, kind: ev.kind, corner: ev.corner, zone: ev.zone, lost, fix, estimated: ev.estimated })
   run.legStops++
   run.eased = Math.min(RAID.easeSteps, run.eased + 1)
-  run.trace.distance.push(run.at)
-  run.trace.oil.push(Math.max(...run.oil))
-  run.trace.wear.push(worstDamage(run.wear))
 }
 
 /**
@@ -1047,7 +1092,7 @@ function roadsideFix(state: RaidState, run: StageRun, ev: BreakEvent): void {
  */
 function undersideHits(state: RaidState, run: StageRun, ground: RaidGround, metres: number, bottomOuts: readonly number[], key: string): void {
   if (!(metres > 0)) return
-  const work = CLASS_WORK[run.truck.build.cls] * DRIVERS[state.entry.driver].fixTime * 3600
+  const work = workSeconds(state, run)
   const bottoms = bottomOuts.reduce((a, b) => a + b, 0)
   const strikes = rollStrikes(new Rng(hashString(`${key}:under`)), run.truck, ground, currentPace(run), metres, bottoms)
   let leak = leakPerKm(run.under) * (metres / 1000)
@@ -1080,7 +1125,7 @@ function undersideHits(state: RaidState, run: StageRun, ground: RaidGround, metr
  */
 function stuckOnStretch(state: RaidState, run: StageRun, ground: RaidGround, metres: number, key: string, weather: StageWeather['kind'] | null): number | null {
   if (!(metres > 0)) return null
-  const work = CLASS_WORK[run.truck.build.cls] * DRIVERS[state.entry.driver].fixTime * 3600
+  const work = workSeconds(state, run)
   for (const st of rollStuck(new Rng(hashString(`${key}:stuck`)), run.truck, ground, currentPace(run), metres, weather)) {
     const out = recovery(run.truck, st.kind, st.depth)
     const at = run.at + st.at
@@ -1115,15 +1160,18 @@ function sweep(run: StageRun, metres: number, seconds: number): void {
   run.wear.broken = null
   run.late = true
   run.status = 'finished'
-  run.trace.distance.push(run.at)
-  run.trace.oil.push(Math.max(...run.oil))
-  run.trace.wear.push(worstDamage(run.wear))
+  markTrace(run)
 }
 
 /** A new shock on one corner at the roadside: fresh oil in it, and the truck drives on with it. */
 function freshShock(run: StageRun, corner: number): void {
   const axle = axleOf(corner)
-  run.cond.oil[axle] = (run.cond.oil[axle] as number) * CONDITION.oneShock
+  setOil(run, axle, (run.cond.oil[axle] as number) * CONDITION.oneShock)
+}
+
+/** Shock oil this tired (0 fresh, 1 finished) on one axle, felt from here on. */
+export function setOil(run: StageRun, axle: number, tired: number): void {
+  run.cond.oil[axle] = Math.min(1, tired)
   run.truck = wornTruck(run.base, run.cond)
 }
 

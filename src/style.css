@@ -750,6 +750,9 @@ input[type='range'] {
 .raid-list { margin: 0; padding-left: 20px; font-size: 15px; }
 /* Bivouac breakdowns: what tired oil, cracked bushings or sagged springs do, under the line. */
 .raid-list .cond-effect { display: block; margin: 0 0 4px; color: var(--muted); }
+/* Decisions on the radio: the co-driver's question, and an answer per button. */
+.ask-words { margin: 0 0 10px; font-size: 17px; font-weight: 600; }
+.ask-answers { display: grid; gap: 8px; }
 /* The driver's debrief on the results cards: a cause per item, with room between them. */
 .debrief { margin: 16px 0; }
 .debrief .raid-list { margin: 6px 0 10px; }

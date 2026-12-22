@@ -56,6 +56,7 @@ import { checkBuild, partIn } from '../sim/build'
 import { conditionEffect, wornTruck } from '../sim/condition'
 import { groundsToCheck } from '../sim/paceCheck'
 import { driverName } from '../sim/career'
+import { ANSWER_EASE, answerCall, type CallAnswer, type RadioAsk, type RadioCall } from '../sim/radioCalls'
 import { debrief } from '../sim/debrief'
 import { dustBumps, grudgeLevel, raidGrudges } from '../sim/grudges'
 import { stageEncounters, type Encounter, type EncounterKind } from '../sim/encounters'
@@ -67,7 +68,7 @@ import type { RivalShow } from '../render/trackView'
 import { raidGrime } from '../sim/grime'
 import { legHighlights, type Clip } from '../sim/highlight'
 import {
-  advanceStage, bivouacHours, bivouacJobs, sweptIn, checkJobs, currentPace, doJobs, enterRaid, finishStage, iceAtPace, isCondPart, isMarathonNight, isRestDay, isUnderPart, leaveCheckpoint,
+  advanceStage, bivouacHours, bivouacJobs, sweptIn, checkJobs, currentPace, doJobs, easedPace, enterRaid, finishStage, iceAtPace, isCondPart, isMarathonNight, isRestDay, isUnderPart, leaveCheckpoint,
   marathonLastNight, marathonTonight, nightSpares,
   nightOutlook, partsBudget, partsMoney, parTime, raidOf, raidTruck, raidWeather, stageKm, standings, startStage,
   type IceNote, type Job, type RaidState, type StageRecord, type StageRun, type Stop,
@@ -83,6 +84,7 @@ import { setRaidUnderWay } from './events'
 import { jumpTo, stopFix } from './fixes'
 import { debriefBlock } from './debrief'
 import { paceCheckBlock } from './paceCheck'
+import { askCard, callText } from './radioAsk'
 import { BREAK_RATE, raidView } from './raidView'
 import { readFullPage, writeFullPage } from './fullPage'
 import { track } from '../analytics'
@@ -90,6 +92,8 @@ import { track } from '../analytics'
 const C0 = 273.15
 /** Clips shown per leg: about half a minute of highlight. */
 const CLIPS_PER_LEG = 7
+/** Clips for part of a leg, when the co-driver's question splits it. */
+const clipsFor = (share: number) => Math.max(2, Math.round(CLIPS_PER_LEG * share))
 /** A break holds on screen this long after its slow-motion replay (s). */
 const BREAK_HOLD = 1.8
 
@@ -156,7 +160,7 @@ export function raidTable(rows: { who: string; time: number }[], rec: StageRecor
 
 const money = (n: number) => tf('career.money', { n: num(Math.round(n)) })
 
-function partName(part: Job['part'], index: number): string {
+export function partName(part: Job['part'], index: number): string {
   if (isUnderPart(part)) return t(`raidUi.part.${part}` as StringKey)
   if (isCondPart(part)) return tf(`raidUi.part.${part}` as StringKey, { axle: t(`axleName.${index}` as StringKey) })
   if (part === 'frame') return tf('raidUi.part.frame', { zone: t(`zone.${['front', 'centre', 'rear'][index] ?? 'centre'}` as StringKey) })
@@ -738,6 +742,7 @@ export function raidPanel(store: BuildStore, saves?: RaidSaves, career?: RaidCar
     const start = button(t('raidUi.start'), 'btn start-btn')
     start.addEventListener('click', () => {
       run = startStage(s, raidTruck(s, store.build()), pace)
+      run.asks = true
       stageScreen()
     })
     // The pace call and Start ride pinned above the tabs while the morning's long page scrolls
@@ -959,12 +964,13 @@ export function raidPanel(store: BuildStore, saves?: RaidSaves, career?: RaidCar
       })
     }
 
-    /** Drive the current leg in the sim, a piece of ground per tick so the page keeps drawing. */
+    /** Drive on in the sim, a piece of ground per tick so the page keeps drawing: to the next checkpoint, or the co-driver's next question. */
     function driveLeg(): void {
       card.replaceChildren()
       stage.classList.remove('at-checkpoint')
       skip.hidden = true
       const legStart = r.at
+      const clipsBefore = r.clips.length
       liveHead.textContent = tf('raidUi.driving', { n: String(r.leg + 1) })
       call([legStart === 0 ? 'go' : 'goOn'])
       const step = () => {
@@ -973,19 +979,19 @@ export function raidPanel(store: BuildStore, saves?: RaidSaves, career?: RaidCar
           timer = window.setTimeout(step, 0)
           return
         }
-        void playLeg(legStart)
+        void playLeg(legStart, clipsBefore)
       }
       timer = window.setTimeout(step, 30)
     }
 
-    /** Play the leg's highlight, then the checkpoint or the finish. */
-    async function playLeg(legStart: number): Promise<void> {
+    /** Play the highlight of the road since `legStart` (its clips start at `clipsBefore`), then the question, the checkpoint or the finish. */
+    async function playLeg(legStart: number, clipsBefore: number): Promise<void> {
       const leg = r.leg
       const legEnd = r.at
       // Rivals met on the road in this leg: each plays in the clip nearest to where it happened.
-      const legMeets = stageEncounters(s, r).filter((e) => e.leg === leg)
+      const legMeets = stageEncounters(s, r).filter((e) => e.leg === leg && !meets.some((m) => m.id === e.id && m.kind === e.kind))
       meets.push(...legMeets)
-      const clips: Clip[] = legHighlights(r.clips, leg, CLIPS_PER_LEG, legMeets.map((e) => e.at))
+      const clips: Clip[] = legHighlights(r.clips.slice(clipsBefore), leg, clipsFor((legEnd - legStart) / (r.legs[leg]!.to - r.legs[leg]!.from)), legMeets.map((e) => e.at))
       const meetOf = new Map<number, Encounter>()
       for (const e of legMeets) {
         let best = -1
@@ -995,7 +1001,7 @@ export function raidPanel(store: BuildStore, saves?: RaidSaves, career?: RaidCar
         })
         if (best >= 0) meetOf.set(best, e)
       }
-      skip.textContent = t(r.status === 'finished' ? 'raidUi.skipFinish' : 'raidUi.skip')
+      skip.textContent = t(r.status === 'finished' ? 'raidUi.skipFinish' : r.status === 'asking' ? 'raidUi.skipAsk' : 'raidUi.skip')
       skip.hidden = false
       // A tap on Skip while the 3D view loads and the co-driver counts down used to do nothing (playtest of
       // 1 Dec 2026, finding 55): it's remembered now, and the leg skips as soon as it's ready.
@@ -1045,7 +1051,8 @@ export function raidPanel(store: BuildStore, saves?: RaidSaves, career?: RaidCar
           call(said.lines)
         }
         const eased = r.stops.filter((st) => st.leg === leg && st.at <= c.at).length
-        headline(c.at, t(`ground.${c.ground}` as StringKey), PACES[Math.max(0, PACES.indexOf(pace) - Math.min(RAID.easeSteps, eased))] as PaceId)
+        const answer = r.calls.find((x) => c.at >= x.at && c.at < x.to)?.answer
+        headline(c.at, t(`ground.${c.ground}` as StringKey), easedPace(pace, Math.min(RAID.easeSteps, eased) + (answer ? ANSWER_EASE[answer] : 0)))
       }
       // Which clip's break has had its moment.
       let broke = -1
@@ -1075,10 +1082,12 @@ export function raidPanel(store: BuildStore, saves?: RaidSaves, career?: RaidCar
         draw(legEnd)
         quiet = false
         if (r.status === 'checkpoint') call(['checkpoint'])
+        else if (r.ask) call(r.ask.kind === 'hot' ? ['hot'] : [], true)
         else if (!r.late) call(['finish'])
         const lastSeg = r.legs[leg]?.segments.at(-1)
         headline(legEnd, lastSeg ? t(`ground.${lastSeg.ground}` as StringKey) : '', currentPace(r))
         if (r.status === 'checkpoint') checkpointCard()
+        else if (r.ask) questionCard(r.ask)
         else finishCard()
       }
       const skipNow = () => {
@@ -1099,6 +1108,24 @@ export function raidPanel(store: BuildStore, saves?: RaidSaves, career?: RaidCar
       }
       begin()
       raf = requestAnimationFrame(frame)
+    }
+
+    /** The co-driver wants to know something (radioAsk.ts): the road waits for the answer. */
+    function questionCard(ask: RadioAsk): void {
+      skip.hidden = true
+      card.replaceChildren(...askCard(s, r, ask, (id: CallAnswer) => {
+        radio.wake()
+        answerCall(s, r, id)
+        log.append(el('li', '', callText(r.calls.at(-1)!)))
+        driveLeg()
+      }))
+      showCard()
+    }
+
+    /** Bring the card up. Full page, it takes the gauges' room. */
+    function showCard(): void {
+      stage.classList.add('at-checkpoint')
+      card.scrollIntoView({ behavior: reducedMotion() ? 'auto' : 'smooth', block: 'nearest' })
     }
 
     function checkpointCard(): void {
@@ -1149,10 +1176,8 @@ export function raidPanel(store: BuildStore, saves?: RaidSaves, career?: RaidCar
         notes,
         el('p', 'small', tf('raidUi.nextPace', { n: String(n + 1) })), row, paceText, go,
       )
-      // Full page, the card takes the gauges' room: it says the same things.
-      stage.classList.add('at-checkpoint')
+      showCard()
       go.focus({ preventScroll: true })
-      card.scrollIntoView({ behavior: reducedMotion() ? 'auto' : 'smooth', block: 'nearest' })
     }
 
     function finishCard(): void {
@@ -1160,7 +1185,7 @@ export function raidPanel(store: BuildStore, saves?: RaidSaves, career?: RaidCar
       const late = r.late
       const rec = finishStage(s, r)
       run = null
-      resultsScreen(rec, late)
+      resultsScreen(rec, late, r.calls)
     }
 
     view3d.element.hidden = true
@@ -1213,7 +1238,7 @@ export function raidPanel(store: BuildStore, saves?: RaidSaves, career?: RaidCar
     return out
   }
 
-  function resultsScreen(rec: StageRecord, late: boolean): void {
+  function resultsScreen(rec: StageRecord, late: boolean, calls: readonly RadioCall[]): void {
     stopTimers()
     saveRaid()
     const s = state!
@@ -1235,6 +1260,7 @@ export function raidPanel(store: BuildStore, saves?: RaidSaves, career?: RaidCar
     const w = rec.weather
     if (w?.comes) lines.append(el('p', 'small warm-text', tf('raidUi.resWeather', { kind: weatherName(w.kind), km: num(w.at / 1000) })))
     else if (w) lines.append(el('p', 'small', tf('raidUi.cpWeatherHeld', { kind: weatherName(w.kind, true) })))
+    for (const c of calls) lines.append(el('p', 'small', callText(c)))
     if (rec.limped) lines.append(el('p', 'small hot-text', t('raidUi.limped')))
     // Grudges (career): trucks caught and rubbed doors with on the way past.
     const bumped = dustBumps(s, n - 1)
