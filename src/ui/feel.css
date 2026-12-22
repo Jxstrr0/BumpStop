@@ -6,7 +6,7 @@
 
 .feel-stamp {
   position: absolute;
-  top: 34%;
+  top: 29%;
   left: 50%;
   z-index: 5;
   display: grid;
@@ -91,6 +91,8 @@
 }
 .first-run .shop > :not(.live) { display: none; }
 .first-run .corner-line,
+.first-run .photo-btn,
+.first-run .swing-hint,
 .first-run .legend-holder { display: none; }
 .first-run .coach-line {
   margin-top: 8px;
