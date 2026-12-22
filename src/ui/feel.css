@@ -28,7 +28,7 @@
 .feel-stamp strong {
   font-family: var(--head);
   font-style: italic;
-  font-size: clamp(32px, 11vw, 60px);
+  font-size: clamp(28px, min(11vw, 8vh), 60px);
   font-weight: 800;
   line-height: 1;
   text-transform: uppercase;
@@ -105,6 +105,9 @@
   color: var(--ink);
 }
 .first-run .end-head { font-size: 17px; line-height: 1.4; }
+
+/* The coach's button says a whole sentence; on a phone on its side it needs its full width. */
+.first-run .live.full .end-bar .controls > .btn { max-width: none; }
 
 @media (prefers-reduced-motion: reduce) {
   .feel-stamp { animation: none; }
