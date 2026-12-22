@@ -279,6 +279,8 @@ export interface StageRun {
   /** Pace calls eased off after stops on this leg, and stops on this leg. */
   eased: number
   legStops: number
+  /** The stage's leaks and fuel stops when this leg started, so the checkpoint can say what this leg cost. */
+  legFrom: { leak: number; fuel: number; fuelStops: number }
   limped: boolean
   /** Metres from the start of the stage, and seconds on the clock. */
   at: number
@@ -678,6 +680,7 @@ export function startStage(state: RaidState, fresh: BuiltTruck, pace: PaceId): S
     paces: [pace],
     eased: 0,
     legStops: 0,
+    legFrom: { leak: 0, fuel: 0, fuelStops: 0 },
     limped: false,
     at: 0,
     time: 0,
@@ -963,6 +966,7 @@ export function leaveCheckpoint(run: StageRun, pace: PaceId): void {
   run.shore = false
   run.eased = 0
   run.legStops = 0
+  run.legFrom = { leak: run.leak, fuel: run.fuel, fuelStops: run.fuelStops }
   run.paces.push(pace)
   run.status = 'driving'
 }

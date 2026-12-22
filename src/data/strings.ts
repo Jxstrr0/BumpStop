@@ -1117,6 +1117,7 @@ const STRINGS = {
   'raidUi.atCheckpoint': 'Checkpoint {n}',
   'raidUi.cpTime': 'On the clock: {time}. {place}',
   'raidUi.cpPlace': 'Running {pos} of {n} in class at this checkpoint.',
+  'raidUi.cpLost': 'Time lost on this leg: {lost}.',
   'raidUi.cpOil': 'Hottest oil {oil} °C ({band}).',
   'raidUi.cpWorn': 'Most worn part: {part} ({wear}%).',
   'raidUi.cpWornNone': 'Nothing worn yet.',
@@ -1501,6 +1502,8 @@ const STRINGS = {
   'ask.noWear': 'Hardly any wear.',
   'ask.breaks': 'Something will break.',
   'ask.log': 'km {km}, on the radio: {said}.',
+  'ask.log.change': '{lost} lost.',
+  'ask.log.nurse': '{lost} lost at a crawl.',
   // The driver's debrief (src/ui/debrief.ts)
   'debrief.head': 'The driver’s debrief',
   'debrief.clean': 'No stops all raid. The truck took everything.',

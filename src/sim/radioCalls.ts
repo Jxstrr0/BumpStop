@@ -57,6 +57,8 @@ export interface RadioCall {
   /** Where the piece of ground ends (m from the start). */
   to: number
   answer: CallAnswer
+  /** Seconds the truck stood or crawled for it (0 when the time is a roadside stop's, or there was none). */
+  lost: number
 }
 
 const changeTime = (state: RaidState, run: StageRun, part: JobPart) => swapSeconds(state, run, part) * RADIO_CALLS.worn.work
@@ -133,18 +135,21 @@ export function answerCall(state: RaidState, run: StageRun, answer: CallAnswer):
   const { ask } = run
   if (!ask) return
   const { part, corner } = ask
+  let lost = 0
   if (answer === 'stop') roadsideFix(state, run, ask.broken!)
   else if (answer === 'nurse') {
     setOil(run, axleOf(corner), run.cond.oil[axleOf(corner)]! + RADIO_CALLS.hot.cooked)
     run.wear.overRed.fill(0)
-    standFor(run, RADIO_CALLS.hot.crawl)
+    lost = RADIO_CALLS.hot.crawl
+    standFor(run, lost)
   } else if (answer === 'change' && part) {
-    standFor(run, changeTime(state, run, part))
+    lost = changeTime(state, run, part)
+    standFor(run, lost)
     fitSpare(run, part, corner)
   }
   clockTick(run)
   run.nudge = ANSWER_EASE[answer]
-  run.calls.push({ leg: run.leg, kind: ask.kind, at: ask.at, to: ask.at + ask.length, answer })
+  run.calls.push({ leg: run.leg, kind: ask.kind, at: ask.at, to: ask.at + ask.length, answer, lost })
   run.ask = null
   run.status = 'driving'
 }

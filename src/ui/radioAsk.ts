@@ -56,7 +56,9 @@ export function askCard(state: RaidState, run: StageRun, ask: RadioAsk, answered
   return [head, el('p', 'ask-words', question(ask, run)), list]
 }
 
-/** A line for the log and the results: "km 43, on the radio: ease off." */
+/** A line for the log, the checkpoint and the results: "km 43, on the radio: ease off." Standing time goes on the end. */
 export function callText(c: RadioCall): string {
-  return tf('ask.log', { km: num(c.at / 1000, 1), said: t(`ask.say.${c.answer}`).toLowerCase() })
+  const said = tf('ask.log', { km: num(c.at / 1000, 1), said: t(`ask.say.${c.answer}`).toLowerCase() })
+  if (c.lost <= 0 || (c.answer !== 'change' && c.answer !== 'nurse')) return said
+  return `${said} ${tf(`ask.log.${c.answer}`, { lost: lostTime(c.lost) })}`
 }
