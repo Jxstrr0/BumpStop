@@ -1199,6 +1199,16 @@ def build_all():
         shaker_base('ShakerBase', 1),
         shaker_pan('ShakerPan', 1),
     ]
+    return items
+
+
+def export(items, name):
+    """Write the pieces to public/models/<name>.glb.gz, saying what each one costs."""
+    os.makedirs(OUT_DIR, exist_ok=True)
+    for obj in list(bpy.data.objects):
+        bpy.data.objects.remove(obj, do_unlink=True)
+    for mesh in list(bpy.data.meshes):
+        bpy.data.meshes.remove(mesh)
     total = 0
     for it in items:
         n = it.triangles()
@@ -1206,16 +1216,7 @@ def build_all():
         print(f'  {it.name:16s} {n:5d} triangles')
         it.finish()
     print(f'  {len(items)} pieces, {total} triangles')
-
-
-def main():
-    os.makedirs(OUT_DIR, exist_ok=True)
-    for obj in list(bpy.data.objects):
-        bpy.data.objects.remove(obj, do_unlink=True)
-    for mesh in list(bpy.data.meshes):
-        bpy.data.meshes.remove(mesh)
-    build_all()
-    path = os.path.join(OUT_DIR, 'scenery.glb')
+    path = os.path.join(OUT_DIR, f'{name}.glb')
     bpy.ops.object.select_all(action='SELECT')
     bpy.ops.export_scene.gltf(
         filepath=path,
@@ -1243,4 +1244,6 @@ def main():
     print(f'wrote {path}.gz ({os.path.getsize(path + ".gz") // 1024} KB, {len(raw) // 1024} KB unzipped)')
 
 
-main()
+# (make-raidside.py borrows the builders above without building this kit.)
+if __name__ == '__main__':
+    export(build_all(), 'scenery')

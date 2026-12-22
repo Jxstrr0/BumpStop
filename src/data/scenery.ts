@@ -40,6 +40,16 @@ export const LAND = {
   water: -0.55,
 } as const
 
+/** Where an ice road crosses a lake (the road's own ground is ice): flat out to the far shore. */
+export const LAKE_ICE = {
+  /** The ice beside the road (m, against the road's 0). */
+  level: -0.04,
+  /** The far shore, from the seam: where the land starts to rise, and where it's all land again (m). */
+  shore: [70, 120],
+  /** The ice runs out over this many metres where the road comes ashore. */
+  landing: 24,
+} as const
+
 /** Land colours (sRGB), summer and winter. */
 export const LAND_COLOUR = {
   grass: 0x858a5e,
@@ -92,6 +102,8 @@ export interface Scatter {
   wood?: boolean
   /** Only where the trees thin out (heath, lake shores). */
   open?: boolean
+  /** Only out on the ice, where an ice road crosses a lake. Everything else keeps to dry land. */
+  ice?: boolean
 }
 
 /** Summer: spruce and birch on the right, thinner on the left; fireweed and grass on the verges. */
@@ -134,11 +146,10 @@ export const ROADSIDE = {
   /** Power poles down the right, and how far a line of them runs before a gap (it comes and goes). */
   poleEvery: 46,
   poleOut: 13.5,
-  /** A dry-stone wall along the right in places, in lengths of this many metres. */
-  wallOut: 8.2,
-  wallLength: 4,
-  /** Walls are a lot of stones: only at this share of the scenery or more (Full and Ultra). */
+  /** Dry-stone walls (a place's `lines`) are a lot of stones: only at this share of the scenery or more (Full and Ultra). */
   wallCover: 0.8,
+  /** One length of any wall, fence or snowbank (m). */
+  lineLength: 4,
   /** A stone bothy somewhere on the right about this often (m). */
   bothyEvery: 520,
 } as const

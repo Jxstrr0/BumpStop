@@ -12,6 +12,7 @@
  * weather's own fog colour (`WEATHER_LOOK` in `src/data/weather.ts`).
  */
 import * as THREE from 'three'
+import type { PlaceSky } from '../data/places'
 import { RIDGES, SKY } from '../data/scenery'
 import { WEATHER_LOOK, type WeatherId } from '../data/weather'
 import type { Kit } from './scenery'
@@ -20,8 +21,8 @@ import { hash2 } from './terrain'
 /** How far away the bowl is (m). The camera's far limit must be beyond it. */
 export const SKY_RADIUS = 1400
 
-/** Where the sun stands, as a direction from the truck (the sun lamp in `trackView.ts` shines from here too). */
-export const SUN_DIRECTION = new THREE.Vector3(8, 14, -10).normalize()
+/** Where the sun stands over the test track, as a direction from the truck. */
+const SUN_DIRECTION = new THREE.Vector3(8, 14, -10).normalize()
 
 /** A soft round glow as a texture: bright in the middle, gone at the edge. */
 function glowTexture(core: number): THREE.CanvasTexture {
@@ -46,6 +47,10 @@ function glowTexture(core: number): THREE.CanvasTexture {
 
 export class Sky {
   readonly group = new THREE.Group()
+  /** Where the sun stands now, as a direction from the truck (the sun lamp in `trackView.ts` shines from here too). */
+  readonly toSun = SUN_DIRECTION.clone()
+  /** The place's own sky on a clear day, or null for the test track's (and in weather, which looks the same everywhere). */
+  private place: PlaceSky | null = null
   private dome: THREE.Mesh<THREE.SphereGeometry, THREE.MeshBasicMaterial>
   private sun: THREE.Sprite
   private stars: THREE.Points<THREE.BufferGeometry, THREE.PointsMaterial>
@@ -65,7 +70,6 @@ export class Sky {
     this.dome.frustumCulled = false
 
     this.sun = new THREE.Sprite(new THREE.SpriteMaterial({ map: glowTexture(0.1), fog: false, depthWrite: false, transparent: true, blending: THREE.AdditiveBlending }))
-    this.sun.position.copy(SUN_DIRECTION).multiplyScalar(SKY_RADIUS * 0.9)
     this.sun.scale.setScalar(SKY_RADIUS * 0.5)
     this.sun.renderOrder = -2
 
@@ -174,8 +178,14 @@ export class Sky {
     this.paint()
   }
 
-  /** The sky for this weather, by day or on a night stage. */
-  setLook(weather: WeatherId | 'clear', dark: boolean): void {
+  /** The sky for this weather, by day or on a night stage, over this place (null for the test track). */
+  setLook(weather: WeatherId | 'clear', dark: boolean, place: PlaceSky | null = null): void {
+    this.place = weather === 'clear' ? place : null
+    if (place) {
+      const turn = THREE.MathUtils.degToRad(place.sun.turn)
+      const lift = THREE.MathUtils.degToRad(place.sun.lift)
+      this.toSun.set(Math.cos(turn) * Math.cos(lift), Math.sin(lift), -Math.sin(turn) * Math.cos(lift))
+    } else this.toSun.copy(SUN_DIRECTION)
     this.weather = weather
     this.dark = dark
     this.paint()
@@ -184,14 +194,21 @@ export class Sky {
   /** The colour of the haze on the horizon (and of the fog). */
   horizon(out: THREE.Color): THREE.Color {
     const w = WEATHER_LOOK[this.weather]
-    return out.setHex(this.dark ? w.dark : w.light, THREE.SRGBColorSpace)
+    return out.setHex(this.dark ? w.dark : this.place?.haze ?? w.light, THREE.SRGBColorSpace)
+  }
+
+  /** The colour overhead. */
+  zenith(out: THREE.Color): THREE.Color {
+    const look = SKY[this.weather]
+    return out.setHex(this.dark ? look.zenithDark : this.place?.zenith ?? look.zenith, THREE.SRGBColorSpace)
   }
 
   private paint(): void {
     const look = SKY[this.weather]
     const dark = this.dark
+    const place = this.place
     const horizon = this.horizon(new THREE.Color())
-    const zenith = new THREE.Color().setHex(dark ? look.zenithDark : look.zenith, THREE.SRGBColorSpace)
+    const zenith = this.zenith(new THREE.Color())
     // The bowl: haze below and at the horizon, the colour overhead by about a third of the way up.
     const pos = this.dome.geometry.attributes.position!
     const col = this.dome.geometry.attributes.color as THREE.BufferAttribute
@@ -207,7 +224,8 @@ export class Sky {
     const open = look.open
     // The sun by day; a paler, smaller moon on a night stage.
     this.sun.visible = open
-    this.sun.material.color.setHex(dark ? 0xaab8d8 : 0xfff1d6)
+    this.sun.position.copy(this.toSun).multiplyScalar(SKY_RADIUS * 0.9)
+    this.sun.material.color.setHex(dark ? 0xaab8d8 : place?.sun.colour ?? 0xfff1d6)
     this.sun.material.opacity = dark ? 0.8 : 1
     this.sun.scale.setScalar(SKY_RADIUS * (dark ? 0.2 : 0.5))
     this.stars.visible = open && dark
@@ -217,7 +235,8 @@ export class Sky {
       const mesh = this.ridges[i]
       if (!mesh) return
       mesh.visible = open
-      c.setHex(r.colour, THREE.SRGBColorSpace)
+      mesh.scale.y = r.height * (place?.ridgeHeight ?? 1)
+      c.setHex(place?.ridges[i] ?? r.colour, THREE.SRGBColorSpace)
       if (dark) c.multiplyScalar(0.16)
       mesh.material.color.copy(c.lerp(horizon, r.haze))
     })

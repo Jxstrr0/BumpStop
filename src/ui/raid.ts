@@ -34,6 +34,7 @@ import { getRadio } from '../audio/radio'
 import { CLASSES } from '../data/classes'
 import type { RadioLine } from '../data/radio'
 import type { GroundId } from '../data/ground'
+import { raidPlace } from '../data/places'
 import { SPARES_CARRIED, SPARE_IDS, type SpareId } from '../data/parts'
 import { DRIVER_IDS, DRIVERS, FREE_RAID_IDS, JOBS, PACES, RAID, RAIDS, RIVALS, type DriverId, type PaceId, type RaidId, type Rival } from '../data/raids'
 import { t, tf, type StringKey } from '../data/strings'
@@ -987,7 +988,7 @@ export function raidPanel(store: BuildStore, saves?: RaidSaves, career?: RaidCar
         skipAsked = true
         radio.hush()
       }
-      await view3d.setLeg(r.truck, clips)
+      await view3d.setLeg(r.truck, clips, raidPlace(s.entry.raid, r.stage))
       // The truck moves off as the co-driver finishes "Three, two, one… go!" (or "Right. Off we go.").
       await radio.quiet(3500)
       if (run !== r) return

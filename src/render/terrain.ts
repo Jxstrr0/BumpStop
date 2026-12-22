@@ -24,7 +24,8 @@
  */
 import * as THREE from 'three'
 import { WINTER_GROUND, type GroundId } from '../data/ground'
-import { LAND, LAND_COLOUR } from '../data/scenery'
+import { HOME, HOME_WINTER, type Place } from '../data/places'
+import { LAKE_ICE, LAND, LAND_COLOUR } from '../data/scenery'
 import { heightAt, type Profile } from '../sim/ground'
 
 /** One piece of the loop, placed along the run: its road starts `offset` metres into the run. */
@@ -54,7 +55,23 @@ function paints<K extends string>(table: Readonly<Record<K, number>>): Record<K,
   return out
 }
 const ROAD_PAINT = paints(GROUND_COLOUR)
-const LAND_PAINT = paints(LAND_COLOUR)
+
+interface Paint {
+  land: Record<keyof typeof LAND_COLOUR, THREE.Color>
+  road: Record<GroundId, THREE.Color>
+}
+const placePaints = new Map<Place, Paint>()
+/** A place's own colours for the land and the road, worked out the first time it's driven. */
+function paintOf(place: Place): Paint {
+  let paint = placePaints.get(place)
+  if (!paint) {
+    const road = { ...ROAD_PAINT }
+    const tint = new THREE.Color().setHex(place.road, THREE.SRGBColorSpace)
+    for (const key of Object.keys(road) as GroundId[]) road[key] = road[key].clone().multiply(tint)
+    placePaints.set(place, (paint = { land: paints({ ...LAND_COLOUR, ...place.colours }), road }))
+  }
+  return paint
+}
 
 /** A repeatable 0 to 1 number from a position, so colours and trees stay put between rebuilds. */
 export function hash2(a: number, b: number): number {
@@ -116,10 +133,15 @@ export interface Land {
   pieces: readonly PlacedPiece[]
   /** Half the distance between the wheel tracks (m). */
   halfTrack: number
-  /** Snow on the ground (the stage is ice or snow). */
-  winter: boolean
+  /** The country it crosses: its colours, its shape and what grows there (`src/data/places.ts`). */
+  place: Place
   /** The loop's length (m) when the road is a lap that comes round again, so the land does too; 0 for a raid stage. */
   lap: number
+}
+
+/** The land for a road nobody has given a place: the test track's own, under snow if the road is. */
+export function homePlace(road: readonly Profile[]): Place {
+  return isWinter(road) ? HOME_WINTER : HOME
 }
 
 /** Is this road a winter one? (Any ice or snow piece in it.) */
@@ -153,55 +175,125 @@ export function lumps(a: number, b: number, size: number, lap: number, seed: num
   return mix(mix(at(i, j), at(i + 1, j), fu), mix(at(i, j + 1), at(i + 1, j + 1), fu), fv)
 }
 
-/** How much of a lake there is here, 0 (dry land) to 1 (the middle of one). Lakes lie on the left only. */
+/** How much of a lake there is here, 0 (dry land) to 1 (the middle of one). Lakes lie on the left; wet country has ponds on the right too. */
 function lake(land: Land, s: number, z: number): number {
-  if (z > -LAND.seam) return 0
-  const d = -z - LAND.seam
-  return step(0.56, 0.7, lumps(s, z, 85, land.lap, 3)) * step(6, 20, d) * (1 - step(70, 110, d))
+  const { lakes, ponds } = land.place.shape
+  const d = Math.abs(z) - LAND.seam
+  // No water this near the road, nor past the far shore.
+  if (d <= 6 || d >= 110 || lakes === 0) return 0
+  if (z > 0) return ponds ? step(0.52, 0.66, lumps(s, z, 46, land.lap, 13)) * step(6, 16, d) * (1 - step(48, 75, d)) : 0
+  // More lake is a lower bar for the same lumps.
+  const bar = 0.56 + (1 - lakes) * 0.16
+  return step(bar, bar + 0.14, lumps(s, z, 85, land.lap, 3)) * step(6, 20, d) * (1 - step(70, 110, d))
+}
+
+/** How far out on a frozen lake the road is at `s`: 0 on land, 1 on the ice, easing between them where it comes ashore. */
+export function onLake(land: Land, s: number): number {
+  const here = pieceAt(land.pieces, s)
+  if (here?.profile.ground !== 'ice') return 0
+  let room = Infinity
+  for (const p of land.pieces) {
+    if (p.profile.ground === 'ice') continue
+    room = Math.min(room, Math.max(p.offset - s, s - p.offset - p.profile.length))
+  }
+  return smooth((room + 2) / LAKE_ICE.landing)
 }
 
 /** How wooded it is here, 0 (open heath) to 1 (thick forest). Mostly forest on the right, mostly open on the left. */
 export function wood(land: Land, s: number, z: number): number {
-  if (z > 0) return step(0.3, 0.46, lumps(s, z * 0.6, 95, land.lap, 5))
-  return step(0.46, 0.64, lumps(s, z * 0.8, 80, land.lap, 6)) * (1 - lake(land, s, z))
+  const more = land.place.forest
+  if (z > 0) return step(0.3 - more, 0.46 - more, lumps(s, z * 0.6, 95, land.lap, 5))
+  return step(0.46 - more, 0.64 - more, lumps(s, z * 0.8, 80, land.lap, 6)) * (1 - lake(land, s, z))
+}
+
+/** What is the same all the way across the land at one spot along the road: worked out once a row, not once a point. */
+interface Row {
+  s: number
+  /** How far out on a frozen lake (`onLake`). */
+  ice: number
+  /** The bank's height here, and how far past the seam it stands (m). */
+  bankHigh: number
+  bankAt: number
+}
+
+function rowAt(land: Land, s: number): Row {
+  const b = land.place.shape.bank
+  return {
+    s,
+    ice: onLake(land, s),
+    bankHigh: b ? b.high * (0.55 + 0.6 * lumps(s, 0, 130, land.lap, 14)) : 0,
+    bankAt: b ? b.at + (lumps(s, 0, 90, land.lap, 15) - 0.5) * 9 : 0,
+  }
+}
+
+/** The long bank beside the road (an esker, a pit wall): its height at `d` metres past the seam. */
+function bank(land: Land, row: Row, d: number): number {
+  const b = land.place.shape.bank
+  if (!b) return 0
+  const { bankHigh: high, bankAt: at } = row
+  if (b.kind === 'step') return high * step(at, at + b.width, d)
+  return high * step(at - b.width, at, d) * (1 - step(at, at + b.width * 1.4, d))
 }
 
 /**
- * The land's height at `s` metres along the road and `z` across it (m, + to
- * the truck's right), from the seam outwards. The road is at about 0.
+ * The land's height on this row, `z` metres across the road (+ to the
+ * truck's right), from the seam outwards. The road is at about 0.
  */
-function landShape(land: Land, s: number, z: number): number {
+function landShape(land: Land, row: Row, z: number): number {
+  if (row.ice === 0) return dryShape(land, row, z)
+  // Out on a lake: flat ice to the far shore.
+  const [near, far] = LAKE_ICE.shore
+  const out = row.ice * (1 - step(near, far, Math.abs(z) - LAND.seam))
+  const flat = LAKE_ICE.level + 0.05 * (lumps(row.s, z, 9, land.lap, 16) - 0.5)
+  return out === 1 ? flat : mix(dryShape(land, row, z), flat, out)
+}
+
+function dryShape(land: Land, row: Row, z: number): number {
+  const s = row.s
+  const { hills, roll: lumpy } = land.place.shape
   const d = Math.max(0, Math.abs(z) - LAND.seam)
-  const roll = lumps(s, z, 38, land.lap, 1) * 2 - 1
-  const bump = lumps(s, z, 11, land.lap, 2) * 2 - 1
+  const roll = (lumps(s, z, 38, land.lap, 1) * 2 - 1) * lumpy
+  const bump = (lumps(s, z, 11, land.lap, 2) * 2 - 1) * lumpy
   if (z > 0) {
     // The backdrop: a bank, then hills that climb the further you look.
-    return 0.3 + 0.05 * d + 0.0007 * d * d + roll * (0.28 + d / 22) + bump * (0.07 + d / 170)
+    const h = 0.3 + (0.05 * d + 0.0007 * d * d) * hills + roll * (0.28 + (d / 22) * Math.min(1, hills + 0.15)) + bump * (0.07 + d / 170) + bank(land, row, d)
+    return mix(h, -1.3, lake(land, s, z))
   }
   // The camera's side: low and open, rising only far off, with lake basins.
   let h = 0.04 + 0.01 * d + roll * (0.12 + d / 50) + bump * (0.05 + d / 400)
-  if (d > 60) h += 0.0011 * (d - 60) * (d - 60)
+  if (d > 60) h += 0.0011 * (d - 60) * (d - 60) * hills
   return mix(h, -1.3, lake(land, s, z))
 }
 
-/** Land colour at a spot, into `out` (linear). `h` is the height there. */
-function landColour(land: Land, s: number, z: number, h: number, out: THREE.Color): THREE.Color {
+/** Land colour at a spot on this row, into `out` (linear). `h` is the height there. */
+function landColour(land: Land, row: Row, z: number, h: number, out: THREE.Color): THREE.Color {
+  const { s, ice } = row
+  const paint = paintOf(land.place).land
   const patch = lumps(s, z, 9, land.lap, 11)
-  if (land.winter) {
+  const d = Math.abs(z) - LAND.seam
+  if (land.place.winter) {
     // Snow, bluer in the hollows; lake ice shows through where the wind has swept it.
-    out.copy(LAND_PAINT.snow).lerp(LAND_PAINT.snowShade, patch * 0.7)
-    if (h < LAND.water + 0.02) out.lerp(LAND_PAINT.ice, 0.8)
+    out.copy(paint.snow).lerp(paint.snowShade, patch * 0.7)
+    if (h < LAND.water + 0.02) out.lerp(paint.ice, 0.8)
+    if (ice > 0) out.lerp(paint.ice, ice * 0.9 * step(0.4, 0.62, lumps(s, z * 1.6, 17, land.lap, 17)) * (1 - step(LAKE_ICE.shore[0], LAKE_ICE.shore[0] + 15, d)))
     return out
   }
-  out.copy(LAND_PAINT.grass).lerp(LAND_PAINT.moss, step(0.35, 0.7, patch))
+  out.copy(paint.grass).lerp(paint.moss, step(0.35, 0.7, patch))
   // Heather on the open ground, needles and moss under the trees.
   const heath = step(0.5, 0.66, lumps(s, z, 26, land.lap, 12))
-  out.lerp(LAND_PAINT.heath, heath * 0.75)
-  const far = step(1, 6, Math.abs(z) - LAND.seam)
-  out.lerp(LAND_PAINT.forestFloor, wood(land, s, z) * far * 0.85)
+  out.lerp(paint.heath, heath * 0.75)
+  const far = step(1, 6, d)
+  out.lerp(paint.forestFloor, wood(land, s, z) * far * 0.85)
+  // An esker or a pit wall shows its sand where it's steep (never right beside the road).
+  if (z > 0 && d > 0 && land.place.shape.bank) {
+    const slope = Math.abs(bank(land, row, d + 3) - bank(land, row, d - 3))
+    out.lerp(paint.sand, step(1, 2.6, slope) * (0.6 + 0.4 * patch))
+  }
+  // Frost lies in the open and in the hollows.
+  if (land.place.frost > 0) out.lerp(paint.snow, land.place.frost * step(0.45, 0.75, lumps(s, z, 6, land.lap, 18)))
   // A sandy shore round the lakes, and mud under the water.
   const shore = 1 - step(LAND.water + 0.05, LAND.water + 0.5, h)
-  out.lerp(LAND_PAINT.sand, shore)
+  out.lerp(paint.sand, shore)
   if (h < LAND.water) out.multiplyScalar(0.6)
   return out
 }
@@ -270,15 +362,16 @@ export function buildGround(land: Land, o: StripOptions): Ground {
     const sign = side === 0 ? -1 : 1
     for (let r = 0; r < rows; r++) {
       const s = from + r * LAND.step
+      const row = rowAt(land, s)
       for (let k = 0; k < nc; k++) {
         const z = sign * cols[k]!
-        const h = landShape(land, s, z)
+        const h = landShape(land, row, z)
         const v = (side * rows + r) * nc + k
         heights[v] = h
         pos[v * 3] = s - o.origin
         pos[v * 3 + 1] = h
         pos[v * 3 + 2] = z
-        landColour(land, s, z, h, c)
+        landColour(land, row, z, h, c)
         const shade = (0.93 + hash2(r * 3.1 + k, side + 7.7) * 0.12) * dim
         col[v * 3] = c.r * shade
         col[v * 3 + 1] = c.g * shade
@@ -325,8 +418,8 @@ export function buildGround(land: Land, o: StripOptions): Ground {
   const lanes = columns(land.halfTrack)
   const nl = lanes.length
   const profile = new Float32Array(nl)
-  /** Heights across the road at `s`, into `profile`. Returns the ground the road is made of there. */
-  function across(s: number): GroundId {
+  /** Heights across the road on this row, into `profile`. Returns the ground the road is made of there. */
+  function across({ s, ice }: Row): GroundId {
     const left = roadHeight(land.pieces, 'left', s)
     const right = roadHeight(land.pieces, 'right', s)
     const seamL = onLand(s, 0, LAND.seam)
@@ -344,6 +437,8 @@ export function buildGround(land: Land, o: StripOptions): Ground {
         case 'verge': y = mix(-0.2, z < 0 ? seamL : seamR, 0.7) + hash2(Math.round(s), k) * 0.06; break
         default: y = z < 0 ? seamL : seamR
       }
+      // An ice road has no ditches: ploughed ice, level with the lake.
+      if (ice > 0 && (kind === 'ditch' || kind === 'verge')) y = mix(y, LAKE_ICE.level, ice)
       profile[k] = y
     }
     return pieceAt(land.pieces, s)?.profile.ground ?? 'graded'
@@ -357,12 +452,15 @@ export function buildGround(land: Land, o: StripOptions): Ground {
   const nr = along.length
   const spos = new Float32Array(nr * nl * 3)
   const scol = new Float32Array(nr * nl * 3)
-  const verge = land.winter ? LAND_PAINT.snow : LAND_PAINT.grass
-  const ditch = land.winter ? LAND_PAINT.snowShade : LAND_PAINT.moss
-  const shoulder = land.winter ? LAND_PAINT.snow : ROAD_PAINT.graded
+  const paint = paintOf(land.place)
+  const winter = land.place.winter
+  const verge = winter ? paint.land.snow : paint.land.grass
+  const ditch = winter ? paint.land.snowShade : paint.land.moss
+  const shoulder = winter ? paint.land.snow : paint.road.graded
   for (let r = 0; r < nr; r++) {
     const s = along[r]!
-    const ground = across(s)
+    const row = rowAt(land, s)
+    const ground = across(row)
     for (let k = 0; k < nl; k++) {
       const { z, kind } = lanes[k]!
       const n = hash2(Math.round(s * 2), k)
@@ -373,13 +471,13 @@ export function buildGround(land: Land, o: StripOptions): Ground {
       let shade = (0.9 + n * 0.16) * dim
       if (kind === 'seam') {
         // The same colour the land has here, so the join doesn't show.
-        landColour(land, s, z, profile[k]!, c)
+        landColour(land, row, z, profile[k]!, c)
         shade = 0.99 * dim
       } else if (kind === 'verge') c.copy(verge)
       else if (kind === 'ditch') c.copy(ditch)
       else if (kind === 'shoulder') c.copy(shoulder)
       else {
-        c.copy(ROAD_PAINT[ground])
+        c.copy(paint.road[ground])
         // Ruts are darker, and every patch varies a little so the eye can read the speed.
         if (kind !== 'mid') shade *= Math.abs(Math.abs(z) - land.halfTrack) < 0.01 ? 0.86 : 0.93
       }
@@ -411,7 +509,7 @@ export function buildGround(land: Land, o: StripOptions): Ground {
     at(s, z) {
       const d = Math.abs(z)
       if (d >= LAND.seam) return onLand(s, z < 0 ? 0 : 1, d)
-      across(s)
+      across(rowAt(land, s))
       let k = 0
       while (k < nl - 2 && lanes[k + 1]!.z <= z) k++
       const u = Math.min(1, Math.max(0, (z - lanes[k]!.z) / (lanes[k + 1]!.z - lanes[k]!.z)))

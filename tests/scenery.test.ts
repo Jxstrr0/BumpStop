@@ -7,14 +7,17 @@ import { readFileSync, statSync } from 'node:fs'
 import { gunzipSync } from 'node:zlib'
 import { describe, expect, it } from 'vitest'
 import { TIERS } from '../src/data/graphics'
+import { COUNTRIES, HOME, SETTINGS, placeOf, raidPlace, type CountryId, type Place } from '../src/data/places'
+import { RAIDS, type RaidId } from '../src/data/raids'
 import { LAND, RIDGES, SUMMER, WINTER } from '../src/data/scenery'
 import { plant, type PlantOptions, type Planter } from '../src/render/scenery'
-import { buildGround, isWinter, lumps, type Land, type PlacedPiece } from '../src/render/terrain'
+import { buildGround, homePlace, isWinter, lumps, onLake, type Land, type PlacedPiece } from '../src/render/terrain'
 import { buildProfile } from '../src/sim/ground'
 import { Rng } from '../src/sim/rng'
 import type { GroundId } from '../src/data/ground'
 
 const KIT = 'public/models/scenery.glb.gz'
+const RAID_KIT = 'public/models/raidside.glb.gz'
 
 interface Gltf {
   nodes: { name?: string; mesh?: number }[]
@@ -22,18 +25,20 @@ interface Gltf {
   accessors: { count: number }[]
 }
 
-function kitJson(): Gltf {
-  const buf = gunzipSync(readFileSync(KIT))
+function kitJson(file = KIT): Gltf {
+  const buf = gunzipSync(readFileSync(file))
   const length = buf.readUInt32LE(12)
   return JSON.parse(buf.subarray(20, 20 + length).toString('utf8')) as Gltf
 }
+
+const meshesOf = (json: Gltf) => new Map(json.nodes.filter((n) => n.mesh !== undefined).map((n) => [n.name ?? '', json.meshes[n.mesh!]!]))
 
 /** Pieces the code stands by name (`src/render/scenery.ts`, `sky.ts`, `trackView.ts`). */
 const BY_NAME = ['Post', 'Board_1', 'Board_2', 'Board_3', 'Pole', 'Wall', 'Gate', 'Bothy', 'Cairn', 'Arch', 'TireStack', 'Hut', 'Pennant', 'Bale', 'Cloud_A', 'Cloud_B', 'Cloud_C', 'Shop', 'ShakerBase', 'ShakerPan']
 
 describe('the scenery kit', () => {
   const json = kitJson()
-  const meshOf = new Map(json.nodes.filter((n) => n.mesh !== undefined).map((n) => [n.name ?? '', json.meshes[n.mesh!]!]))
+  const meshOf = meshesOf(json)
 
   it('has every piece the tables and the code ask for', () => {
     const wanted = new Set([...BY_NAME, ...RIDGES.map((r) => r.piece)])
@@ -82,14 +87,14 @@ function collector(): Planter & { puts: { piece: string; x: number; y: number; z
   }
 }
 
-function planted(grounds: readonly GroundId[], from: number, to: number, more: Partial<PlantOptions> = {}, loop = true) {
+function planted(grounds: readonly GroundId[], from: number, to: number, more: Partial<PlantOptions> = {}, loop = true, place?: Place) {
   const road = roadOf(grounds)
-  const land: Land = { pieces: road.pieces, halfTrack: 0.8, winter: road.winter, lap: loop ? road.lap : 0 }
+  const land: Land = { pieces: road.pieces, halfTrack: 0.8, place: place ?? homePlace(road.pieces.map((p) => p.profile)), lap: loop ? road.lap : 0 }
   const ground = buildGround(land, { from, to, origin: from, step: 0.5, night: false })
   const into = collector()
   const options: PlantOptions = { from, to, origin: from, lane: 14, cover: 1, night: false, loop, wheelbase: WHEELBASE, ...more }
   plant(into, ground, options)
-  return { puts: into.puts, ground, lap: road.lap }
+  return { puts: into.puts, ground, land, lap: road.lap }
 }
 
 describe('the land', () => {
@@ -127,7 +132,7 @@ describe('the land', () => {
 })
 
 /** Pieces low enough to stand between the cameras and the truck (the start arch spans the road). */
-const LOW = new Set(['Grass_A', 'Grass_B', 'Heather', 'Rock_C', 'TireStack', 'Arch'])
+const LOW = new Set(['Grass_A', 'Grass_B', 'Grass_Gold_A', 'Grass_Gold_B', 'Sastrugi', 'Heather', 'Rock_C', 'TireStack', 'Arch'])
 
 describe('planting', () => {
   it('keeps everything tall out of the cameras view of the truck', () => {
@@ -187,5 +192,58 @@ describe('planting', () => {
     const at = (cover: number) => planted(['graded', 'rough'], 400, 520, { cover }).puts.length
     expect(at(TIERS.lite.cover)).toBeLessThan(at(TIERS.full.cover) * 0.6)
     expect(at(TIERS.full.cover)).toBeLessThanOrEqual(at(TIERS.ultra.cover))
+  })
+})
+
+/** Every stage of every raid, with ground that suits it. */
+const STAGES = (Object.keys(RAIDS) as RaidId[]).flatMap((raid) => RAIDS[raid].stages.map((_, stage) => ({ raid, stage, place: raidPlace(raid, stage) })))
+const groundsOf = (place: Place): GroundId[] => (place.winter ? ['snow', 'ice', 'snow'] : ['graded', 'rough', 'rocks'])
+
+describe('where the raids go', () => {
+  const kit = meshesOf(kitJson(RAID_KIT))
+  const all = new Map([...meshesOf(kitJson()), ...kit])
+
+  it('has every piece the places ask for, in one kit or the other', () => {
+    const places = Object.keys(COUNTRIES).flatMap((c) => ['', ...Object.keys(SETTINGS)].map((tag) => placeOf(c as CountryId, tag)))
+    const wanted = new Set(['IceMarker'])
+    for (const place of places) {
+      for (const layer of place.layers) for (const [piece] of layer.pieces) wanted.add(piece)
+      for (const stand of place.stands) for (const group of stand.groups) for (const [piece] of group) wanted.add(piece)
+      for (const line of place.lines) wanted.add(line.piece)
+    }
+    for (const piece of wanted) expect(all.has(piece), piece).toBe(true)
+  })
+
+  it('keeps the raid kit small, one mesh a piece', () => {
+    for (const [name, mesh] of kit) expect(mesh.primitives.length, name).toBe(1)
+    expect(statSync(RAID_KIT).size).toBeLessThan(320 * 1024)
+  })
+
+  it('gives every raid its own country, and winter raids snow', () => {
+    // The short summer sprint shares the pine country with Washboard 800: they are the same roads.
+    const lands = STAGES.filter((s) => s.stage === 0 && s.raid !== 'midsummerSprint').map((s) => s.place.id.split('/')[0])
+    expect(new Set(lands).size).toBe(lands.length)
+    for (const { raid, stage, place } of STAGES) {
+      expect(place).not.toBe(HOME)
+      expect(place.winter, `${raid} ${stage}`).toBe(RAIDS[raid].stages[stage]!.airC < -5)
+    }
+  })
+
+  it('keeps everything tall out of the cameras view on every stage', () => {
+    for (const { raid, stage, place } of STAGES) {
+      const { puts } = planted(groundsOf(place), 420, 560, {}, false, place)
+      for (const p of puts) {
+        if (p.z < 0 && p.z > -14) expect(LOW.has(p.piece), `${raid} ${stage}: ${p.piece} at z ${p.z.toFixed(1)}`).toBe(true)
+      }
+    }
+  })
+
+  it('has no walls, trees or rocks standing on the lake ice', () => {
+    for (const { raid, stage, place } of STAGES.filter((s) => s.place.winter)) {
+      const { puts, land } = planted(['snow', 'ice', 'snow'], 520, 660, {}, false, place)
+      const out = puts.filter((p) => onLake(land, p.x + 520) > 0.7 && Math.abs(p.z) < 60)
+      expect(out.length, `${raid} ${stage}`).toBeGreaterThan(20)
+      for (const p of out) expect(p.piece, `${raid} ${stage}`).not.toMatch(/^(Wall|Gate|Fence|SnowFence|Pole|Post|Spruce|Stunt|Birch|Snag|Boulder|Rock|Outcrop)/)
+    }
   })
 })
