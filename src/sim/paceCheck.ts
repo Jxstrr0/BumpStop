@@ -11,11 +11,11 @@
  * guide, not a promise: a real stage strings pieces together, so the oil
  * can start warm, and the weather can turn.
  */
-import { PACE_SPEED, PACES, RAID, STEADY_KMH, type DriverId, type PaceId, type RaidGround } from '../data/raids'
+import { PACES, type DriverId, type PaceId, type RaidGround } from '../data/raids'
 import { PACE_CHECK } from '../data/paceCheck'
 import type { FailureKind } from '../data/wear'
 import type { BuiltTruck } from './build'
-import { groundSpeed, powerFactor, studFactor } from './raid'
+import { averageSpeed, groundSpeed } from './raid'
 import { hashString } from './rng'
 import { runStage } from './stage'
 import { fromCelsius } from './units'
@@ -50,12 +50,6 @@ export interface PaceVerdict {
 
 const RANK: Record<CheckBand, number> = { cool: 0, warm: 1, hot: 2 }
 const worse = (a: CheckBand, b: CheckBand): CheckBand => (RANK[a] >= RANK[b] ? a : b)
-
-/** The speed an average driver (no quicker or harder than par) takes this ground at: `groundSpeed` without the driver (m/s). */
-function averageSpeed(truck: BuiltTruck, ground: RaidGround, pace: PaceId): number {
-  const v = (STEADY_KMH[truck.build.cls][ground] / 3.6) * PACE_SPEED[pace] * studFactor(truck, ground)
-  return RAID.fastGround.includes(ground) ? v * powerFactor(truck) : v
-}
 
 /** One ground at one pace call. `driver` null is an average driver (the shop's check). */
 export function checkGround(truck: BuiltTruck, driver: DriverId | null, ground: RaidGround, pace: PaceId, airC: number): GroundCheck {
