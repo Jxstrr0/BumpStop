@@ -66,9 +66,11 @@ import { privateerPaint, rivalPaint } from '../sim/livery'
 import type { ClassId } from '../data/classes'
 import type { RivalShow } from '../render/trackView'
 import { raidGrime } from '../sim/grime'
+import { dryRuns, restAfter, restMood } from '../sim/nights'
+import { NIGHTS } from '../data/nights'
 import { legHighlights, type Clip } from '../sim/highlight'
 import {
-  advanceStage, bivouacHours, bivouacJobs, sweptIn, checkJobs, currentPace, doJobs, easedPace, enterRaid, finishStage, iceAtPace, isCondPart, isMarathonNight, isRestDay, isUnderPart, leaveCheckpoint,
+  advanceStage, bivouacHours, bivouacJobs, sweptIn, checkJobs, currentPace, doJobs, easedPace, enterRaid, finishStage, iceAtPace, isCondPart, isMarathonNight, isRestDay, isUnderPart, jobHours, leaveCheckpoint,
   marathonLastNight, marathonTonight, nightSpares,
   nightOutlook, partsBudget, partsMoney, parTime, raidOf, raidTruck, raidWeather, stageKm, standings, startStage,
   type IceNote, type Job, type RaidState, type StageRecord, type StageRun, type Stop,
@@ -113,6 +115,18 @@ export function lostTime(seconds: number): string {
   const s = Math.max(0, Math.round(seconds))
   if (s < 3600) return `${Math.floor(s / 60)}:${String(s % 60).padStart(2, '0')}`
   return clock(s)
+}
+
+/** Between two pieces of the crew's look at tomorrow's roads, for the screen to answer taps (ms). */
+const NIGHT_BREATH_MS = 50
+
+/** Hours of work, short: "1.5", "8". */
+const hoursText = (h: number) => num(h, 2).replace(/\.?0+$/, '')
+
+/** What the driver's sleep is worth on the stage up next, at par: "6 min". */
+function restTime(s: RaidState, rest: number): string {
+  const par = parTime(s.entry.build.cls, raidOf(s).stages[s.stage]!.segments.map((x) => ({ ground: x.ground, length: x.km * 1000 })))
+  return tf('night.min', { n: num(Math.max(1, Math.round((Math.abs(rest - 1) * par) / 60))) })
 }
 
 /** A gap: +4:12 or +1:04:09. */
@@ -667,6 +681,12 @@ export function raidPanel(store: BuildStore, saves?: RaidSaves, career?: RaidCar
     else if (marathonLastNight(s)) marathonNote.textContent = t('raidUi.marathonDayTwo')
     else marathonNote.hidden = true
 
+    // How the driver slept last night.
+    const mood = restMood(s.rest ?? 1)
+    const sleptLine = el('p', `small ${mood === 'tired' ? 'warm' : 'cool'}-text`)
+    if (mood === 'fair') sleptLine.hidden = true
+    else sleptLine.textContent = tf(mood === 'tired' ? 'night.morningTired' : 'night.morningRested', { min: restTime(s, s.rest ?? 1) })
+
     // Lake ice: how it reads for this truck at each pace call.
     const iceBox = el('div')
     if (spec.ice) {
@@ -758,7 +778,7 @@ export function raidPanel(store: BuildStore, saves?: RaidSaves, career?: RaidCar
       })
     } else grudgeLine.hidden = true
     show(
-      head, facts, marathonNote, fuelLine, rocks, stuck, grudgeLine,
+      head, facts, sleptLine, marathonNote, fuelLine, rocks, stuck, grudgeLine,
       el('h4', 'raid-sub', t('raidUi.roadbook')), book, weatherBox, nightBox, iceBox,
       el('h4', 'raid-sub', t('raidUi.condition')), conditionList(s),
       el('p', 'small', tf('raidUi.sparesLine', { list: sparesList(s.spares) })), settings,
@@ -1340,6 +1360,8 @@ export function raidPanel(store: BuildStore, saves?: RaidSaves, career?: RaidCar
     const stockBox = el('div', 'counter-stock')
     stockBox.append(sparesLine, moneyLine)
     counters.append(hoursBox, stockBox)
+    const sleepLine = el('p', 'small')
+    hoursBox.append(sleepLine)
     const list = el('ul', 'job-list')
     const rows = jobs.map((job) => {
       const li = el('li')
@@ -1361,9 +1383,15 @@ export function raidPanel(store: BuildStore, saves?: RaidSaves, career?: RaidCar
     })
     function sync(): void {
       const chosen = [...picked]
-      const used = chosen.reduce((sum, j) => sum + j.hours, 0)
-      hoursLine.textContent = tf('raidUi.hoursUsed', { used: num(used, 2).replace(/\.?0+$/, ''), total: num(bivouacHours(s)) })
-      hoursFill.style.width = `${Math.min(100, (used / bivouacHours(s)) * 100)}%`
+      const used = jobHours(chosen)
+      const have = bivouacHours(s)
+      const over = used > have + 1e-9
+      hoursLine.textContent = tf(over ? 'night.over' : 'raidUi.hoursUsed', { used: hoursText(used), total: num(have), over: hoursText(used - have) })
+      hoursFill.style.width = `${Math.min(100, (used / have) * 100)}%`
+      hoursFill.classList.toggle('over', over)
+      const rest = restAfter(used, have)
+      const mood = restMood(rest)
+      sleepLine.replaceChildren(el('span', `chip ${mood === 'rested' ? 'cool' : mood === 'tired' ? 'warm' : ''}`, t(`night.${mood}`)), ` ${tf(`night.${mood}Text`, { min: restTime(s, rest) })}`)
       const left = nightSpares(s)
       for (const j of chosen) if (j.spare) left[j.spare]--
       sparesLine.textContent = tf('raidUi.sparesLine', { list: sparesList(left) })
@@ -1377,9 +1405,9 @@ export function raidPanel(store: BuildStore, saves?: RaidSaves, career?: RaidCar
         const on = picked.has(job)
         b.setAttribute('aria-pressed', String(on))
         const others = chosen.filter((j) => j !== job && !(j.part === job.part && j.index === job.index))
-        const problem = on ? null : checkJobs(s, [...others, job])
+        const problem = on ? null : checkJobs(s, [...others, job], true)
         b.disabled = problem !== null
-        const hours = num(job.hours, 2).replace(/\.?0+$/, '')
+        const hours = hoursText(job.hours)
         let text = isUnderPart(job.part)
           ? tf('raidUi.underJobLine', { hours, pct: num(job.damage * 100) })
           : isCondPart(job.part)
@@ -1393,6 +1421,26 @@ export function raidPanel(store: BuildStore, saves?: RaidSaves, career?: RaidCar
         meta.textContent = text
       }
     }
+    // The crew goes over tomorrow's roads, so a repair can be weighed against the sleep it costs. It's a second or
+    // more of driving, so it goes a piece at a time with a breath in between, and stops if the screen has moved on.
+    const crewLine = el('p', 'small', t('night.looking'))
+    crewLine.setAttribute('aria-live', 'polite')
+    const looking = dryRuns(s, raidTruck(s, store.build()))
+    const look = () => {
+      if (!list.isConnected) return
+      const step = looking.next()
+      if (!step.done) {
+        window.setTimeout(look, NIGHT_BREATH_MS)
+        return
+      }
+      const marked = rows.filter(({ job, b }) => {
+        const n = step.value.get(`${job.part}:${job.index}`) ?? 0
+        if (n) b.append(el('span', `fix-where ${n >= NIGHTS.likely ? 'hot' : 'warm'}-text`, t(n >= NIGHTS.likely ? 'night.likely' : 'night.might')))
+        return n > 0
+      })
+      crewLine.textContent = t(marked.length ? 'night.looked' : 'night.lookedFine')
+    }
+    if (jobs.length) window.setTimeout(look, NIGHT_BREATH_MS)
     const done = button(t('raidUi.doneNight'), 'btn start-btn')
     done.addEventListener('click', () => {
       doJobs(s, [...picked])
@@ -1416,6 +1464,7 @@ export function raidPanel(store: BuildStore, saves?: RaidSaves, career?: RaidCar
       ...helps,
       counters,
       el('p', 'small', t(alone ? 'raidUi.marathonWaits' : 'raidUi.slowWearNote')),
+      ...(jobs.length ? [crewLine] : []),
       jobs.length ? list : el('p', 'small', t(alone ? 'raidUi.marathonNoJobs' : 'raidUi.noJobs')),
       done, retireButton(),
     )

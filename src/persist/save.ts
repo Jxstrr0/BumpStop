@@ -284,6 +284,8 @@ function readRaid(raw: unknown): RaidState {
   }
   const spent = raw.spent === undefined ? 0 : finite(raw.spent, 'raid parts money spent')
   if (spent < 0) fail('raid parts money spent is below zero')
+  // How the driver slept (1.61): a raid saved before it has an ordinary day.
+  if (raw.rest !== undefined && !(finite(raw.rest, 'raid rest') > 0.5 && (raw.rest as number) < 2)) fail('raid rest is out of range')
   // Underside hits (after 1.13): a raid saved before them has no dents under the truck.
   const under = newUnderside()
   if (raw.under !== undefined) {
