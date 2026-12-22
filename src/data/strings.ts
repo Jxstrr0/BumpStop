@@ -1328,7 +1328,7 @@ const STRINGS = {
   // The start screen (v1.47.0.0): the same order in every Longlight game.
   'start.continue': 'Continue',
   'start.start': 'Start',
-  'start.startSub': 'Pick a class and build your first truck',
+  'start.startSub': 'Watch a truck break, fix it, then build your own',
   'start.shared': 'Saves, settings and help',
   'start.saves': 'Saves',
   'start.savesOk': 'Saves, safe in {n} places',
