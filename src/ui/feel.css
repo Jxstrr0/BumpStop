@@ -1,0 +1,116 @@
+/*
+ * The moments that matter (breakFeel.ts) and the coached first run
+ * (firstRun.ts). Colours are the variables at the top of style.css.
+ */
+.rig-view:has(> .feel-stamp) { position: relative; }
+
+.feel-stamp {
+  position: absolute;
+  top: 29%;
+  left: 50%;
+  z-index: 5;
+  display: grid;
+  justify-items: center;
+  max-width: 88%;
+  padding: 8px 18px 10px;
+  border: 4px solid currentColor;
+  border-radius: 6px;
+  outline: 2px solid currentColor;
+  outline-offset: -10px;
+  background: var(--panel);
+  text-align: center;
+  pointer-events: none;
+  transform: translate(-50%, -50%) rotate(-6deg);
+  animation: feel-stamp 1.9s both;
+}
+.feel-stamp.broke { color: var(--hot); }
+.feel-stamp.lasted { color: var(--cool); }
+.feel-stamp strong {
+  font-family: var(--head);
+  font-style: italic;
+  font-size: clamp(28px, min(11vw, 8vh), 60px);
+  font-weight: 800;
+  line-height: 1;
+  text-transform: uppercase;
+}
+.feel-stamp span { color: var(--ink); font-size: 15px; font-weight: 600; }
+@keyframes feel-stamp {
+  0% { opacity: 0; transform: translate(-50%, -50%) rotate(-11deg) scale(1.9); }
+  9% { opacity: 1; transform: translate(-50%, -50%) rotate(-5deg) scale(0.96); }
+  14%, 84% { opacity: 1; transform: translate(-50%, -50%) rotate(-6deg) scale(1); }
+  100% { opacity: 0; transform: translate(-50%, -50%) rotate(-6deg) scale(1); }
+}
+
+.feel-flash {
+  position: absolute;
+  inset: 0;
+  z-index: 4;
+  background: var(--hot);
+  pointer-events: none;
+  animation: feel-flash 0.42s ease-out both;
+}
+@keyframes feel-flash {
+  from { opacity: 0.45; }
+  to { opacity: 0; }
+}
+
+/* A corner about to give up. The chip and the percentage already say so in words. */
+.corner[data-near] { animation: feel-near 0.5s ease-in-out infinite alternate; }
+@keyframes feel-near {
+  to { border-color: var(--hot); box-shadow: 0 0 0 3px var(--hot); }
+}
+
+/* The place at the end of a raid, stamped over the results. */
+.finish-stamp {
+  display: table;
+  margin: 6px 0 14px;
+  padding: 4px 14px 6px;
+  border: 4px solid currentColor;
+  border-radius: 6px;
+  color: var(--cool);
+  font-family: var(--head);
+  font-style: italic;
+  font-size: 34px;
+  font-weight: 800;
+  line-height: 1.05;
+  text-transform: uppercase;
+  transform: rotate(-3deg);
+}
+.finish-stamp.fresh { animation: feel-place 0.45s ease-out both; }
+@keyframes feel-place {
+  from { opacity: 0; transform: rotate(-9deg) scale(1.9); }
+  70% { opacity: 1; transform: rotate(-2deg) scale(0.96); }
+}
+
+/* The coached first run: the test track over the whole page, tabs and all. */
+.first-run {
+  --above-tabs: env(safe-area-inset-bottom, 0px);
+  position: fixed;
+  inset: 0;
+  z-index: 800;
+  overflow: auto;
+  background: var(--panel-2);
+}
+.first-run .shop > :not(.live) { display: none; }
+.first-run .corner-line,
+.first-run .photo-btn,
+.first-run .swing-hint,
+.first-run .legend-holder { display: none; }
+.first-run .coach-line {
+  margin-top: 8px;
+  margin-bottom: 2px;
+  font-size: 17px;
+  font-weight: 600;
+  line-height: 1.35;
+  color: var(--ink);
+}
+.first-run .end-head { font-size: 17px; line-height: 1.4; }
+
+/* The coach's button says a whole sentence; on a phone on its side it needs its full width. */
+.first-run .live.full .end-bar .controls > .btn { max-width: none; }
+
+@media (prefers-reduced-motion: reduce) {
+  .feel-stamp { animation: none; }
+  .finish-stamp.fresh { animation: none; }
+  .corner[data-near] { animation: none; border-color: var(--hot); box-shadow: 0 0 0 3px var(--hot); }
+}

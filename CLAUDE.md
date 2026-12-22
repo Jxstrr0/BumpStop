@@ -147,6 +147,15 @@ extras (Build, Test, Raid), then the row every game shares, **Saves** (a dot fro
 Settings Saves card's count), **Settings** and **Help**, in that order, and the studio foot. Keep new
 start-screen buttons in the extras, never in the shared row.
 
+## First run and feel (1.56.0.0, Kelbo, 22 December 2026)
+
+Start on a fresh garage opens the coached run once (`src/ui/firstRun.ts`: the real test track on a
+throwaway build, coached through `Coach` in `src/ui/shop.ts`); `bumpstop.firstRun` remembers it on this
+phone only, never in a save, a code or the cloud copy. The stamp, jolt and flash for a break are
+`src/ui/breakFeel.ts` and `src/ui/feel.css`, timings in `src/data/feel.ts`: looks and sound only, never
+the sim. The service worker carries a big file over from the last version when its fingerprint matches,
+so a changed sound needs no new name.
+
 ## Anonymous play counts (1.48.0.0, Kelbo, 11 December 2026)
 
 `src/analytics.ts` (adapted from Prairie Engine Works `src/app/analytics.js`) sends short notes to

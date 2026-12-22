@@ -49,6 +49,7 @@ import { rivalsIn } from '../sim/rivals'
 import { fromCelsius, msToKmh } from '../sim/units'
 import type { BuildStore } from './buildStore'
 import { BAND_WORD, bandOf } from './charts'
+import { breakMoment } from './breakFeel'
 import { el, num, reveal } from './dom'
 import { endOf, jumpTo } from './fixes'
 import { readFullPage, writeFullPage } from './fullPage'
@@ -795,6 +796,7 @@ export function contestPanel(store: BuildStore, career?: EventCareer): HTMLEleme
     }
     layout()
     view3d.finish(run.broken, done)
+    if (run.broken && view3d.works()) breakMoment(view3d.element, run.broken)
     if (ended) endGo.focus({ preventScroll: true })
     else body.querySelector<HTMLElement>('.contest-result')?.focus({ preventScroll: true })
   }

@@ -5,7 +5,7 @@ import { createHash } from 'node:crypto'
 import { readdirSync, readFileSync, writeFileSync } from 'node:fs'
 import path from 'node:path'
 import { defineConfig, type Plugin } from 'vite'
-import { cacheName, precacheList } from './src/pwa/precache'
+import { cacheName, isBigFile, precacheList } from './src/pwa/precache'
 import { withPolicy } from './src/pwa/pagePolicy'
 
 function shortSha(): string {
@@ -58,12 +58,16 @@ function bumpStopServiceWorker(): Plugin {
       // The page policy first (src/pwa/pagePolicy.ts), so the offline copy's hash covers it.
       const page = path.join(outDir, 'index.html')
       writeFileSync(page, withPolicy(readFileSync(page, 'utf8')))
-      const files = precacheList(listFiles(outDir))
+      const all = listFiles(outDir)
+      const files = precacheList(all)
+      const fingerprint = (f: string) => createHash('sha256').update(readFileSync(path.join(outDir, f))).digest('hex').slice(0, 16)
+      const hashes = Object.fromEntries(all.filter(isBigFile).map((f) => [f, fingerprint(f)]))
       const hash = createHash('sha256')
       for (const f of files) hash.update(f).update(readFileSync(path.join(outDir, f)))
       const head =
         `self.__BUMPSTOP_CACHE__ = ${JSON.stringify(cacheName(hash.digest('hex')))}\n` +
-        `self.__BUMPSTOP_FILES__ = ${JSON.stringify(files)}\n`
+        `self.__BUMPSTOP_FILES__ = ${JSON.stringify(files)}\n` +
+        `self.__BUMPSTOP_HASHES__ = ${JSON.stringify(hashes)}\n`
       const body = readFileSync(new URL('./src/pwa/sw.js', import.meta.url), 'utf8')
       writeFileSync(path.join(outDir, 'sw.js'), head + body)
     },

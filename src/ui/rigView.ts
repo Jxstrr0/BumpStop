@@ -108,6 +108,12 @@ export function rigView(onFail: () => void = () => {}): RigView {
   box.hidden = true
   const canvas = el('canvas', 'rig-canvas')
   canvas.setAttribute('role', 'img')
+  // Until the first poses are in, the camera has nothing to look at and sits under the road.
+  canvas.style.visibility = 'hidden'
+  const showing = (v: TrackView): TrackView => {
+    canvas.style.visibility = ''
+    return v
+  }
   const caption = el('figcaption', 'small rig-caption')
   caption.setAttribute('aria-live', 'polite')
   box.append(canvas, caption)
@@ -165,7 +171,7 @@ export function rigView(onFail: () => void = () => {}): RigView {
     }
     lastShown = end.t
     const rate = r.beat ? Math.min(1, VIEW_3D.shakerShownHz / Math.max(0.1, r.beat())) : 1
-    view.play(clip, { rate, loop: false, onEnd: next, ...ghostClip(r, VIEW_3D.clipSeconds) })
+    showing(view).play(clip, { rate, loop: false, onEnd: next, ...ghostClip(r, VIEW_3D.clipSeconds) })
     photo.ready(true)
     swing.ready(true)
   }
@@ -181,7 +187,7 @@ export function rigView(onFail: () => void = () => {}): RigView {
     }
     const g = r.ghost
     const lead = VIEW_3D.streamLead
-    view.play(lastPoses(r.log, lead * 2), {
+    showing(view).play(lastPoses(r.log, lead * 2), {
       rate: 1,
       loop: false,
       side: true,
@@ -244,7 +250,7 @@ export function rigView(onFail: () => void = () => {}): RigView {
       caption.textContent = tf('jump.replay', { n: String(score.lap), speed: num(msToKmh(score.speed)) })
       box.dataset.state = 'landing'
       const notes: string[] = []
-      v.play(clip.mine, {
+      showing(v).play(clip.mine, {
         rate: VIEW_3D.slowMotion,
         loop: false,
         side: true,
@@ -282,14 +288,14 @@ export function rigView(onFail: () => void = () => {}): RigView {
           caption.textContent = broken.corner >= 0
             ? tf('view3d.replay', { what, where: t(`cornerName.${broken.corner}` as StringKey).toLowerCase() })
             : tf('view3d.replayFrame', { what, zone: t(`zone.${broken.zone ?? 'centre'}` as StringKey) })
-          v.play(lastPoses(r.log, VIEW_3D.replaySeconds), { rate: VIEW_3D.slowMotion, loop: true, focus: { corner: broken.corner, kind: broken.kind }, ...ghostClip(r, VIEW_3D.replaySeconds) })
+          showing(v).play(lastPoses(r.log, VIEW_3D.replaySeconds), { rate: VIEW_3D.slowMotion, loop: true, focus: { corner: broken.corner, kind: broken.kind }, ...ghostClip(r, VIEW_3D.replaySeconds) })
           photo.ready(true)
           swing.ready(true)
         } else if (r.road && done && done.mine.length > 0) {
           // Lasted every lap: the last moments before the line, then on through the arch to a stop.
           caption.textContent = r.finishText ?? t('view3d.finished')
           const { ghost, ghostBroken } = ghostClip(r, ROLL_OUT.before)
-          v.play([...lastPoses(r.log, ROLL_OUT.before), ...done.mine], {
+          showing(v).play([...lastPoses(r.log, ROLL_OUT.before), ...done.mine], {
             rate: 1,
             loop: false,
             finish: true,
@@ -301,7 +307,7 @@ export function rigView(onFail: () => void = () => {}): RigView {
         } else {
           if (r.road) caption.textContent = t('view3d.lasted')
           const rate = r.beat ? Math.min(1, VIEW_3D.shakerShownHz / Math.max(0.1, r.beat())) : 1
-          v.play(lastPoses(r.log, VIEW_3D.clipSeconds), { rate, loop: false, ...ghostClip(r, VIEW_3D.clipSeconds) })
+          showing(v).play(lastPoses(r.log, VIEW_3D.clipSeconds), { rate, loop: false, ...ghostClip(r, VIEW_3D.clipSeconds) })
           photo.ready(true)
           swing.ready(true)
         }
