@@ -548,6 +548,7 @@ input[type='range'] {
   overflow: hidden;
 }
 .live-fill { height: 100%; width: 0; background: var(--ink); }
+.live-fill.over { background: var(--warm); }
 /* The four corners as seen from above: front pair on top. */
 .corners { display: grid; grid-template-columns: 1fr 1fr; gap: 8px; }
 .corner {
@@ -616,6 +617,8 @@ input[type='range'] {
 .fix-what { font-weight: 600; }
 .fix-what::after { content: ' →'; }
 .fix-where { font-size: 13px; color: var(--muted); }
+.fix-where.warm-text { color: var(--warm); }
+.fix-where.hot-text { color: var(--hot); }
 .fix-later { margin: 0; }
 .run-again { width: 100%; }
 

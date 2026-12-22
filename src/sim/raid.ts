@@ -92,6 +92,7 @@ import { raidGrudges } from './grudges'
 import { stageRubs } from './encounters'
 import { rivalsIn, rivalStages, type RivalStage } from './rivals'
 import { rideFeel } from './rideFeel'
+import { restAfter } from './nights'
 import { hashString, Rng } from './rng'
 import { raidOn } from './routes'
 import { runStage } from './stage'
@@ -99,6 +100,7 @@ import { fromCelsius } from './units'
 import { newFatigue, newWearState, worstDamage, type BreakEvent, type Fatigue, type WearState } from './wear'
 import { fadeAsk, radioAsk, type RadioAsk, type RadioCall } from './radioCalls'
 import { leakPerKm, newUnderside, patchHours, rollStrikes, type Underside } from './underside'
+import { NIGHTS } from '../data/nights'
 import { UNDER_PARTS, UNDERSIDE, type UnderPart } from '../data/underside'
 import { jackFactor, recovery, rollStuck, snowbankRecovery } from './recovery'
 import { RECOVERY, type RecoveryTool, type StuckKind } from '../data/recovery'
@@ -233,6 +235,8 @@ export interface RaidState {
   cond: Condition
   /** Money spent on parts at the bivouacs so far (cr.). */
   spent: number
+  /** How the driver slept: today's driving takes this many times as long (`restAfter`). Missing on the first morning, and in raids from before 1.61: an ordinary day. */
+  rest?: number
   /** Dents in the oil pan, diff and fuel tank (underside hits; a raid saved before them starts with none). */
   under: Underside
 }
@@ -842,7 +846,7 @@ export function advanceStage(state: RaidState, run: StageRun): void {
       return
     }
     // The shore track is longer than the ice road it stands in for.
-    run.time += (driven / speed) * lineFactor(driver, ground) * (ground !== seg.ground ? ICE_ROAD.shoreLength : 1)
+    run.time += (driven / speed) * lineFactor(driver, ground) * (ground !== seg.ground ? ICE_ROAD.shoreLength : 1) * (state.rest ?? 1)
     if (night) {
       run.ruts.seen += RUTS_PER_KM[ground] * (1 - unseen) * (driven / 1000)
       run.ruts.unseen += unseenRuts(ground, unseen) * (driven / 1000)
@@ -1038,7 +1042,7 @@ function worn(damage: number): Fatigue {
   return f
 }
 
-function zoneIndex(zone: BreakEvent['zone']): number {
+export function zoneIndex(zone: BreakEvent['zone']): number {
   return zone === 'front' ? 0 : zone === 'rear' ? 2 : 1
 }
 
@@ -1307,10 +1311,13 @@ export type JobProblem =
   | { kind: 'money'; over: number }
   | { kind: 'twice'; part: JobPart | CondPart | UnderPart; index: number }
 
-/** What's wrong with a night's plan, or null if the crew can do it all. */
-export function checkJobs(state: RaidState, jobs: readonly Job[]): JobProblem | null {
-  const hours = jobs.reduce((sum, j) => sum + j.hours, 0)
-  const have = bivouacHours(state)
+/** Hours of work in a night's plan. */
+export const jobHours = (jobs: readonly Job[]): number => jobs.reduce((sum, j) => sum + j.hours, 0)
+
+/** What's wrong with a night's plan, or null if the crew can do it all. With `late`, it may work past its hours (`NIGHTS.late`). */
+export function checkJobs(state: RaidState, jobs: readonly Job[], late = false): JobProblem | null {
+  const hours = jobHours(jobs)
+  const have = bivouacHours(state) * (late ? 1 + NIGHTS.late : 1)
   if (hours > have + 1e-9) return { kind: 'hours', over: hours - have }
   const used: Record<SpareId, number> = { tire: 0, shock: 0, cv: 0 }
   const seen = new Set<string>()
@@ -1331,7 +1338,7 @@ export function checkJobs(state: RaidState, jobs: readonly Job[]): JobProblem | 
 /** Do the night's jobs and get ready for the morning. Throws if the plan doesn't fit (the screen checks first). */
 export function doJobs(state: RaidState, jobs: readonly Job[]): void {
   if (state.phase !== 'bivouac') throw new Error(`No bivouac at ${state.phase}`)
-  const problem = checkJobs(state, jobs)
+  const problem = checkJobs(state, jobs, true)
   if (problem) throw new Error(`Can't do those jobs: ${problem.kind}`)
   for (const j of jobs) {
     const spec = JOBS[j.kind]
@@ -1349,5 +1356,6 @@ export function doJobs(state: RaidState, jobs: readonly Job[]): void {
     if (j.spare) state.spares[j.spare]--
     state.spent += j.cost
   }
+  state.rest = restAfter(jobHours(jobs), bivouacHours(state))
   state.phase = 'morning'
 }

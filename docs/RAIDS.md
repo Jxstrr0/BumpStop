@@ -218,6 +218,30 @@ that a build slot chose none, one of each or two of each), plus any the
 parts truck brings. They are used up through the raid, at the roadside and
 at the bivouac, and restocked at the garage's cost after it.
 
+**What a night costs (1.61).** On the first nights of a raid the crew could do
+everything, so there was nothing to choose. Now the driver sleeps beside the
+truck, and every hour of work is an hour less sleep (fresh idea 6, picked by
+Kelbo on 22 December 2026; `src/sim/nights.ts`, numbers in `src/data/nights.ts`):
+
+- Three quarters of the hours worked is an ordinary day tomorrow. No work at
+  all is a stage about 4% quicker, every hour used is about 1% slower. On a
+  light 4x4 that's about a minute for each hour of work.
+- The crew can work late, up to a quarter more hours, but each of those costs
+  four times the sleep.
+- It only changes the driving time, never the hits or the wear. A bigger crew
+  does the same jobs in less of the night, so the garage upgrades help here too.
+- The crew goes over tomorrow's roads (`dryRuns`): tomorrow's stage, four times
+  at Steady, on other seeds than the real one, with the truck as it stands. A
+  worn part that gave trouble in one of them is marked as a small chance, in two
+  or more as a good one. In test raids about half of the second kind did, and
+  about 1 in 50 of the parts it said nothing about. Wear on its own was a poor
+  guide, because breaks come in bursts: one bad landing, one sharp rock.
+- In test raids (three classes, four raids), fixing only what was worn 20 to
+  35% or more beat fixing everything on the light 4x4 and the side-by-side, and
+  fixing nothing lost hours. The heavy truck wears so slowly that on a short
+  raid it does best with early nights.
+- The bots and privateers never work late. Rivals don't sleep or tire.
+
 Some nights are **marathon nights** with no crew at all (since 1.37): the
 driver works alone for four hours with only what's on board. See
 `docs/MARATHON.md`.
