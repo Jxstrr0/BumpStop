@@ -132,7 +132,34 @@ export function lapCues(state: CueState, f: LapFrame, rand: () => number): Cues 
 
 /** The sound and buzz when something lets go. */
 export function breakCues(kind: FailureKind): Cues {
-  return { shots: [{ voice: BREAK_SOUND[kind], gain: MIX.bang, rate: 1, delay: 0 }], clatter: 0, hiss: 0, buzz: BUZZ.break }
+  return {
+    shots: [
+      { voice: BREAK_SOUND[kind], gain: MIX.bang, rate: 1, delay: 0 },
+      // A deep thump under it, then loose bits settling.
+      { voice: 'strike', gain: MIX.bang * 0.8, rate: 0.45, delay: 0 },
+      { voice: 'tick', gain: MIX.tick, rate: 0.9, delay: 0.42 },
+      { voice: 'tick', gain: MIX.tick * 0.8, rate: 1.1, delay: 0.6 },
+      { voice: 'tick', gain: MIX.tick * 0.5, rate: 1.2, delay: 0.71 },
+    ],
+    clatter: 0, hiss: 0, buzz: BUZZ.break,
+  }
+}
+
+/** Something is about to let go: three quick ticks and a light buzz. */
+export function warnCues(): Cues {
+  const tick = (delay: number) => ({ voice: 'tick' as const, gain: MIX.strike, rate: 1.7, delay })
+  return { shots: [tick(0), tick(0.13), tick(0.26)], clatter: 0, hiss: 0, buzz: BUZZ.warn }
+}
+
+/** The truck lasted, or a raid is run to its end: two bright rings, the second higher. */
+export function lastedCues(): Cues {
+  return {
+    shots: [
+      { voice: 'clang', gain: MIX.clunk * 0.6, rate: 1.5, delay: 0 },
+      { voice: 'clang', gain: MIX.clunk * 0.7, rate: 2, delay: 0.16 },
+    ],
+    clatter: 0, hiss: 0, buzz: BUZZ.lasted,
+  }
 }
 
 /** The hot-shock hiss for an oil temperature (K): 0 at the warm line, 1 at the red line. */

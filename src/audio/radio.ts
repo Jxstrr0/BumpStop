@@ -113,6 +113,11 @@ function makeRadio(): Radio {
     } catch {
       return
     }
+    // Put the phone away and the radio goes quiet, then carries on where it was.
+    document.addEventListener('visibilitychange', () => {
+      if (document.hidden) void ctx?.suspend()
+      else void ctx?.resume()
+    })
     // The helmet intercom: a band-pass and a little grit, then the volume.
     input = ctx.createGain()
     const low = ctx.createBiquadFilter()

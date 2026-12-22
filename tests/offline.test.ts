@@ -64,3 +64,49 @@ describe('offline cache', () => {
     expect(src).toMatch(/startsWith\(CACHE_PREFIX\)\) await caches\.delete/)
   })
 })
+
+describe('a new version', () => {
+  /** Runs the real worker's install with pretend caches: what does it download? */
+  async function install(oldHashes: Record<string, string> | null): Promise<{ fetched: string[]; kept: Map<string, unknown> }> {
+    const store = new Map<string, Map<string, unknown>>()
+    const fetched: string[] = []
+    const open = async (name: string) => {
+      const m = store.get(name) ?? new Map<string, unknown>()
+      store.set(name, m)
+      return {
+        match: async (k: string) => m.get(k),
+        put: async (k: string, v: unknown) => void m.set(k, v),
+        addAll: async (reqs: { url: string }[]) => reqs.forEach((r) => (fetched.push(r.url), m.set(r.url, 'new'))),
+      }
+    }
+    const old = await open('bumpstop-old')
+    for (const f of ['a.mp3', 'b.mp3', 'models/truck-heavy.glb.gz']) await old.put(f, `old ${f}`)
+    if (oldHashes) await old.put('kept-hashes.json', { json: async () => oldHashes })
+    let job: Promise<void> = Promise.resolve()
+    const self = {
+      __BUMPSTOP_CACHE__: 'bumpstop-new',
+      __BUMPSTOP_FILES__: ['a.mp3', 'b.mp3', 'index.html'],
+      __BUMPSTOP_HASHES__: { 'a.mp3': '1', 'b.mp3': '2', 'models/truck-heavy.glb.gz': '3' },
+      addEventListener: (type: string, fn: (e: unknown) => void) => {
+        if (type === 'install') fn({ waitUntil: (p: Promise<void>) => (job = p) })
+      },
+    }
+    const Req = class { constructor(public url: string) {} }
+    const src = readFileSync(new URL('../src/pwa/sw.js', import.meta.url), 'utf8')
+    new Function('self', 'caches', 'Request', 'Response', src)(self, { open, keys: async () => [...store.keys()] }, Req, class {})
+    await job
+    return { fetched, kept: store.get('bumpstop-new')! }
+  }
+
+  it('copies unchanged sounds and models from the last version, and downloads the rest', async () => {
+    const { fetched, kept } = await install({ 'a.mp3': '1', 'b.mp3': 'changed', 'models/truck-heavy.glb.gz': '3' })
+    expect(fetched).toEqual(['b.mp3', 'index.html'])
+    expect(kept.get('a.mp3')).toBe('old a.mp3')
+    expect(kept.has('models/truck-heavy.glb.gz')).toBe(true)
+    expect(kept.has('kept-hashes.json')).toBe(true)
+  })
+
+  it('downloads everything when the last version kept no fingerprints', async () => {
+    expect((await install(null)).fetched).toEqual(['a.mp3', 'b.mp3', 'index.html'])
+  })
+})

@@ -51,6 +51,15 @@ export function precacheList(paths: readonly string[]): string[] {
     .sort()
 }
 
+/**
+ * The big files (sounds, music, models) a new version copies from the last
+ * one's cache when they haven't changed, instead of downloading them again.
+ * The build writes a fingerprint for each into dist/sw.js.
+ */
+export function isBigFile(path: string): boolean {
+  return /\.(mp3|glb\.gz)$/.test(path)
+}
+
 /** Old caches to delete when a new worker takes over: ours only, never another game's. */
 export function staleCaches(names: readonly string[], current: string): string[] {
   return names.filter((n) => n.startsWith(CACHE_PREFIX) && n !== current)
