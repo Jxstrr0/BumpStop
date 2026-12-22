@@ -425,6 +425,8 @@ export function shopPanel(store: BuildStore, saves?: ShopSaves, coach?: Coach): 
     // The first-job guide (plan PR 11b) listens for this.
     document.dispatchEvent(new CustomEvent<ShopEvent>(SHOP_EVENT, { detail: { kind: 'fix', cls: store.cls(), rig } }))
     rerunGo.textContent = tf('rerun.go', { rig: t(`rig.${rig}` as StringKey).toLowerCase() })
+    // It sits in the Build tab's page, so it goes out of the way on the other tabs.
+    document.getElementById('tab-build')?.append(rerun)
     // Let the scroll start before the bar appears, so the observer doesn't hide it straight away.
     window.setTimeout(() => {
       rerun.hidden = false
@@ -893,12 +895,14 @@ export function shopPanel(store: BuildStore, saves?: ShopSaves, coach?: Coach): 
 
   store.onChange((change) => {
     // A new class is a new truck: drop the run in progress. Part and setting changes wait for the next run.
-    if (change === 'class' || change === 'bench') reset()
+    if (change === 'class' || change === 'bench') {
+      reset()
+      // The bar was about the truck that has just left the bench.
+      rerun.hidden = true
+    }
   })
 
   box.append(testing, rigRow, rigText, lastLine, start, race.element, soundRow, live, reportHolder)
-  // The re-run bar shows on the Build tab after a fix jump, while this panel's tab is hidden, so it lives on the page itself.
-  if (!coach) document.body.append(rerun)
   sync()
   coach?.ready({ begin, stop: reset, fast: () => { fast = true } })
   return box

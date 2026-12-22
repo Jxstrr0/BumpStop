@@ -12,6 +12,7 @@ import {
   advanceStage, bivouacJobs, checkJobs, closingTime, coolingTime, doJobs, driveStage, enterRaid, fatigueOf, finishStage,
   groundSpeed, leaveCheckpoint, parTime, raidTruck, stageLegs, standings, startStage, type Job, type RaidState,
 } from '../src/sim/raid'
+import { rideFeel } from '../src/sim/rideFeel'
 import { rivalStages, rivalsIn } from '../src/sim/rivals'
 import { runStage, type StageSpec } from '../src/sim/stage'
 import { fromCelsius } from '../src/sim/units'
@@ -121,8 +122,10 @@ describe('stages, legs and speeds', () => {
     big.parts.engine = 'petrolV8'
     const v8 = buildTruck(big)
     expect(groundSpeed(v8, 'gravelAce', 'graded', 'steady')).toBeGreaterThan(groundSpeed(stock, 'gravelAce', 'graded', 'steady'))
-    expect(groundSpeed(v8, 'gravelAce', 'rocks', 'steady')).toBe(groundSpeed(stock, 'gravelAce', 'rocks', 'steady'))
-    expect(groundSpeed(v8, 'gravelAce', 'graded', 'steady') / groundSpeed(stock, 'gravelAce', 'graded', 'steady')).toBeLessThanOrEqual(RAID.powerLimits[1] + 1e-9)
+    // On rocks only the ride counts: the engine's weight changes that a little, its power doesn't.
+    const gain = (g: 'rocks' | 'graded') => groundSpeed(v8, 'gravelAce', g, 'steady') / groundSpeed(stock, 'gravelAce', g, 'steady') / rideFeel(v8, g)
+    expect(gain('rocks')).toBeCloseTo(1, 9)
+    expect(gain('graded')).toBeLessThanOrEqual(RAID.powerLimits[1] + 1e-9)
   })
 })
 

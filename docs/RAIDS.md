@@ -98,6 +98,38 @@ They came from a sweep: each stock truck on 10 km of each ground, 20 to
   30 km/h; the heavy truck's big tires don't mind.
 - **Jumps wear axles and bump stops** as the speed goes up.
 
+### Ride feel: good suspension is faster (v1.54)
+
+Until 1.54 the suspension only decided whether the truck broke; every truck
+of a class drove at the same speed. Now the Steady speeds above are the
+**stock** truck's, and the driver goes faster in a truck that rides better
+and backs off in one that rides worse (`src/sim/rideFeel.ts`, numbers in
+`src/data/rideFeel.ts`).
+
+For each ground, the ride sim drives a 200 to 500 m piece at the class's
+Steady speed and measures how hard the body is shaken and how far the
+tires' push on the road drops as they skip. Both are compared with the
+stock truck on the same road; the speed follows the middle of the two
+ratios to the power minus 0.5, between 0.82 and 1.12. The stock truck is
+exactly 1. Lake ice is left out (only grip counts there). A better ride
+holds a winter corner better by just as much, so good shocks can't cause a
+slide.
+
+- **Different ground wants a different truck.** Soft springs pay on graded
+  road and washboard and cost on rocks and frost heaves; more rebound pays
+  on rough gravel, whoops and jumps.
+- **The worn truck is the one that's felt out**, so tired oil and sagged
+  springs slow you down until the bivouac puts them right.
+- **Faster is still harder on the truck.** Softest-everything is quick on
+  paper and rides low, so rocks find the sump. In tests, three starts each:
+  a 2005 light 4x4 with sensible rebound and softer springs finished the
+  Washboard 800 in 10.9 h against 11.3 h untuned and 11.9 h with rebound
+  wound off, and gained a place each time. Rivals are unchanged: with the
+  best parts of the year and no tuning you finish about where you did.
+
+The pace check says it for each ground: "Rough gravel: 47 km/h, 8% faster
+than a stock truck."
+
 ### Engine and drivers
 
 - **Engine:** on fast ground (graded and washboard) the speed follows the

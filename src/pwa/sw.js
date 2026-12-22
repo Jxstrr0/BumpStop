@@ -1,9 +1,13 @@
 /*
  * Bump Stop's offline worker (plan PR 12). The build (vite.config.ts,
- * bumpStopServiceWorker) puts this file at dist/sw.js with two lines in
- * front: the cache name for this build and the list of files to keep.
+ * bumpStopServiceWorker) puts this file at dist/sw.js with three lines in
+ * front: the cache name for this build, the list of files to keep, and a
+ * fingerprint for each big file.
  *
- * - Install: fetch every file in the list into this build's cache.
+ * - Install: fetch every file in the list into this build's cache. Sounds,
+ *   music and models that haven't changed are copied from the last version's
+ *   cache instead of downloaded again: the build lists a fingerprint for
+ *   each, and every cache keeps the list it was made with.
  * - Wait: a new version waits until the player taps Reload on the
  *   "new version" bar (src/pwa/register.ts), so a run or a raid in progress
  *   never swaps files under itself.
@@ -18,18 +22,45 @@
  */
 const CACHE = self.__BUMPSTOP_CACHE__
 const FILES = self.__BUMPSTOP_FILES__
+const HASHES = self.__BUMPSTOP_HASHES__
 const PREFIX = 'bumpstop-'
+// Where a cache keeps the fingerprints it was made with (not a real file).
+const HASH_LIST = 'kept-hashes.json'
 // Match by address only. Servers add `Vary: Origin`, and the page's module
 // scripts send an Origin header the install fetch didn't, so a strict match
 // would miss every script and the game wouldn't open offline.
 const MATCH = { ignoreVary: true }
 
 self.addEventListener('install', (event) => {
-  // cache: 'reload' skips the browser's HTTP cache, so the files match this build.
-  event.waitUntil(
-    caches.open(CACHE).then((cache) => cache.addAll(FILES.map((f) => new Request(f, { cache: 'reload' })))),
-  )
+  event.waitUntil(install())
 })
+
+async function install() {
+  const cache = await caches.open(CACHE)
+  const have = await copyUnchanged(cache).catch(() => new Set())
+  // cache: 'reload' skips the browser's HTTP cache, so the files match this build.
+  await cache.addAll(FILES.filter((f) => !have.has(f)).map((f) => new Request(f, { cache: 'reload' })))
+  await cache.put(HASH_LIST, new Response(JSON.stringify(HASHES)))
+}
+
+/** Copy the big files that are the same as in an older version's cache; returns the ones copied. */
+async function copyUnchanged(cache) {
+  const done = new Set()
+  for (const name of await caches.keys()) {
+    if (!name.startsWith(PREFIX) || name === CACHE) continue
+    const old = await caches.open(name)
+    const list = await old.match(HASH_LIST)
+    const had = list ? await list.json() : {}
+    for (const f of Object.keys(HASHES)) {
+      if (done.has(f) || had[f] !== HASHES[f]) continue
+      const hit = await old.match(f, MATCH)
+      if (!hit) continue
+      await cache.put(f, hit)
+      done.add(f)
+    }
+  }
+  return done
+}
 
 self.addEventListener('message', (event) => {
   if (event.data && event.data.type === 'skip-waiting') self.skipWaiting()
