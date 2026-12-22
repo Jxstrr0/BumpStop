@@ -3,7 +3,7 @@
  * in every Longlight game, each keeping its own look, and it opens on every
  * launch). It sits over the tabs until the player picks something:
  *
- *   the roadbook strip and the title (the game's own look),
+ *   a picture of a truck in the air and the name on its door plate (the game's own look),
  *   one big button: Continue with where you are, or Start on a first visit,
  *   this game's extras: Build, Test, Raid (each opens its tab),
  *   the row every Longlight game shares, always in this order: Saves (with a
@@ -23,7 +23,6 @@ import { hasProgress } from '../persist/save'
 import { slotSummary } from '../persist/slots'
 import { el, reveal, svg } from './dom'
 import type { Garage } from './garage'
-import { roadbookStrip } from './preview'
 import { openSaves } from './saves'
 import { safePlaces } from './settings'
 import { supporterLine } from './supporterLine'
@@ -82,7 +81,7 @@ export function startScreen(p: StartParts): HTMLElement {
   const head = el('header', 'title start-title')
   const h1 = el('h1')
   h1.append(el('span', 'hi', t('game.name')))
-  head.append(el('p', 'kicker', t('preview.kicker')), h1, el('p', 'tagline', t('game.tagline')))
+  head.append(h1, el('p', 'tagline', t('game.tagline')))
 
   const close = (): void => {
     box.hidden = true
@@ -138,7 +137,13 @@ export function startScreen(p: StartParts): HTMLElement {
   version.append(leaf, ' ·\u00a0', tf('start.version', { v: __GAME_VERSION__ }))
   foot.append(supporterLine(false), version)
 
-  inner.append(roadbookStrip(), head, main, extras, shared, foot)
+  // Decoration: a frame of the real game, so screen readers skip it.
+  const photo = el('img', 'start-photo')
+  photo.src = './start-truck.webp'
+  photo.alt = ''
+  photo.width = 860
+  photo.height = 817
+  inner.append(photo, head, main, extras, shared, foot)
   box.append(inner)
   document.documentElement.classList.add('on-start')
   return box

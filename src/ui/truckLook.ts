@@ -59,7 +59,7 @@ export function followTruckLook(fn: (look: TruckLook) => void): void {
 
 /**
  * The three buttons, side by side: Truck, X-ray, Both. The one in play is
- * pressed (it wears the highlighter and says so to a screen reader), so it
+ * pressed (it turns black and says so to a screen reader), so it
  * isn't colour alone.
  */
 export function truckLookToggle(): HTMLElement {

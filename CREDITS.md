@@ -9,7 +9,8 @@ and each one gets a line.
 
 | Font | Where | Licence |
 | --- | --- | --- |
-| Big Shoulders (The Big Shoulders Project Authors) | Headings, via `@fontsource/big-shoulders` | SIL Open Font License 1.1 |
+| Kanit (Cadson Demak) | Headings, main buttons and the stickers on the trucks, via `@fontsource/kanit` | SIL Open Font License 1.1 |
+| Overpass (The Overpass Project Authors) | Text, via `@fontsource/overpass` | SIL Open Font License 1.1 |
 | Overpass Mono (The Overpass Project Authors) | Numbers and readouts, via `@fontsource/overpass-mono` | SIL Open Font License 1.1 |
 | Space Grotesk (Florian Karsten) | Studio pieces only (credit line), via `@fontsource/space-grotesk` | SIL Open Font License 1.1 |
 
