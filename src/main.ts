@@ -1,6 +1,6 @@
 /**
  * Bump Stop's entry point. It opens the garage slot from last time (plan
- * PR 8), then shows one screen: the "roadbook" look (plan PR 0) with the
+ * PR 8), then shows one screen: the career's look ("Works livery", 1.54) with the
  * career (plan PR 9), the build screen (plan PR 3), the shop's rigs
  * and the report (plan PR 4), which test the truck, the raids (plan PR 7),
  * which race it, the saves and backups, the help (plan PR 11), and the
@@ -9,8 +9,10 @@
  * offline worker.
  */
 import '@fontsource/space-grotesk/latin-500.css'
-import '@fontsource/big-shoulders/latin-700.css'
-import '@fontsource/big-shoulders/latin-800.css'
+import '@fontsource/kanit/latin-600-italic.css'
+import '@fontsource/kanit/latin-800-italic.css'
+import '@fontsource/overpass/latin-400.css'
+import '@fontsource/overpass/latin-700.css'
 import '@fontsource/overpass-mono/latin-400.css'
 import '@fontsource/overpass-mono/latin-600.css'
 import './style.css'

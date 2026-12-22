@@ -1,39 +1,66 @@
 /*
- * Bump Stop's look: "Roadbook" (proposed in the plan, Kelbo picks).
- * A rally roadbook: birch-white paper, graphite ink, and one fluorescent
- * magenta highlighter as the accent, which no other Longlight game uses.
- * Light first; a dark "night stage" mode follows the phone.
+ * Bump Stop's look: "Works livery" (Kelbo picked it, 22 December 2026).
+ * The paint of a 1980s rally team: desert sand, white door plates, slanted
+ * lettering and three stripes (magenta, orange, yellow) along the top of
+ * every panel. Magenta marks the one main button; black marks a pick.
+ * After dark (the phone's dark mode) the same truck, with the lamps on.
  *
  * Traces follow one colour rule everywhere: cool blue for normal, amber for
  * warm, red for over the limit, always with a word too.
  * Every colour is a variable here; nothing else hard-codes one.
  */
+/* Overpass draws the middle dot hard against the next word, so that one character comes from Space Grotesk.
+   One face per weight, matching Overpass's own: a weight range would stand in for the whole font. */
+@font-face {
+  font-family: 'Overpass';
+  font-weight: 400;
+  src: url('../node_modules/@fontsource/space-grotesk/files/space-grotesk-latin-500-normal.woff2') format('woff2');
+  unicode-range: U+B7;
+}
+@font-face {
+  font-family: 'Overpass';
+  font-weight: 700;
+  src: url('../node_modules/@fontsource/space-grotesk/files/space-grotesk-latin-500-normal.woff2') format('woff2');
+  unicode-range: U+B7;
+}
 :root {
   color-scheme: light dark;
-  --bg: #f4f1e8;
-  --panel: #fbfaf5;
-  --panel-2: #ece8dc;
-  --line: #d4cebf;
-  --ink: #25272b;
-  --muted: #5b5d61;
-  /* The highlighter. As a fill it always has ink text on it; as text it uses --accent-text. */
+  --bg: #dccdb0;
+  --panel: #fffdf8;
+  --panel-2: #f3ece0;
+  --line: #cdbfa6;
+  --ink: #1b1c1f;
+  --muted: #57524a;
+  /* The team colour. As a fill it always has ink text on it; as text it uses --accent-text. */
   --accent: #ff4fb2;
-  --on-accent: #25272b;
-  --accent-text: #c2127a;
+  --on-accent: #1b1c1f;
+  --accent-text: #a30d64;
+  /* The other two stripes: trim only, never a meaning. */
+  --stripe-2: #ff8a1f;
+  --stripe-3: #ffc83d;
+  /* What you have picked, and the tab bar. */
+  --pick: #1b1c1f;
+  --on-pick: #fffdf8;
+  --bar: #1b1c1f;
+  --on-bar: #d5ccbb;
+  /* The lip under a panel. */
+  --lip: #b9a888;
   /* The trace colours. Each also has a word, never colour alone. */
-  --cool: #1f65a8;
-  --warm: #9a5b00;
-  --hot: #c0262d;
-  --band-cool: rgba(31, 101, 168, 0.08);
-  --band-warm: rgba(154, 91, 0, 0.1);
+  --cool: #1a5793;
+  --warm: #7d4900;
+  --hot: #a81c24;
+  --band-cool: rgba(28, 92, 154, 0.09);
+  --band-warm: rgba(154, 91, 0, 0.12);
   --band-hot: rgba(192, 38, 45, 0.1);
-  --focus: #1f65a8;
-  /* Panels laid over the full-page test track: the paper, a little see-through. */
-  --glass: rgba(251, 250, 245, 0.86);
-  --head: 'Big Shoulders', 'Arial Narrow', system-ui, sans-serif;
-  --ui: system-ui, -apple-system, 'Segoe UI', Roboto, sans-serif;
+  --focus: #1a5793;
+  /* Panels laid over the full-page test track: the white plate, a little see-through. */
+  --glass: rgba(255, 253, 248, 0.88);
+  --head: 'Kanit', 'Arial Black', system-ui, sans-serif;
+  --ui: 'Overpass', system-ui, -apple-system, 'Segoe UI', Roboto, sans-serif;
   --mono: 'Overpass Mono', ui-monospace, 'SFMono-Regular', Menlo, monospace;
   --studio: 'Space Grotesk', system-ui, sans-serif;
+  /* The three stripes, slanted like the lettering. */
+  --stripes: linear-gradient(115deg, var(--accent) 0 58%, transparent 58% 60%, var(--stripe-2) 60% 76%, transparent 76% 78%, var(--stripe-3) 78% 90%, transparent 90%);
   /* The bottom tab bar's height, not counting the phone's home-bar strip under it. */
   --tabs-h: 60px;
   /* Where anything pinned to the bottom sits: just above the tab bar. */
@@ -42,23 +69,27 @@
 
 @media (prefers-color-scheme: dark) {
   :root {
-    --bg: #17181b;
-    --panel: #202125;
-    --panel-2: #292a2f;
-    --line: #3a3b41;
-    --ink: #ece9e1;
-    --muted: #a9a69f;
-    --accent: #ff5cbf;
-    --on-accent: #17181b;
-    --accent-text: #ff5cbf;
-    --cool: #6fb3ee;
+    --bg: #171512;
+    --panel: #24211c;
+    --panel-2: #312d26;
+    --line: #494338;
+    --ink: #f4ede0;
+    --muted: #b8ae9d;
+    --accent: #ff5cb8;
+    --accent-text: #ff7cc6;
+    --pick: #f4ede0;
+    --on-pick: #1b1c1f;
+    --bar: #0d0c0a;
+    --on-bar: #b8ae9d;
+    --lip: #0d0c0a;
+    --cool: #7dbbf2;
     --warm: #f0ae45;
-    --hot: #ff6e6e;
+    --hot: #ff8080;
     --band-cool: rgba(111, 179, 238, 0.1);
     --band-warm: rgba(240, 174, 69, 0.12);
     --band-hot: rgba(255, 110, 110, 0.14);
-    --focus: #6fb3ee;
-    --glass: rgba(32, 33, 37, 0.84);
+    --focus: #7dbbf2;
+    --glass: rgba(36, 33, 28, 0.86);
   }
 }
 
@@ -68,9 +99,9 @@
  * only for a Supporter). Each passes 4.5:1: ink on the fill, and the text
  * colour on the paper and both panels, in both modes.
  */
-:root[data-highlighter='yellow'] { --accent: #ffd23f; --accent-text: #7a5c00; }
-:root[data-highlighter='green'] { --accent: #4fe08a; --accent-text: #1d7440; }
-:root[data-highlighter='lilac'] { --accent: #c9a6f5; --accent-text: #6f35b8; }
+:root[data-highlighter='yellow'] { --accent: #ffd23f; --accent-text: #6b4f00; }
+:root[data-highlighter='green'] { --accent: #4fe08a; --accent-text: #17602f; }
+:root[data-highlighter='lilac'] { --accent: #c9a6f5; --accent-text: #6a30b2; }
 @media (prefers-color-scheme: dark) {
   :root[data-highlighter='yellow'] { --accent: #ffd23f; --accent-text: #ffd23f; }
   :root[data-highlighter='green'] { --accent: #5ce897; --accent-text: #5ce897; }
@@ -110,12 +141,13 @@ h1, h2, h3 {
   font-family: var(--head);
   font-weight: 800;
   line-height: 1.05;
-  letter-spacing: 0.01em;
+  font-style: italic;
+  letter-spacing: -0.005em;
   margin: 0 0 8px;
 }
 
 h2 { font-size: 26px; text-transform: uppercase; }
-h3 { font-size: 22px; font-weight: 700; }
+h3 { font-size: 21px; font-weight: 700; text-transform: uppercase; }
 
 /* Title block */
 .title { padding: 12px 0 8px; }
@@ -127,21 +159,25 @@ h3 { font-size: 22px; font-weight: 700; }
   text-transform: uppercase;
   color: var(--muted);
 }
-.title h1 { font-size: clamp(56px, 18vw, 88px); text-transform: uppercase; margin: 4px 0 8px; }
-/* The highlighter swipe behind the name: a fill with ink text on it. */
+.title h1 { font-size: clamp(44px, 13vw, 64px); line-height: 0.9; text-transform: uppercase; margin: 14px 0 18px; }
+/* The name on its door plate: white in both modes, like the plates on the truck, with a stripe along its foot. */
 .hi {
-  background: linear-gradient(transparent 52%, var(--accent) 52%, var(--accent) 90%, transparent 90%);
-  color: var(--ink);
-  padding: 0 4px;
+  display: inline-block;
+  padding: 0.2em 0.24em 0.13em 0.2em;
+  background: #fffdf8;
+  color: #1b1c1f;
+  box-shadow: inset 0 -0.13em 0 var(--accent);
+  transform: rotate(-3deg);
 }
 .tagline { margin: 0; font-size: 18px; max-width: 34em; }
 
-/* Panels look like strips of roadbook paper. */
+/* Panels are white body panels with the team's stripes along the top. */
 .panel {
-  background: var(--panel);
-  border: 1px solid var(--line);
-  border-radius: 6px;
-  padding: 16px;
+  background: var(--stripes) top / 100% 8px no-repeat var(--panel);
+  border: 0;
+  border-radius: 4px;
+  box-shadow: 0 2px 0 var(--lip);
+  padding: 24px 16px 16px;
   margin: 16px 0;
 }
 .lead { margin: 0 0 12px; color: var(--muted); }
@@ -161,7 +197,7 @@ h3 { font-size: 22px; font-weight: 700; }
   cursor: pointer;
 }
 .loop-fold[open] > summary { margin-bottom: 8px; }
-.loop-panel:has(.loop-fold:not([open])) { padding-block: 4px; }
+.loop-panel:has(.loop-fold:not([open])) { padding-block: 12px 4px; }
 /* One-day events fold to their heading and a note while a raid is on (contest.ts). */
 .contest.waiting > .lead, .contest.waiting > .contest-body { display: none; }
 .loop { margin: 0; padding: 0; list-style: none; counter-reset: step; display: grid; gap: 10px; }
@@ -228,16 +264,16 @@ h3 { font-size: 22px; font-weight: 700; }
   padding: 8px 14px;
   font: 600 15px/1.2 var(--ui);
   color: var(--ink);
-  background: var(--panel-2);
-  border: 2px solid var(--ink);
-  border-radius: 4px;
+  background: var(--panel);
+  border: 1.5px solid var(--ink);
+  border-radius: 3px;
   cursor: pointer;
 }
-.btn[aria-pressed='true'] { background: var(--accent); color: var(--on-accent); }
+.btn[aria-pressed='true'] { background: var(--pick); color: var(--on-pick); border-color: var(--pick); }
 .btn:disabled { opacity: 0.6; cursor: progress; }
 .panel > .btn { margin: 12px 8px 0 0; }
 .sim-head { display: flex; justify-content: space-between; align-items: baseline; gap: 8px; }
-.sim-chart-title { margin: 0 0 4px; font-size: 16px; }
+.sim-chart-title { margin: 0 0 4px; font: 700 15px/1.3 var(--ui); letter-spacing: 0; text-transform: none; }
 .sim-road { font-family: var(--mono); font-size: 12px; color: var(--muted); }
 .sim-chart { min-height: 120px; }
 .sim-stage { margin-top: 12px; }
@@ -250,8 +286,8 @@ h3 { font-size: 22px; font-weight: 700; }
   font-size: 13px;
   font-weight: 600;
   padding: 2px 8px;
-  border: 2px solid currentColor;
-  border-radius: 999px;
+  border: 1.5px solid currentColor;
+  border-radius: 3px;
 }
 .chip.cool { color: var(--cool); }
 .chip.warm { color: var(--warm); }
@@ -429,7 +465,7 @@ input[type='range'] {
   color: var(--ink);
   background: transparent;
   border: 1px dashed var(--line);
-  border-radius: 6px;
+  border-radius: 4px;
   cursor: pointer;
 }
 .load-cell[aria-pressed='true'] { border: 2px solid var(--accent-text); box-shadow: inset 0 0 0 2px var(--accent); }
@@ -486,7 +522,20 @@ input[type='range'] {
 /* The shop: rig picker, live view and controls (plan PR 4). */
 [hidden] { display: none !important; }
 .rig-text { margin: 0 0 4px; }
-.start-btn { width: 100%; background: var(--accent); color: var(--on-accent); font-size: 17px; }
+/* The one main button on a screen: magenta, slanted like the lettering. */
+.start-btn {
+  width: 100%;
+  min-height: 54px;
+  margin-top: 12px;
+  border: 0;
+  border-radius: 0;
+  background: var(--accent);
+  color: var(--on-accent);
+  font: 600 20px/1.1 var(--head);
+  clip-path: polygon(12px 0, 100% 0, calc(100% - 12px) 100%, 0 100%);
+}
+/* The slant would cut an outline off, so the focus ring sits inside. */
+.start-btn:focus-visible, .start-main:focus-visible { outline: 3px solid var(--on-accent); outline-offset: -7px; }
 .panel > .start-btn { margin: 12px 0 0; }
 .live { margin-top: 16px; }
 .live-head { margin: 0 0 4px; font-family: var(--mono); font-size: 14px; font-weight: 600; font-variant-numeric: tabular-nums; }
@@ -537,7 +586,7 @@ input[type='range'] {
 /* The report: one screen at the end of a run. */
 .report { margin-top: 16px; padding-top: 12px; border-top: 2px solid var(--ink); }
 .report .kicker { margin-bottom: 4px; }
-.report-head { margin: 4px 0 8px; font-family: var(--ui); font-size: 19px; font-weight: 700; line-height: 1.3; }
+.report-head { margin: 4px 0 8px; font: 700 19px/1.3 var(--ui); letter-spacing: 0; text-transform: none; }
 .report-head:focus { outline: none; }
 .report-head:focus-visible { outline: 3px solid var(--focus); }
 .report h4 { margin: 16px 0 8px; font-family: var(--head); font-size: 20px; font-weight: 700; text-transform: uppercase; }
@@ -660,7 +709,7 @@ input[type='range'] {
   width: 100%;
   aspect-ratio: 16 / 11;
   border: 1px solid var(--line);
-  border-radius: 6px;
+  border-radius: 4px;
   background: var(--panel-2);
   touch-action: pan-y;
   cursor: grab;
@@ -676,7 +725,7 @@ input[type='range'] {
   width: 100%;
   aspect-ratio: 16 / 10;
   border: 1px solid var(--line);
-  border-radius: 6px;
+  border-radius: 4px;
   background: var(--panel-2);
 }
 .rig-caption { margin-top: 6px; }
@@ -687,6 +736,8 @@ input[type='range'] {
 .rig-canvas:focus-visible { outline-offset: -3px; }
 .swing-btn { margin: 8px 8px 0 0; }
 .swing-hint { margin: 6px 0 0; color: var(--muted); }
+/* A checkpoint's news slip sits where the camera hint does. */
+.raid-live.full.at-checkpoint .rig-view:not(.photo-on) .swing-hint { display: none; }
 
 /* The raids (plan PR 7b). */
 .raid-sub { margin: 16px 0 8px; font-family: var(--head); font-size: 20px; font-weight: 700; text-transform: uppercase; }
@@ -700,7 +751,7 @@ input[type='range'] {
 /* Bivouac breakdowns: what tired oil, cracked bushings or sagged springs do, under the line. */
 .raid-list .cond-effect { display: block; margin: 0 0 4px; color: var(--muted); }
 .raid-log { margin: 8px 0; padding-left: 20px; font-size: 14px; }
-/* The radio co-driver's words while he talks (v1.23.0.0): a highlighter slip, like a pencil note in the roadbook. */
+/* The radio co-driver's words while he talks (v1.23.0.0): a slip in the team colour, like a pencil note in the roadbook. */
 .radio-caption {
   margin: 8px 0 4px;
   padding: 4px 10px;
@@ -725,7 +776,7 @@ input[type='range'] {
 .radio-volume input { flex: 1 1 160px; min-height: 44px; accent-color: var(--accent-text); }
 .radio-volume-value { font-family: var(--mono); min-width: 4ch; text-align: right; }
 .raid-log li { margin: 4px 0; }
-.raid-card:not(:empty) { margin-top: 12px; padding: 12px; border: 2px solid var(--ink); border-radius: 6px; background: var(--panel-2); }
+.raid-card:not(:empty) { margin-top: 12px; padding: 12px; border: 2px solid var(--ink); border-radius: 4px; background: var(--panel-2); }
 .raid-card .raid-sub { margin-top: 0; }
 .retire-btn { margin-top: 12px; }
 .raid-table { width: 100%; border-collapse: collapse; margin: 0 0 8px; font-size: 15px; }
@@ -808,7 +859,7 @@ input[type='range'] {
   padding: 0;
   background: var(--swatch, var(--panel-2));
   border: 2px solid var(--line);
-  border-radius: 6px;
+  border-radius: 4px;
   cursor: pointer;
 }
 .swatch[aria-pressed='true'] { border-color: var(--ink); box-shadow: 0 0 0 2px var(--ink); }
@@ -1013,7 +1064,7 @@ input[type='range'] {
   padding: 12px;
   background: var(--panel);
   border: 2px solid var(--ink);
-  border-radius: 6px;
+  border-radius: 4px;
   box-shadow: 0 6px 24px rgba(0, 0, 0, 0.25);
   color: var(--ink);
 }
@@ -1069,7 +1120,7 @@ input[type='range'] {
   padding: 12px;
   border: 2px solid var(--ink);
   border-left: 8px solid var(--accent);
-  border-radius: 6px;
+  border-radius: 4px;
   background: var(--panel-2);
 }
 .guide.folded { padding: 8px 12px; }
@@ -1112,7 +1163,7 @@ input[type='range'] {
 .guide-toast-close { min-width: 44px; margin-left: auto; }
 
 /* Truck card (plan PR 12): the preview under its heading. */
-.card-preview { display: block; width: 100%; max-width: 420px; height: auto; margin: 4px 0 12px; border: 1px solid var(--line); border-radius: 6px; }
+.card-preview { display: block; width: 100%; max-width: 420px; height: auto; margin: 4px 0 12px; border: 1px solid var(--line); border-radius: 4px; }
 
 /* Photo mode (plan PR 12): the 3D view fills the screen, with its sliders underneath. */
 .photo-btn { margin-top: 8px; }
@@ -1246,7 +1297,7 @@ body.photo-open { overflow: hidden; }
 /* ── The bottom tabs (v1.9.0.0) ──
    One area of the game at a time: Career, Build, Test, Raid, More. A bar of
    five buttons along the bottom of the screen, one thumb away. The open tab
-   wears the highlighter and a bar along its top edge, so it isn't colour alone.
+   wears the team colour and a bar along its top edge, so it isn't colour alone.
    On a phone on its side the bar gets slim: the drawing sits beside the word. */
 .tab-page[hidden] { display: none; }
 .tabs {
@@ -1255,14 +1306,13 @@ body.photo-open { overflow: hidden; }
   right: 0;
   bottom: 0;
   z-index: 30;
-  background: var(--panel);
-  border-top: 2px solid var(--ink);
+  background: var(--bar);
   padding: 0 env(safe-area-inset-right, 0px) env(safe-area-inset-bottom, 0px) env(safe-area-inset-left, 0px);
 }
 .tab-list {
   display: flex;
   max-width: 560px;
-  height: calc(var(--tabs-h) - 2px); /* the 2 px top border makes up the rest */
+  height: var(--tabs-h);
   margin: 0 auto;
 }
 .tab-btn {
@@ -1278,11 +1328,11 @@ body.photo-open { overflow: hidden; }
   border: 0;
   border-top: 4px solid transparent;
   background: transparent;
-  color: var(--muted);
+  color: var(--on-bar);
   font-family: var(--head);
-  font-size: 15px;
-  font-weight: 700;
-  letter-spacing: 0.06em;
+  font-size: 14px;
+  font-weight: 600;
+  letter-spacing: 0.01em;
   text-transform: uppercase;
   line-height: 1;
   cursor: pointer;
@@ -1298,9 +1348,9 @@ body.photo-open { overflow: hidden; }
   stroke-linecap: round;
   stroke-linejoin: round;
 }
-.tab-label { padding: 2px 6px; border-radius: 2px; }
-.tab-btn[aria-selected='true'] { color: var(--ink); border-top-color: var(--ink); }
-.tab-btn[aria-selected='true'] .tab-label { background: var(--accent); color: var(--on-accent); }
+.tab-label { padding: 3px 7px 2px; }
+.tab-btn[aria-selected='true'] { color: #fffdf8; border-top-color: var(--accent); }
+.tab-btn[aria-selected='true'] .tab-label { background: var(--accent); color: var(--on-accent); clip-path: polygon(4px 0, 100% 0, calc(100% - 4px) 100%, 0 100%); }
 /* Photo mode fills the screen, over the tabs. */
 body.photo-open .tabs { display: none; }
 
@@ -1671,9 +1721,9 @@ html.page-held, html.page-held body { overflow: hidden; }
 .look-toggle {
   display: inline-flex;
   margin: 8px 8px 0 0;
-  border: 2px solid var(--ink);
-  border-radius: 4px;
-  background: var(--panel-2);
+  border: 1.5px solid var(--ink);
+  border-radius: 3px;
+  background: var(--panel);
   vertical-align: top;
 }
 .look-btn {
@@ -1687,7 +1737,7 @@ html.page-held, html.page-held body { overflow: hidden; }
   cursor: pointer;
 }
 .look-btn + .look-btn { border-left: 2px solid var(--ink); }
-.look-btn[aria-pressed='true'] { background: var(--accent); color: var(--on-accent); box-shadow: inset 0 -4px 0 var(--ink); }
+.look-btn[aria-pressed='true'] { background: var(--pick); color: var(--on-pick); box-shadow: inset 0 -4px 0 var(--accent); }
 .look-btn:focus-visible { outline: 3px solid var(--cool); outline-offset: -5px; }
 /* The build screen's truck: the strip sits under the picture, by the how-to line. */
 .truck-view .look-toggle { margin: 8px 0 4px; }
@@ -1730,11 +1780,11 @@ html.page-held, html.page-held body { overflow: hidden; }
 /* ── Settings in the shared Longlight layout (v1.46.0.0) ──
    Every Longlight game lays its settings out the same way (a Saves card,
    then folds Sound, Display, Game, Help and about, one open at a time);
-   each keeps its own look, so this is roadbook paper and the highlighter. */
-.msaves { margin: 8px 0 12px; border: 1px solid var(--line); border-radius: 6px; background: var(--panel); overflow: hidden; }
+   each keeps its own look, so this is white panels and slanted headings. */
+.msaves { margin: 8px 0 12px; border: 1px solid var(--line); border-radius: 4px; background: var(--panel); overflow: hidden; }
 .mhd { display: flex; align-items: center; justify-content: space-between; gap: 8px; padding: 10px 14px 8px; }
 .settings .mhd h3 { margin: 0; font-family: var(--head); font-size: 20px; font-weight: 700; text-transform: uppercase; }
-.mbadge { font: 600 12px/1.2 var(--mono); padding: 5px 9px; border-radius: 999px; border: 1.5px solid currentColor; }
+.mbadge { font: 600 12px/1.2 var(--mono); padding: 5px 9px; border-radius: 3px; border: 1.5px solid currentColor; }
 .mbadge.ok { color: var(--cool); }
 .mbadge.warn { color: var(--warm); }
 .mrow {
@@ -1749,7 +1799,7 @@ html.page-held, html.page-held body { overflow: hidden; }
 .mrow::after { content: '›'; font-size: 22px; color: var(--muted); padding-left: 8px; }
 .mrow:active { background: var(--panel-2); }
 .mrow:focus-visible { outline: 2px solid var(--focus); outline-offset: -2px; }
-.mfold { border: 1px solid var(--line); border-radius: 6px; background: var(--panel); margin: 0 0 8px; }
+.mfold { border: 1px solid var(--line); border-radius: 4px; background: var(--panel); margin: 0 0 8px; }
 .mfold > summary { display: flex; align-items: center; gap: 8px; min-height: 56px; padding: 6px 14px; cursor: pointer; list-style: none; }
 .mfold > summary::-webkit-details-marker { display: none; }
 .mfold > summary b { flex: none; font-family: var(--head); font-size: 20px; font-weight: 700; text-transform: uppercase; }
@@ -1768,7 +1818,8 @@ html.page-held, html.page-held body { overflow: hidden; }
 @media (prefers-reduced-motion: reduce) { .mfold > summary::after { transition: none; } }
 
 /* The start screen (v1.47.0.0, Kelbo, 8 December 2026): the same order in every
-   Longlight game, in Bump Stop's own roadbook paper and highlighter. It covers
+   Longlight game, in Bump Stop's own livery: the truck
+   in the air, the name on a door plate laid over it, then the buttons. It covers
    the tabs on every launch until the player picks something. */
 html.on-start, html.on-start body { overflow: hidden; }
 html.on-start .tabs { visibility: hidden; }
@@ -1778,7 +1829,7 @@ html.on-start .tabs { visibility: hidden; }
   z-index: 60;
   overflow-y: auto;
   background: var(--bg);
-  padding: calc(12px + env(safe-area-inset-top, 0px)) 16px calc(16px + env(safe-area-inset-bottom, 0px));
+  padding: 0 16px calc(16px + env(safe-area-inset-bottom, 0px));
 }
 .start-screen[hidden] { display: none; }
 .start-inner {
@@ -1789,31 +1840,46 @@ html.on-start .tabs { visibility: hidden; }
   flex-direction: column;
   gap: 12px;
 }
-.start-inner > .roadbook { margin: 0; }
-.start-title { padding: 0; }
-.start-title h1 { margin: 2px 0 4px; }
-.start-title .tagline { margin: 0; }
+/* A picture of the real game, running to the screen's edges and cut off on the slant. */
+.start-photo {
+  display: block;
+  width: calc(100% + 32px);
+  height: clamp(220px, 41vh, 400px);
+  margin: 0 -16px;
+  object-fit: cover;
+  object-position: 50% 40%;
+  clip-path: polygon(0 0, 100% 0, 100% 88%, 0 100%);
+}
+.start-title { position: relative; margin-top: clamp(-104px, -12vh, -60px); padding: 0; }
+.start-title h1 { font-size: clamp(48px, 17vw, 76px); line-height: 0.86; margin: 0 0 16px -4px; }
+.start-title .tagline { margin: 0; font-size: 18px; font-weight: 700; line-height: 1.35; }
+@media (prefers-color-scheme: dark) {
+  .start-photo { filter: brightness(0.72) saturate(0.9); }
+}
 .start-main {
   display: flex;
   flex-direction: column;
   align-items: flex-start;
   gap: 2px;
   min-height: 64px;
-  padding: 10px 16px;
+  padding: 14px 30px 12px;
   margin-top: auto;
   text-align: left;
+  border: 0;
+  border-radius: 0;
   background: var(--accent);
   color: var(--on-accent);
+  clip-path: polygon(16px 0, 100% 0, calc(100% - 16px) 100%, 0 100%);
 }
-.start-main strong { font: 800 28px/1 var(--head); text-transform: uppercase; letter-spacing: 0.02em; }
-.start-main small { font: 14px/1.3 var(--mono); }
+.start-main strong { font: 800 32px/1 var(--head); text-transform: uppercase; }
+.start-main small { font: 700 15px/1.3 var(--ui); }
 .start-extras { display: grid; grid-template-columns: repeat(3, 1fr); gap: 8px; }
-.start-extras .btn { min-height: 48px; }
+.start-extras .btn { min-height: 48px; font: 600 18px/1 var(--head); }
 .start-shared {
   display: grid;
   grid-template-columns: repeat(3, 1fr);
-  border-top: 2px solid var(--ink);
-  border-bottom: 2px solid var(--ink);
+  background: var(--bar);
+  border-radius: 3px;
 }
 .start-shared-btn {
   position: relative;
@@ -1825,12 +1891,13 @@ html.on-start .tabs { visibility: hidden; }
   min-height: 56px;
   padding: 6px 4px;
   font: 600 14px/1.2 var(--ui);
-  color: var(--ink);
+  color: #fffdf8;
   background: transparent;
   border: 0;
   cursor: pointer;
 }
-.start-shared-btn + .start-shared-btn { border-left: 1px dashed var(--line); }
+.start-shared-btn + .start-shared-btn { border-left: 1px solid #4a4b50; }
+.start-shared-btn:focus-visible { outline-color: #fffdf8; outline-offset: -4px; }
 .start-shared-btn svg { fill: none; stroke: currentColor; stroke-width: 1.8; stroke-linecap: round; stroke-linejoin: round; }
 .start-dot {
   position: absolute;
@@ -1839,15 +1906,24 @@ html.on-start .tabs { visibility: hidden; }
   width: 10px;
   height: 10px;
   border-radius: 50%;
-  background: var(--warm);
-  border: 2px solid var(--bg);
+  background: #ffc83d;
+  border: 2px solid var(--bar);
 }
-.start-dot.ok { background: var(--cool); }
+.start-dot.ok { background: #7dbbf2; }
 .start-dot[hidden] { display: none; }
 .start-foot { text-align: center; }
 .start-foot .ll-supporter-line { justify-content: center; }
 .start-version { margin: 4px 0 0; font: 500 13px/1.4 var(--studio); color: var(--muted); }
 .start-leaf { width: 1.05em; height: 1.05em; fill: currentColor; vertical-align: -0.16em; margin-left: 0.3em; }
-@media (max-height: 640px) {
-  .start-inner > .roadbook { display: none; }
+/* A phone on its side: the picture goes behind the name on the left, the buttons down the right. */
+@media (min-aspect-ratio: 5/4) and (max-height: 500px) {
+  .start-inner { max-width: 860px; display: grid; grid-template-columns: 1fr 1fr; grid-template-rows: auto 1fr auto auto auto; gap: 10px 24px; padding-top: 12px; }
+  .start-photo { grid-column: 1; grid-row: 1 / 5; width: calc(100% + 16px); height: 70vh; margin: -12px 0 0 -16px; }
+  .start-title { grid-column: 1; grid-row: 2 / 6; align-self: end; margin-top: 0; }
+  .start-title h1 { font-size: 44px; margin-bottom: 10px; }
+  .start-title .tagline { font-size: 15px; }
+  .start-main { grid-column: 2; grid-row: 1; margin-top: 0; }
+  .start-extras { grid-column: 2; grid-row: 2; align-self: start; }
+  .start-shared { grid-column: 2; grid-row: 3; }
+  .start-foot { grid-column: 2; grid-row: 4; }
 }

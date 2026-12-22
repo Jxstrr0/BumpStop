@@ -65,23 +65,25 @@ export function cssVar(name: string, fallback: string): string {
 }
 
 /**
- * The game's mark in a corner of a photo: BUMP STOP in the heading font on a
- * highlighter swipe, like the title at the top of the page.
+ * The game's mark in a corner of a photo: BUMP STOP on a white door
+ * plate with the team colour along its foot, like the title at the top of the page.
  */
 export function stampMark(canvas: HTMLCanvasElement): void {
   const g = canvas.getContext('2d')
   if (!g) return
   const s = Math.max(canvas.width, canvas.height) / 1000
   const size = Math.round(28 * s)
-  g.font = `800 ${size}px 'Big Shoulders', 'Arial Narrow', sans-serif`
+  g.font = `800 ${size}px 'Kanit', 'Arial Black', sans-serif`
   const text = 'BUMP STOP'
   const w = g.measureText(text).width
   const pad = 8 * s
   const x = 20 * s
   const y = canvas.height - 20 * s
+  g.fillStyle = '#fffdf8'
+  g.fillRect(x - pad, y - size, w + pad * 2, size * 1.35)
   g.fillStyle = cssVar('--accent', '#ff4fb2')
-  g.fillRect(x - pad, y - size * 0.92, w + pad * 2, size * 1.1)
-  g.fillStyle = cssVar('--on-accent', '#25272b')
+  g.fillRect(x - pad, y + size * 0.2, w + pad * 2, size * 0.15)
+  g.fillStyle = '#1b1c1f'
   g.textBaseline = 'alphabetic'
   g.fillText(text, x, y)
 }

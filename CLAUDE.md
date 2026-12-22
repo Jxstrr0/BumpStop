@@ -94,29 +94,37 @@ docs/         the plan, NAMES.md, STATUS.md
   fix it" jump. Fade comes out of the damper heat physics, never a dice roll.
 - Player-facing text lives in `src/data/strings.ts`.
 
-## Look ("Roadbook"; proposed in the plan, Kelbo confirms)
+## Look ("Works livery"; Kelbo picked it, 22 December 2026, 1.54.0.0)
 
-A rally roadbook: paper strips with tulip diagrams, distances and pencil
-notes. Light first, with a dark "night stage" mode that follows the phone.
-Every colour is a CSS variable at the top of `src/style.css`.
+The paint of a 1980s rally team. Sand pages, white panels with three slanted
+stripes along the top, slanted lettering, the name on a tilted white door
+plate. Light first, with a warm dark mode that follows the phone. Every colour
+is a CSS variable at the top of `src/style.css`; use those, never a new hex.
 
 | Token | Light | Dark |
 | --- | --- | --- |
-| `--bg` | `#F4F1E8` (birch paper) | `#17181B` |
-| `--panel` / `--panel-2` | `#FBFAF5` / `#ECE8DC` | `#202125` / `#292A2F` |
-| `--line` | `#D4CEBF` | `#3A3B41` |
-| `--ink` / `--muted` | `#25272B` (graphite) / `#5B5D61` | `#ECE9E1` / `#A9A69F` |
-| `--accent` (highlighter fill, ink text on it) | `#FF4FB2` | `#FF5CBF` |
-| `--accent-text` | `#C2127A` | `#FF5CBF` |
-| `--cool` / `--warm` / `--hot` | `#1F65A8` / `#9A5B00` / `#C0262D` | `#6FB3EE` / `#F0AE45` / `#FF6E6E` |
+| `--bg` | `#DCCDB0` (sand) | `#171512` |
+| `--panel` / `--panel-2` | `#FFFDF8` / `#F3ECE0` | `#24211C` / `#312D26` |
+| `--line` | `#CDBFA6` | `#494338` |
+| `--ink` / `--muted` | `#1B1C1F` / `#57524A` | `#F4EDE0` / `#B8AE9D` |
+| `--accent` (fill, dark text on it) | `#FF4FB2` | `#FF5CB8` |
+| `--accent-text` | `#A30D64` | `#FF7CC6` |
+| `--stripe-2` / `--stripe-3` (trim only) | `#FF8A1F` / `#FFC83D` | the same |
+| `--pick` (what is picked) | `#1B1C1F` | `#F4EDE0` |
+| `--cool` / `--warm` / `--hot` | `#1A5793` / `#7D4900` / `#A81C24` | `#7DBBF2` / `#F0AE45` / `#FF8080` |
 
+- One magenta main button per screen (`.start-btn`, slanted). Picks are black.
+  Corners are 3 to 4 px; no pills on game pieces, no glows.
+- Player text is plain and short, without em-dashes.
+- The app icon (`public/icon.svg`) and `public/og.jpg` are drawn by
+  `scripts/pictures.mjs`; `public/start-truck.webp` is a frame of the game.
 - **The trace rule, everywhere:** cool blue for normal, amber for warm, red
   for over the limit, always with a word too (the chips say Normal, Warm,
   Over the limit). Colour is never the only signal.
-- Fonts, self-hosted from `@fontsource`: **Big Shoulders** (headings) and
-  **Overpass Mono** (numbers). Body text uses the phone's own font. No other
-  Longlight game uses Big Shoulders, Overpass Mono or magenta.
-- Text colours pass 4.5:1 on the paper and panels in both modes.
+- Fonts, self-hosted from `@fontsource`: **Kanit** italic (headings, main
+  buttons, truck stickers), **Overpass** (text) and **Overpass Mono** (numbers).
+  No other Longlight game uses them, or magenta.
+- Text colours pass 4.5:1 on the sand and the panels in both modes.
 - Phone first, portrait first, one thumb. Works down to 360 px wide. Tap
   targets at least 44 px.
 
@@ -162,7 +170,7 @@ No screen recordings or autocapture. A new note or a new fact on one needs the s
   asks `https://account.longlight.games/api/me` (a yes or no, never an email) and keeps
   a yes in `bumpstop.supporter` on this phone (60 days while signed out; a signed-in
   "no" clears it). Supporters get the Longlight livery and colours, a Supporter
-  sticker, other highlighters (`bumpstop.highlighter`) and a badge. Looks only: never
+  sticker, other team colours (`bumpstop.highlighter`) and a badge. Looks only: never
   gate anything that is free. Neither key goes in a save, a code or the cloud copy.
 - localStorage keys start `bumpstop.` (`bumpstop.cloud` is this phone's cloud
   backup switch and cloud code, 1.44.0.0: never in a save or a code; the copy

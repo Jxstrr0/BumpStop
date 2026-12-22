@@ -194,7 +194,7 @@ export function applyLook(scene: THREE.Scene, lights: { sun: THREE.DirectionalLi
   const dark = isDark()
   // Repaint the trucks' reflections if the phone has just gone dark or light.
   truckEnvironment()
-  scene.background = cssColour('--bg', dark ? '#17181b' : '#f4f1e8')
+  scene.background = cssColour('--bg', dark ? '#171512' : '#dccdb0')
   lights.hemi.color.set(dark ? 0x9fb4d8 : 0xffffff)
   lights.hemi.groundColor.set(dark ? 0x2a2a30 : 0x8a7f6a)
   lights.hemi.intensity = dark ? 0.9 : 1.4

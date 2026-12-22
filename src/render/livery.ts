@@ -282,12 +282,12 @@ metalnessFactor = mix(metalnessFactor, 0.0, liveryDecalA);
 
 // ── The stickers' picture ──
 
-const HEAD = "'Big Shoulders', 'Arial Narrow', sans-serif"
+const HEAD = "'Kanit', 'Arial Black', sans-serif"
 /** The studio font, for the Longlight Supporter sticker (a studio piece). */
 const STUDIO = "'Space Grotesk', system-ui, sans-serif"
 
 let fontsReady: Promise<void> | null = null
-/** The sticker font (Big Shoulders, self-hosted), loaded once; the stickers are drawn again when it arrives. */
+/** The sticker font (Kanit, self-hosted), loaded once; the stickers are drawn again when it arrives. */
 export function decalFonts(): Promise<void> {
   if (!fontsReady) {
     const fonts = typeof document !== 'undefined' ? document.fonts : undefined
