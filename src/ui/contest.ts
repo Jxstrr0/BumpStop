@@ -28,6 +28,7 @@ import { CLASSES, type ClassId } from '../data/classes'
 import { CONTEST_IDS, CONTESTS, EVENT_CAREER, HILL_CLIMB, ROUNDS, type Contest, type ContestId, type ContestKind } from '../data/contests'
 import { CLASS_MONEY } from '../data/career'
 import { FAILURES } from '../data/failures'
+import { eventPlace } from '../data/places'
 import { DRIVER_IDS, DRIVERS, PACES, RAIDS, type DriverId, type PaceId, type Rival } from '../data/raids'
 import { RIG_VIEW, VIEW_3D, type RigPiece } from '../data/rigs'
 import { t, tf, type StringKey } from '../data/strings'
@@ -651,7 +652,7 @@ export function contestPanel(store: BuildStore, career?: EventCareer): HTMLEleme
     skipBtn.disabled = false
     fastBtn.setAttribute('aria-pressed', 'false')
     show(liveBox)
-    view3d.begin({ truck, road: runner.road, log: runner.poses!, trueSpeed: live.trueSpeed, grade: c.timed?.climb ? HILL_CLIMB.grade : 0, finishText: t(c.kind === 'judged' ? 'contestUi.finishedJump' : isRace(c.id) ? 'contestUi.finishedFlag' : 'contestUi.finished') })
+    view3d.begin({ truck, road: runner.road, log: runner.poses!, trueSpeed: live.trueSpeed, grade: c.timed?.climb ? HILL_CLIMB.grade : 0, place: eventPlace(c.id), finishText: t(c.kind === 'judged' ? 'contestUi.finishedJump' : isRace(c.id) ? 'contestUi.finishedFlag' : 'contestUi.finished') })
     layout()
     drawLive()
     reveal(liveBox, { behavior: reducedMotion() ? 'auto' : 'smooth', block: 'start' })

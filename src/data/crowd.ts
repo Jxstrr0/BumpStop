@@ -69,4 +69,6 @@ export const CROWDS = {
   /** Few people live this far north. */
   farWinter: { ...winter, rough: 0.4, plain: 0.08, camps: [[['Sled', 0, 0, 0.3], ['Sled', 2.6, 0.8, 0.1]], [['Campfire', 0, -1.4], ['Tent_A', 3.2, 0.4, -0.3]]] },
   farSummer: { ...summer, rough: 0.45, plain: 0.1, camps: [tents, fire] },
+  /** A one-day event: there's nowhere to stand that nobody's standing. */
+  event: { ...summer, rough: 0.95, plain: 0.6, camps: [pickup, cookout, wagon, camper] },
 } satisfies Record<string, Crowd>

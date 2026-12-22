@@ -13,10 +13,12 @@
  *   have spoil heaps and a headframe, an ice road crosses a lake.
  *
  * So two raids that both drive "the old burn" still look like two places.
- * Only the show lives here: none of it reaches the sim. The test track keeps
- * its own look, `HOME`. The pieces come from two Blender kits (`make-scenery.py`
- * and `make-raidside.py` in `scripts/blender/`).
+ * The four one-day events have grounds of their own (`EVENT_GROUND`), made the
+ * same way. Only the show lives here: none of it reaches the sim. The test
+ * track keeps its own look, `HOME`. The pieces come from two Blender kits
+ * (`make-scenery.py` and `make-raidside.py` in `scripts/blender/`).
  */
+import type { ContestId } from './contests'
 import { CROWDS, type Crowd } from './crowd'
 import type { RaidId } from './raids'
 import { RAIDS } from './raids'
@@ -31,6 +33,8 @@ export interface Stand {
   groups: readonly (readonly Prop[])[]
   /** About how often (m along the road). */
   every: number
+  /** Exactly here instead, metres past the start of an event's lap: the grandstand faces the jump. */
+  at?: number
   /** From how far to how far from the road's centre (m). */
   near: number
   far: number
@@ -45,6 +49,8 @@ export interface Line {
   piece: string
   /** Metres from the road's centre. */
   out: number
+  /** One length of it, if not `ROADSIDE.lineLength` (m). */
+  length?: number
   /** How much of the road has it, 0 to 1. */
   share: number
   ice?: boolean
@@ -327,6 +333,10 @@ interface Setting {
   stands?: readonly Stand[]
   /** Leave out the country's own farms, cabins and fences. */
   empty?: boolean
+  lines?: readonly Line[]
+  /** In place of the country's. */
+  crowd?: Crowd
+  frost?: number
 }
 
 /** By the stage's tag in `src/data/raids.ts`. A tag with nothing here is the country as it is. */
@@ -388,7 +398,7 @@ export const RAID_COUNTRY: Readonly<Record<RaidId, CountryId | readonly CountryI
   ],
 }
 
-/** The test track's own look, and the one-day events' until they get theirs: Birchland's boreal forest, as it always was. */
+/** The test track's own look: Birchland's boreal forest, as it always was. */
 export const HOME: Place = {
   id: 'home', seed: 0, winter: false, colours: {}, road: 0xffffff, frost: 0, shape: FLAT, forest: 0, layers: SUMMER, stands: [],
   lines: [{ piece: 'Wall', out: 8.2, share: 0.4 }], poles: 'some', bothies: true, crowd: null, sky: null,
@@ -398,13 +408,11 @@ export const HOME_WINTER: Place = { ...HOME, id: 'homeWinter', winter: true, lay
 
 const made = new Map<string, Place>()
 
-/** Put a country and a stage's setting together (once each: the same two always give the same object). */
-export function placeOf(country: CountryId, tag: string): Place {
-  const id = `${country}/${tag}`
+/** Put a country and a setting together (once each: the same `id` always gives the same object). */
+function build(id: string, country: CountryId, s: Setting): Place {
   let place = made.get(id)
   if (!place) {
     const { trees, cover, ...c } = COUNTRIES[country]
-    const s = SETTINGS[tag] ?? {}
     place = {
       ...c,
       id,
@@ -412,14 +420,21 @@ export function placeOf(country: CountryId, tag: string): Place {
       colours: { ...c.colours, ...s.colours },
       shape: { ...c.shape, ...s.shape },
       forest: c.forest + (s.forest ?? 0),
+      frost: s.frost ?? c.frost,
       // A country with no trees has none to burn or cut.
       layers: [...(trees.length ? s.trees ?? trees : trees), ...cover, ...(s.cover ?? [])],
       stands: [...(s.stands ?? []), ...(s.empty ? [] : c.stands)],
-      lines: s.empty ? c.lines.filter((l) => l.ice) : c.lines,
+      lines: [...(s.lines ?? []), ...(s.empty ? c.lines.filter((l) => l.ice) : c.lines)],
+      crowd: s.crowd ?? c.crowd,
     }
     made.set(id, place)
   }
   return place
+}
+
+/** The look of a stage with this tag in this country. */
+export function placeOf(country: CountryId, tag: string): Place {
+  return build(`${country}/${tag}`, country, SETTINGS[tag] ?? {})
 }
 
 /** The look of one stage of a raid. */
@@ -427,4 +442,64 @@ export function raidPlace(raid: RaidId, stage: number): Place {
   const country = RAID_COUNTRY[raid]
   const id = typeof country === 'string' ? country : country[Math.min(stage, country.length - 1)]!
   return placeOf(id, RAIDS[raid].stages[stage]?.tag ?? '')
+}
+
+// ── The one-day events ──
+
+/** Each event's own ground: a country, and what the day has brought to it. */
+export const EVENT_GROUND: Readonly<Record<ContestId, { country: CountryId } & Setting>> = {
+  // Tailings Hill Climb: grey waste rock at the old Gritstone mine, the headframe over it.
+  hillClimb: {
+    country: 'pineland',
+    empty: true,
+    crowd: CROWDS.event,
+    colours: { grass: 0x9c927c, moss: 0x857f70, heath: 0x9a8468, forestFloor: 0x7d7564, sand: 0xb8ab94 },
+    shape: { hills: 1.5, roll: 1.3, lakes: 0 },
+    forest: -0.2,
+    cover: [lumpsOf([['Rock_B', 2], ['Rock_D', 3], ['Boulder', 1]], 0.4)],
+    stands: [
+      { groups: [[['Headframe', 0, 0, 0.25], ['SpoilHeap', 17, 3, 0]], [['SpoilHeap', 0, 0, 1], ['SpoilHeap', 14, 6, 2, 1.25]], [['SpoilHeap', 0, 0, 2, 1.2], ['HaulTruck', -14, -5, 0.3]]], every: 62, near: 24, far: 32, clear: 14 },
+    ],
+  },
+  // The Rattle Mile: dead straight and dead flat, with the whole farm country come to see how fast.
+  speedTrial: {
+    country: 'drylands',
+    crowd: { ...CROWDS.event, camps: CROWDS.supper.camps },
+    shape: { hills: 0.08, roll: 0.45, lakes: 0 },
+  },
+  // Sawbuck Fall Fair Jump-Off: the grandstand faces the jump, the midway behind it.
+  jumpOff: {
+    country: 'fall',
+    empty: true,
+    crowd: { ...CROWDS.event, plain: 1, camps: [[['Booth', -1.8, 0, 0.05], ['Booth', 1.9, 0.2, -0.05]], [['Canopy', 0, 0, 0], ['Smoker', 2.6, 0, 0.2]]] },
+    colours: { grass: 0x9c9654, moss: 0x858449, heath: 0xa58a50 },
+    frost: 0,
+    shape: { hills: 0.35, roll: 0.5, lakes: 0 },
+    forest: -0.12,
+    lines: [{ piece: 'Bunting', out: 7.6, length: 8, share: 1 }],
+    stands: [
+      { groups: [[['Grandstand', 0, 0, 0]]], every: 0, at: 112, near: 13.5, far: 13.5, clear: 9 },
+      { groups: [[['FerrisWheel', 0, 0, 0]]], every: 0, at: 140, near: 27, far: 27, clear: 9 },
+      { groups: [[['FairTent', 0, 0, 0.1], ['Booth', 9, -4, 0]]], every: 0, at: 78, near: 21, far: 21, clear: 8 },
+      { groups: [[['FairTent', 0, 0, -0.15], ['Pickup', -10, -2, 0.2], ['Wagon', -16, -1, 0.1]]], every: 0, at: 176, near: 20, far: 20, clear: 9 },
+    ],
+  },
+  // Gravel Pit Derby: down in the pit, its wall behind, the plant shut for the day.
+  shortCourse: {
+    country: 'pineland',
+    empty: true,
+    crowd: CROWDS.event,
+    colours: { grass: 0xb5a578, moss: 0x9c9066, heath: 0xb09a6c, forestFloor: 0x9a8a62 },
+    shape: { bank: { kind: 'step', at: 34, high: 11, width: 9 }, lakes: 0, roll: 0.7, hills: 0.7 },
+    forest: -0.16,
+    stands: [
+      { groups: [[['GravelPile', 0, 0, 0, 1.5], ['Digger', 9, 0, 2.6]], [['Conveyor', 0, 1]], [['HaulTruck', 0, 0, 0.12]], [['Grandstand', 0, -1]], [['GravelPile', 0, 0, 2, 1.7], ['GravelPile', 10, 3, 1, 1.2]]], every: 58, near: 15, far: 19, clear: 9 },
+    ],
+  },
+}
+
+/** The look of a one-day event. */
+export function eventPlace(id: ContestId): Place {
+  const { country, ...setting } = EVENT_GROUND[id]
+  return build(`event/${id}`, country, setting)
 }
