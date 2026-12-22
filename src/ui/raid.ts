@@ -237,6 +237,21 @@ function stopText(st: Stop): string {
   return text + (st.estimated ? t('raidUi.stopLater') : '')
 }
 
+/** Where the time went on the leg just driven, a line for each cost: stops, answers on the radio, leaks and fuel. The total comes first when there's more than one. */
+export function legTimeLines(r: StageRun): string[] {
+  const costs = [
+    ...r.stops.filter((st) => st.leg === r.leg).map((st) => ({ at: st.at, lost: st.lost, text: stopText(st) })),
+    ...r.calls.filter((c) => c.leg === r.leg && c.lost > 0).map((c) => ({ at: c.at, lost: c.lost, text: callText(c) })),
+  ].sort((a, b) => a.at - b.at)
+  const leak = r.leak - r.legFrom.leak
+  if (leak >= 1) costs.push({ at: r.at, lost: leak, text: tf('raidUi.leakLine', { lost: lostTime(leak) }) })
+  const fuel = r.fuel - r.legFrom.fuel
+  if (fuel > 0) costs.push({ at: r.at, lost: fuel, text: tf('raidUi.fuelLine', { n: String(r.fuelStops - r.legFrom.fuelStops), lost: lostTime(fuel) }) })
+  const lines = costs.map((c) => c.text)
+  if (costs.length > 1) lines.unshift(tf('raidUi.cpLost', { lost: lostTime(costs.reduce((sum, c) => sum + c.lost, 0)) }))
+  return lines
+}
+
 /** The stage log's line for meeting a rival on the road (rivals on stage). */
 function meetText(e: Encounter, field?: readonly Rival[]): string {
   const what = e.trouble ? t(`raidUi.trouble.${e.trouble}` as StringKey) : ''
@@ -1172,6 +1187,8 @@ export function raidPanel(store: BuildStore, saves?: RaidSaves, career?: RaidCar
         leaveCheckpoint(r, pace)
         driveLeg()
       })
+      const lost = el('div')
+      lost.append(...legTimeLines(r).map((line, i) => el('p', i === 0 ? 'small hot-text' : 'small', line)))
       const notes = el('div')
       if (r.limped && r.stops.filter((st) => st.leg === r.leg).length >= RAID.maxStopsPerLeg) notes.append(el('p', 'small hot-text', t('raidUi.limped')))
       // The weather so far: on since the turn, still to come, or held off.
@@ -1191,6 +1208,7 @@ export function raidPanel(store: BuildStore, saves?: RaidSaves, career?: RaidCar
       card.replaceChildren(
         h,
         el('p', 'readout-line', tf('raidUi.cpTime', { time: clock(mine), place: tf('raidUi.cpPlace', { pos: ordinal(pos), n: String(field.length) }) })),
+        lost,
         el('p', 'readout-line', tf('raidUi.cpOil', { oil: num(oil), band: oil < 0 ? t('raidUi.coldOil') : BAND_WORD[bandOf(oil, warm, red)] })),
         el('p', 'readout-line', worst.damage < 0.005 ? t('raidUi.cpWornNone') : tf('raidUi.cpWorn', { part: partName(worst.part, worst.index), wear: num(worst.damage * 100) })),
         notes,

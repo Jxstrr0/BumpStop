@@ -26,7 +26,8 @@ The Raids panel sits on the Raid tab and moves through the raid:
    trace of the hottest oil or the most worn part filling in along the
    stage, with the stops listed as the highlight reaches them. "Skip"
    jumps to the checkpoint.
-4. **Checkpoint card:** the clock, the place in class at this checkpoint,
+4. **Checkpoint card:** the clock, the place in class at this checkpoint, what
+   cost time on this leg (stops, radio answers, leaks, fuel),
    the hottest oil and the most worn part, and the pace call for the next leg.
 5. **Results:** the stage time, each stop, the day's table and the overall
    table (rivals' trouble noted under their names).
