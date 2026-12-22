@@ -1,10 +1,15 @@
 /**
  * The garage view on the build screen (plan PR 5): the truck you're building,
- * in 3D, sitting at its own ride height on the shop floor.
+ * in 3D, sitting at its own ride height on a turntable in the team's workshop.
  *
  * Softer springs or less preload and it squats lower; stiffer and it sits up.
- * It turns slowly on its own (not with reduced motion), and a sideways drag
- * turns it by hand. Up-and-down drags still scroll the page, so the view
+ * The turntable turns slowly on its own (not with reduced motion), and a
+ * sideways drag turns it by hand. The camera stays put on the workshop's open
+ * side (Kelbo's rule: nothing stands between the cameras and the truck), so
+ * the walls and the clutter are always behind it. It's the shaker rig's
+ * workshop from the scenery kit, one draw call; until the kit is in (or if
+ * it can't be fetched) the truck stands on a plain floor.
+ * Up-and-down drags still scroll the page, so the view
  * never traps a thumb.
  *
  * It only draws while it's on screen, to save the battery.
@@ -13,9 +18,11 @@ import * as THREE from 'three'
 import type { ClassId } from '../data/classes'
 import type { TruckLook } from '../data/graphics'
 import type { TruckPaint } from '../data/livery'
-import { addLights, applyLook, applyTier, cssColour, makeRenderer, onLookChange } from './look'
+import { SHAKER_FLOOR } from '../data/scenery'
+import { addLights, applyLook, applyTier, cssColour, isDark, makeRenderer, onLookChange } from './look'
 import { frameTime, onTierChange } from './tiers'
 import { decalFonts } from './livery'
+import { kitMaterial, loadKit } from './scenery'
 import { REST_POSE, TruckModel, type FittedParts, type Stance } from './truckModel'
 
 export interface Garage {
@@ -38,6 +45,10 @@ export interface Garage {
 const AUTO_TURN = 0.04
 /** After a drag, wait this long before turning on its own again (ms). */
 const HAND_PAUSE = 4000
+/** Where the camera stands round the room (radians): the open side, a little towards the shelves so the walls have some depth. */
+const CAMERA_AT = -Math.PI / 2 - 0.16
+/** The turntable's radius, in truck lengths, and its thickness (m). */
+const TURNTABLE = { radius: 0.56, thick: 0.03 }
 /** The truck card's angle: the front three-quarter, nose to the left (radians around the truck). */
 const SNAPSHOT_TURN = 0.75
 
@@ -47,7 +58,7 @@ export function createGarage(canvas: HTMLCanvasElement): Garage {
   const camera = new THREE.PerspectiveCamera(32, 1, 0.1, 200)
   const lights = addLights(scene, 6)
 
-  // The shop floor: a big disc in the panel colour with the roadbook's ruled lines.
+  // The plain floor: a big disc in the panel colour with the roadbook's ruled lines.
   const floorMat = new THREE.MeshStandardMaterial({ roughness: 0.95, metalness: 0 })
   const floor = new THREE.Mesh(new THREE.CircleGeometry(9, 48), floorMat)
   floor.rotation.x = -Math.PI / 2
@@ -56,8 +67,45 @@ export function createGarage(canvas: HTMLCanvasElement): Garage {
   let grid = new THREE.GridHelper(16, 16)
   scene.add(grid)
 
-  function look(): void {
+  // The workshop round it, once the scenery kit is in: walls and clutter, a floor out to them, and the turntable.
+  const room = new THREE.Group()
+  const roomMat = kitMaterial()
+  const roomFloor = new THREE.Mesh(new THREE.PlaneGeometry(90, 90), floorMat)
+  roomFloor.rotation.x = -Math.PI / 2
+  roomFloor.position.y = -TURNTABLE.thick
+  roomFloor.receiveShadow = true
+  const plateMat = new THREE.MeshStandardMaterial({ roughness: 0.8, metalness: 0.1 })
+  const plate = new THREE.Mesh(new THREE.CylinderGeometry(1, 1, TURNTABLE.thick, 64), plateMat)
+  plate.position.y = -TURNTABLE.thick / 2
+  plate.receiveShadow = true
+  room.add(roomFloor, plate)
+  let gone = false
+  void loadKit().then((kit) => {
+    const shape = kit.get('Shop')
+    if (gone || !shape) return
+    const walls = new THREE.Mesh(shape, roomMat)
+    walls.position.y = -SHAKER_FLOOR - TURNTABLE.thick
+    room.add(walls)
+    scene.add(room)
+    look()
+  }).catch(() => undefined)
+
+  /** The workshop, or the plain floor (before the kit is in, and on the truck card). */
+  function showRoom(on: boolean): void {
+    room.visible = on
+    floor.visible = grid.visible = !on
     applyLook(scene, lights)
+    if (!on) return
+    // Indoors. After dark the shop's own lights are on: softer than day, brighter than a night stage.
+    scene.background = cssColour('--panel-2', '#ece8dc').multiplyScalar(isDark() ? 0.5 : 0.8)
+    if (isDark()) {
+      lights.hemi.color.set(0xf1e6d2)
+      lights.hemi.groundColor.set(0x4a4640)
+      lights.hemi.intensity = 1.7
+    }
+  }
+
+  function look(): void {
     floorMat.color.copy(cssColour('--panel-2', '#ece8dc'))
     scene.remove(grid)
     grid.dispose()
@@ -65,6 +113,10 @@ export function createGarage(canvas: HTMLCanvasElement): Garage {
     grid = new THREE.GridHelper(16, 16, line, line)
     grid.position.y = 0.002
     scene.add(grid)
+    // The walls sit back a little in the dark, so the truck stands out.
+    roomMat.color.setScalar(isDark() ? 0.6 : 1)
+    plateMat.color.copy(line)
+    showRoom(room.parent !== null)
     draw()
   }
   const stopLook = onLookChange(look)
@@ -80,12 +132,15 @@ export function createGarage(canvas: HTMLCanvasElement): Garage {
   let visible = true
   const reduced = window.matchMedia('(prefers-reduced-motion: reduce)')
 
-  function frameCamera(): void {
+  /** Turn the truck so the camera, standing `at` round the room, sees it from `turn` round the truck. */
+  function frameCamera(at = CAMERA_AT): void {
     const len = truck?.length ?? 5
     const height = truck ? truck.radius * 4.2 : 2
     const dist = len * 1.55 + 1.5
-    camera.position.set(Math.cos(turn) * dist, height + len * 0.32, Math.sin(turn) * dist)
+    camera.position.set(Math.cos(at) * dist, height + len * 0.32, Math.sin(at) * dist)
     camera.lookAt(0, height * 0.42, 0)
+    if (truck) truck.root.rotation.y = turn - at
+    plate.scale.set(len * TURNTABLE.radius, 1, len * TURNTABLE.radius)
   }
 
   function resize(): void {
@@ -98,8 +153,8 @@ export function createGarage(canvas: HTMLCanvasElement): Garage {
     draw()
   }
 
-  function draw(): void {
-    frameCamera()
+  function draw(at = CAMERA_AT): void {
+    frameCamera(at)
     renderer.render(scene, camera)
   }
 
@@ -199,19 +254,21 @@ export function createGarage(canvas: HTMLCanvasElement): Garage {
       const ratio = renderer.getPixelRatio()
       const wasTurn = turn
       turn = SNAPSHOT_TURN
-      // The card shows the truck as built, whatever the view is set to.
+      // The card shows the truck as built, whatever the view is set to, on a plain floor so the card stays easy to read.
       truck.setLook('truck')
+      showRoom(false)
       renderer.setPixelRatio(1)
       renderer.setSize(width, height, false)
       camera.aspect = width / height
       camera.updateProjectionMatrix()
-      draw()
+      draw(turn)
       const out = document.createElement('canvas')
       out.width = width
       out.height = height
       out.getContext('2d')?.drawImage(canvas, 0, 0, width, height)
       turn = wasTurn
       truck.setLook(truckLook)
+      showRoom(room.parent !== null)
       renderer.setPixelRatio(ratio)
       resize()
       return out
@@ -229,6 +286,7 @@ export function createGarage(canvas: HTMLCanvasElement): Garage {
       void decalFonts().then(() => draw())
     },
     dispose() {
+      gone = true
       cancelAnimationFrame(raf)
       sizer.disconnect()
       watcher.disconnect()
