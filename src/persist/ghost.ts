@@ -15,7 +15,7 @@
  * Pure: no DOM, no storage.
  */
 import { CLASSES, type ClassId } from '../data/classes'
-import { RIGS, SHOP_RIGS, type RigId } from '../data/rigs'
+import { isFixedRig, RIGS, SHOP_RIGS, type RigId } from '../data/rigs'
 import type { FailureKind } from '../data/wear'
 import type { GhostRun } from '../sim/ghost'
 import { readBuild } from './save'
@@ -24,8 +24,8 @@ export type GhostSource = 'best' | 'friend'
 
 export const GHOST_SOURCES: readonly GhostSource[] = ['best', 'friend']
 
-/** The two loops a ghost can drive (the shaker has nothing to race). */
-export const GHOST_RIGS: readonly RigId[] = SHOP_RIGS.filter((r): r is RigId => r !== 'shaker')
+/** The rigs a ghost can drive: the ones whose road never changes (the shaker has nothing to race, the next-raid test moves on with the calendar). */
+export const GHOST_RIGS: readonly RigId[] = SHOP_RIGS.filter(isFixedRig)
 
 const FAILURES: readonly FailureKind[] = ['fade', 'bottoming', 'mount', 'axle', 'tire', 'frame']
 const CLASS_IDS = CLASSES.map((c) => c.id)

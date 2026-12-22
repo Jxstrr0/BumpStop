@@ -17,10 +17,10 @@
  * phone unless the player shares it.
  */
 import { CLASSES, type ClassId } from '../data/classes'
-import type { RigId, ShopRigId } from '../data/rigs'
+import { isFixedRig, type RigId, type ShopRigId } from '../data/rigs'
 import { t, tf, type StringKey } from '../data/strings'
 import { decodeGhostCode, encodeGhostCode } from '../persist/code'
-import { GHOST_RIGS, ghostKey, readGhostRun, scoped, unscoped, type GhostSource } from '../persist/ghost'
+import { ghostKey, readGhostRun, scoped, unscoped, type GhostSource } from '../persist/ghost'
 import { isNewBest, raceResult, type GhostRun } from '../sim/ghost'
 import { msToKmh } from '../sim/units'
 import { el, num } from './dom'
@@ -56,7 +56,6 @@ export interface GhostRaceOptions {
 }
 
 const className = (cls: ClassId) => t(CLASSES.find((c) => c.id === cls)!.name)
-const isLoop = (rig: ShopRigId): rig is RigId => (GHOST_RIGS as readonly string[]).includes(rig)
 
 /** "850 m" or "12.4 km". */
 export function distanceText(m: number): string {
@@ -100,7 +99,7 @@ export function ghostRace(o: GhostRaceOptions): GhostRace {
   const choices: { source: GhostSource | null; b: HTMLButtonElement }[] = ([null, 'best', 'friend'] as const).map((source) => {
     const b = button(t(source === null ? 'ghost.none' : source === 'best' ? 'ghost.best' : 'ghost.friend'), 'btn chip-btn')
     b.addEventListener('click', () => {
-      if (busy || !isLoop(rig)) return
+      if (busy || !isFixedRig(rig)) return
       chosen.set(`${cls}:${rig}`, source)
       draw()
     })
@@ -117,7 +116,7 @@ export function ghostRace(o: GhostRaceOptions): GhostRace {
   const out = codeBox(t('ghost.codeLabel'), 'ghost-code-out')
   const shareBtn = button(t('ghost.share'), 'btn')
   shareBtn.addEventListener('click', () => {
-    if (!isLoop(rig)) return
+    if (!isFixedRig(rig)) return
     const best = ghosts.get(keyFor('best', cls, rig))
     if (!best) return
     void (async () => {
@@ -174,7 +173,7 @@ export function ghostRace(o: GhostRaceOptions): GhostRace {
   box.append(row, line, share)
 
   function current(): GhostSource | null {
-    if (!isLoop(rig)) return null
+    if (!isFixedRig(rig)) return null
     const key = `${cls}:${rig}`
     const has = (s: GhostSource) => ghosts.has(keyFor(s, cls, rig as RigId))
     const pick = chosen.has(key) ? chosen.get(key)! : has('best') ? 'best' : has('friend') ? 'friend' : null
@@ -183,8 +182,8 @@ export function ghostRace(o: GhostRaceOptions): GhostRace {
 
   function draw(): void {
     const loop = rig
-    box.hidden = !isLoop(loop)
-    if (!isLoop(loop)) return
+    box.hidden = !isFixedRig(loop)
+    if (!isFixedRig(loop)) return
     const source = current()
     for (const { source: s, b } of choices) {
       const there = s === null || ghosts.has(keyFor(s, cls, loop))

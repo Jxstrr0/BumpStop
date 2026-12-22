@@ -101,7 +101,7 @@ export function jumpReport(run: LapRun, stopped: boolean, ghost: LapGhost | null
   })
   if (unique.length > 0) box.append(el('h4', '', t('report.fixes')), fixButtons(unique, ctx))
 
-  if (ctx.rig !== 'shaker') {
+  if (ctx.rig === 'jumpRig') {
     box.append(paceCheckBlock(ctx.truck, null, PACE_CHECK.rigGround[ctx.rig], PACE_CHECK.shopAirC, 'paceCheck.leadRig'))
   }
   box.append(runAgainButton(ctx))
