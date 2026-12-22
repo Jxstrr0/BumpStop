@@ -174,6 +174,28 @@ the Steady speed, with nothing more breaking. A stage closes at twice its
 par time (Steady, average driver, no stops); a truck still out is towed in
 and gets the closing time plus two hours.
 
+## Decisions on the radio (1.59)
+
+Between the checkpoints the co-driver sometimes asks what to do (Kelbo picked it, 22 December 2026).
+The road waits for the answer. The rules are in `src/sim/radioCalls.ts`, the numbers in
+`src/data/radioCalls.ts` and the card in `src/ui/radioAsk.ts`. It's words only: no voice was recorded.
+
+| He asks | When | You can say |
+| --- | --- | --- |
+| **A shock is cooked** | It has just faded, with 3 km or more of the piece left | Stop and let it cool (what the crew does by itself), or nurse it: crawl for 3 minutes, ease off for this piece, and cook 15% of the oil's life. It may fade again |
+| **A part is worn** | 65% or more, with a spare on board and 3 km or more of rough ground next | Change it now, in 60% of the time it takes after a break; ease off; or hold the pace |
+| **Rough ground ahead** | Sending it would put something at stake: shocks past Normal, 5% wear, or a 10% chance of a rock underneath or getting stuck. Then 6 times in 10 | Ease off, hold the pace, or send it, for this piece only |
+
+- At most one question a leg and two a stage, never about the first piece of a leg (the checkpoint just
+  asked). It comes to about one a stage.
+- Each answer shows its time and what the ground does to the truck at that pace: the pace check's
+  figures over that piece (`pieceCheck`).
+- Only the raid screen asks (`StageRun.asks`). A contract truck, a simulated rival class and the balance
+  bot drive as they always did, and "hold the pace" and "stop" give exactly that same stage.
+- Checked by driving every answer to the same question to the end of the stage (66 questions over four
+  raids): on rough ground sending it was usually a minute or so quicker, but it left the worst part up to
+  70 points more worn, and now and then easing off saved a long stop or a lost stage.
+
 ## The bivouac
 
 Eight mechanic hours a night (more with the career's crew), and twice that on the
