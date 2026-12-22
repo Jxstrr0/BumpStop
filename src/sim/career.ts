@@ -52,6 +52,7 @@ import { rivalStages } from './rivals'
 import { hashString, Rng } from './rng'
 import { markEnd, newHall, recordResult, recordSkip, type CareerHall } from './hall'
 import { careerField, copyWinner, teamsForYear, type TeamGarage } from './teams'
+import { debrief, type Debrief } from './debrief'
 import {
   coolGrudges, hiredName, meetRivals, newYearGrudges, raidBumps, withGrudges, type GrudgeNote,
 } from './grudges'
@@ -754,6 +755,8 @@ export interface Settlement {
   series: SeriesWin[]
   /** Rival drivers whose grudge against you moved to a new level. */
   grudges: GrudgeNote[]
+  /** What the driver says about the raid, the truck they drove, and the year it was (the career has moved on by now). */
+  debrief: { said: Debrief; build: TruckBuild; year: number } | null
 }
 
 /** What putting a raid's wear right costs, and the spares used. */
@@ -834,7 +837,7 @@ export function settle(c: CareerState, state: RaidState | null, retired = false)
   const out: Settlement = {
     raid: e.raid, job: state ? job!.kind : null, pos: null, of: 0, finished: false,
     prize: 0, fee: 0, bonus: 0, repairs: 0, spares: 0, bivouac: 0, entry: 0, sponsor: 0, money: 0, rep: 0,
-    winners: {} as Record<ClassId, string>, copies: [], wonLongOne: false, story: null, careerEnd: false, series: [], grudges: [],
+    winners: {} as Record<ClassId, string>, copies: [], wonLongOne: false, story: null, careerEnd: false, series: [], grudges: [], debrief: null,
   }
   const rng = new Rng(hashString(`${c.seed}:${c.season}:${c.next}:settle`))
   let mineCls: ClassId | null = null
@@ -844,6 +847,7 @@ export function settle(c: CareerState, state: RaidState | null, retired = false)
     mineCls = cls
     const table = standings(state)
     out.of = table.length
+    if (state.results.length) out.debrief = { said: debrief(state), build: structuredClone(state.entry.build), year: c.year }
     out.winners[cls] = table[0]!.who
     if (!retired) {
       out.pos = table.findIndex((x) => x.who === 'you') + 1

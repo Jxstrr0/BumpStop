@@ -8,10 +8,12 @@
  * `jumpTo` does the scrolling. The build screen marks its rows with
  * `data-slot`, `data-end` and slider ids `tune-<end>-<setting>`.
  */
-import type { FixTarget } from '../data/failures'
+import { FAILURES, type FixTarget } from '../data/failures'
 import type { AxleSettings, TruckBuild } from '../data/kit'
 import type { DamperPart, SlotId } from '../data/parts'
+import type { StringKey } from '../data/strings'
 import { partIn, partOnSale, partsFor } from '../sim/build'
+import { isUnderPart, type Stop } from '../sim/raid'
 import { reveal } from './dom'
 
 export type End = 'front' | 'rear'
@@ -112,6 +114,39 @@ export function fixUseful(target: FixTarget, end: End, b: TruckBuild, year: numb
     }
     default:
       return true
+  }
+}
+
+export interface StopFix {
+  text: StringKey
+  /** Where on the build screen, or null for something that isn't a part or a slider. */
+  jump: Jump | null
+}
+
+/** What would have helped with a stop on a raid: the first fix that makes sense for this truck this year. */
+export function stopFix(st: Stop, b: TruckBuild, year: number): StopFix {
+  const end = endOf(st.corner)
+  const slot = (id: SlotId, text: StringKey): StopFix => ({ text, jump: { kind: 'slot', slot: id } })
+  if (isUnderPart(st.kind)) {
+    const guards = partIn(b, 'protection').id
+    if (guards === 'fullArmour') return { text: 'fix.rideHeight', jump: fixJump('rideHeight', end, b) }
+    return slot('protection', guards === 'skidPlates' ? 'fix.fullArmour' : 'fix.skidPlates')
+  }
+  switch (st.kind) {
+    case 'bogged':
+    case 'hungUp':
+      if (partIn(b, 'recovery').id === 'shovelOnly') return slot('recovery', 'fix.recoveryKit')
+      return st.kind === 'hungUp'
+        ? { text: 'fix.rideHeight', jump: fixJump('rideHeight', end, b) }
+        : { text: 'fix.lessPressure', jump: fixJump('tirePressure', end, b) }
+    case 'slide':
+      return partIn(b, 'tires').studded ? { text: 'fix.slower', jump: null } : slot('tires', 'fix.studs')
+    case 'ice':
+      return { text: 'fix.lighter', jump: null }
+    default: {
+      const fix = FAILURES[st.kind].fixes.find((f) => f.target !== 'pace' && fixUseful(f.target, end, b, year))
+      return fix ? { text: fix.text, jump: fixJump(fix.target, end, b) } : { text: 'fix.slower', jump: null }
+    }
   }
 }
 

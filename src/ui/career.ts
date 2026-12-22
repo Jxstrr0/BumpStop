@@ -50,6 +50,7 @@ import { hallBlock, type HallBlock } from './hall'
 import type { GlossaryId } from '../data/glossary'
 import type { BuildStore } from './buildStore'
 import { countTo, el, num, reveal } from './dom'
+import { debriefBlock } from './debrief'
 import { DEV_EVENT } from './events'
 import type { EventCareer } from './contest'
 import { raidNeedsCard } from './raidNeeds'
@@ -679,6 +680,8 @@ export function careerPanel(store: BuildStore, saves?: CareerSaves, showTerm: (i
       ul.append(el('li', 'small', tf('career.paid.rep', { n: String(s.rep) })))
       card.append(ul)
       if (table) card.append(table)
+      // A contract truck has gone home with its owner, so only your own gets the jumps to the build screen.
+      if (s.debrief) card.append(debriefBlock(s.debrief.said, s.debrief.build, s.debrief.year, s.job === 'own' && c?.own != null))
     } else card.append(el('p', 'small', t('career.satOut')))
     const winners = el('ul', 'raid-list')
     for (const cls of CLASSES) {

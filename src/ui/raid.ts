@@ -56,6 +56,7 @@ import { checkBuild, partIn } from '../sim/build'
 import { conditionEffect, wornTruck } from '../sim/condition'
 import { groundsToCheck } from '../sim/paceCheck'
 import { driverName } from '../sim/career'
+import { debrief } from '../sim/debrief'
 import { dustBumps, grudgeLevel, raidGrudges } from '../sim/grudges'
 import { stageEncounters, type Encounter, type EncounterKind } from '../sim/encounters'
 import { KITS, type TruckBuild } from '../data/kit'
@@ -79,7 +80,8 @@ import { raidNeedsCard } from './raidNeeds'
 import { breakMoment } from './breakFeel'
 import { el, num, showTabFor } from './dom'
 import { setRaidUnderWay } from './events'
-import { endOf, fixJump, fixUseful, jumpTo } from './fixes'
+import { jumpTo, stopFix } from './fixes'
+import { debriefBlock } from './debrief'
 import { paceCheckBlock } from './paceCheck'
 import { BREAK_RATE, raidView } from './raidView'
 import { readFullPage, writeFullPage } from './fullPage'
@@ -102,12 +104,15 @@ export function clock(seconds: number): string {
   return `${h}:${String(m).padStart(2, '0')}:${String(sec).padStart(2, '0')}`
 }
 
-/** A gap: +4:12 or +1:04:09. */
-export function gap(seconds: number): string {
+/** Time lost: 4:12 or 1:04:09. */
+export function lostTime(seconds: number): string {
   const s = Math.max(0, Math.round(seconds))
-  if (s < 3600) return `+${Math.floor(s / 60)}:${String(s % 60).padStart(2, '0')}`
-  return `+${clock(s)}`
+  if (s < 3600) return `${Math.floor(s / 60)}:${String(s % 60).padStart(2, '0')}`
+  return clock(s)
 }
+
+/** A gap: +4:12 or +1:04:09. */
+export const gap = (seconds: number) => `+${lostTime(seconds)}`
 
 /** 1st, 2nd, 3rd, 4th... (11th, 12th and 13th too). */
 export function ordinal(n: number): string {
@@ -141,7 +146,7 @@ export function raidTable(rows: { who: string; time: number }[], rec: StageRecor
     const tr = el('tr', row.who === 'you' ? 'you' : '')
     const rival = rec?.rivals.find((x) => x.id === row.who)
     const name = el('td', 'who', row.who === 'you' && you ? you : entrantName(row.who, field))
-    if (rival?.trouble) name.append(el('span', 'small rival-note', tf('raidUi.rivalTrouble', { what: t(`raidUi.trouble.${rival.trouble.kind}` as StringKey), lost: gap(rival.trouble.lost).slice(1) })))
+    if (rival?.trouble) name.append(el('span', 'small rival-note', tf('raidUi.rivalTrouble', { what: t(`raidUi.trouble.${rival.trouble.kind}` as StringKey), lost: lostTime(rival.trouble.lost) })))
     if (rival?.late) name.append(el('span', 'small rival-note', t('raidUi.rivalLate')))
     tr.append(el('td', 'pos', String(k + 1)), name, el('td', 'time', k === 0 ? clock(row.time) : gap(row.time - lead)))
     table.append(tr)
@@ -189,19 +194,19 @@ export function sparesList(spares: Record<SpareId, number>): string {
 
 /** One line about a roadside stop: where, what, what the crew did and the time it cost. */
 function stopText(st: Stop): string {
-  if (st.kind === 'sump' || st.kind === 'diff' || st.kind === 'tank') {
-    return tf('raidUi.underStop', { km: num(st.at / 1000, 1), part: t(`raidUi.under.${st.kind}` as StringKey), lost: gap(st.lost).slice(1) })
+  if (isUnderPart(st.kind)) {
+    return tf('raidUi.underStop', { km: num(st.at / 1000, 1), part: t(`raidUi.under.${st.kind}` as StringKey), lost: lostTime(st.lost) })
   }
-  if (st.kind === 'ice') return tf('raidUi.iceStop', { km: num(st.at / 1000, 1), lost: gap(st.lost).slice(1) })
+  if (st.kind === 'ice') return tf('raidUi.iceStop', { km: num(st.at / 1000, 1), lost: lostTime(st.lost) })
   if (st.kind === 'slide') {
-    if (st.fix === 'dig') return tf('raidUi.slideStop', { km: num(st.at / 1000, 1), lost: gap(st.lost).slice(1) })
-    return tf('raidUi.slideStopKit', { km: num(st.at / 1000, 1), out: t(`raidUi.slideOut.${st.fix}` as StringKey), lost: gap(st.lost).slice(1) })
+    if (st.fix === 'dig') return tf('raidUi.slideStop', { km: num(st.at / 1000, 1), lost: lostTime(st.lost) })
+    return tf('raidUi.slideStopKit', { km: num(st.at / 1000, 1), out: t(`raidUi.slideOut.${st.fix}` as StringKey), lost: lostTime(st.lost) })
   }
   if (st.kind === 'bogged' || st.kind === 'hungUp') {
     const how = t(`raidUi.stuck.${st.kind}` as StringKey)
     const depth = t(`raidUi.depth.${depthWord(st.depth ?? 0)}` as StringKey)
     if (st.fix === 'sweep') return tf('raidUi.sweepStop', { km: num(st.at / 1000, 1), how, depth })
-    return tf('raidUi.stuckStop', { km: num(st.at / 1000, 1), how, depth, out: t(`raidUi.out.${st.fix}` as StringKey), lost: gap(st.lost).slice(1) })
+    return tf('raidUi.stuckStop', { km: num(st.at / 1000, 1), how, depth, out: t(`raidUi.out.${st.fix}` as StringKey), lost: lostTime(st.lost) })
   }
   const where = st.kind === 'frame' ? `, ${t(`zone.${st.zone ?? 'centre'}` as StringKey)}` : `, ${t(`corner.${st.corner}` as StringKey)}`
   const text = tf('raidUi.stopLine', {
@@ -209,7 +214,7 @@ function stopText(st: Stop): string {
     what: t(`fail.${st.kind}` as StringKey),
     where: st.kind === 'fade' ? '' : where,
     fix: t(`raidUi.fix.${st.fix}` as StringKey),
-    lost: gap(st.lost).slice(1),
+    lost: lostTime(st.lost),
   })
   return text + (st.estimated ? t('raidUi.stopLater') : '')
 }
@@ -255,6 +260,8 @@ function depthWord(depth: number): 'light' | 'proper' | 'deep' {
 
 /** Upper case first letter, for a name that starts a sentence. */
 const upFirst = (text: string) => text.charAt(0).toUpperCase() + text.slice(1)
+/** Lower case first letter only ("Stronger axles or CVs"), for a name inside a sentence. */
+export const lowFirst = (text: string) => text.charAt(0).toLowerCase() + text.slice(1)
 
 /** The truck's guards as words in a sentence ("the skid plates"), or null with none. */
 function guardWords(truck: BuiltTruck): string | null {
@@ -546,7 +553,7 @@ export function raidPanel(store: BuildStore, saves?: RaidSaves, career?: RaidCar
       const v = s.under[part]
       const li = el('li', `${bandOf(v, 0.5, 0.85)}-text`, tf('raidUi.dentLine', { part: partName(part, 0), pct: num(v * 100) }))
       const one = { sump: 0, diff: 0, tank: 0, [part]: v }
-      li.append(el('span', 'small cond-effect', tf('raidUi.dentEffect', { lost: gap(leakPerKm(one) * 100).slice(1) })))
+      li.append(el('span', 'small cond-effect', tf('raidUi.dentEffect', { lost: lostTime(leakPerKm(one) * 100) })))
       list.append(li)
     }
     return list
@@ -707,7 +714,7 @@ export function raidPanel(store: BuildStore, saves?: RaidSaves, career?: RaidCar
         el('p', 'readout-line', outlook.dark <= 0 ? tf('raidUi.nightAll', { dark: darkKmNow }) : tf('raidUi.nightFrom', { km: num(outlook.dark / 1000), dark: darkKmNow })),
         el('p', 'readout-line', tf('raidUi.nightLamps', { reach: num(beam.reach), spread: num(beam.spread * 100) })),
         el('p', 'small', slowed.length
-          ? tf('raidUi.nightSlowed', { list: slowed.join(', '), pace: t('pace.steady').toLowerCase(), lost: gap(outlook.lost).slice(1) })
+          ? tf('raidUi.nightSlowed', { list: slowed.join(', '), pace: t('pace.steady').toLowerCase(), lost: lostTime(outlook.lost) })
           : tf('raidUi.nightFast', { pace: t('pace.steady').toLowerCase() })),
         ruts,
         el('p', 'small', t('raidUi.nightNote')),
@@ -1195,12 +1202,10 @@ export function raidPanel(store: BuildStore, saves?: RaidSaves, career?: RaidCar
       const info = (FAILURES as Partial<Record<string, (typeof FAILURES)[keyof typeof FAILURES]>>)[st.kind]
       if (!info || seen.has(st.kind)) continue
       seen.add(st.kind)
-      const end = endOf(Math.max(0, st.corner))
       out.push(el('p', 'small', tf('raidUi.stopWhy', { what: t(info.name), why: t(info.cause) })))
-      const fix = info.fixes.find((f) => f.target !== 'pace' && fixUseful(f.target, end, b, store.year()))
-      const jump = fix ? fixJump(fix.target, end, b) : null
-      if (fix && jump) {
-        const go = button(t(fix.text), 'btn small-btn')
+      const { text, jump } = stopFix(st, b, store.year())
+      if (jump) {
+        const go = button(t(text), 'btn small-btn')
         go.addEventListener('click', () => jumpTo(jump))
         out.push(go)
       }
@@ -1252,9 +1257,9 @@ export function raidPanel(store: BuildStore, saves?: RaidSaves, career?: RaidCar
     if (guards && took > 0) {
       lines.append(el('p', 'small cool-text', upFirst(took === 1 ? tf('raidUi.guardHit', { guards }) : tf('raidUi.guardHits', { guards, n: String(took) }))))
     }
-    if ((rec.leak ?? 0) >= 1) lines.append(el('p', 'small warm-text', tf('raidUi.leakLine', { lost: gap(rec.leak ?? 0).slice(1) })))
-    if ((rec.fuelStops ?? 0) > 0) lines.append(el('p', 'small', tf('raidUi.fuelLine', { n: String(rec.fuelStops), lost: gap(rec.fuel ?? 0).slice(1) })))
-    if (rec.stops.some((st) => isUnderPart(st.kind as Job['part']))) {
+    if ((rec.leak ?? 0) >= 1) lines.append(el('p', 'small warm-text', tf('raidUi.leakLine', { lost: lostTime(rec.leak ?? 0) })))
+    if ((rec.fuelStops ?? 0) > 0) lines.append(el('p', 'small', tf('raidUi.fuelLine', { n: String(rec.fuelStops), lost: lostTime(rec.fuel ?? 0) })))
+    if (rec.stops.some((st) => isUnderPart(st.kind))) {
       const jump = button(t('raidUi.toProtection'), 'btn small-btn')
       jump.addEventListener('click', () => jumpTo({ kind: 'slot', slot: 'protection' }))
       lines.append(el('p', 'small', t('raidUi.underHint')), jump)
@@ -1413,6 +1418,8 @@ export function raidPanel(store: BuildStore, saves?: RaidSaves, career?: RaidCar
     support.target = '_blank'
     support.rel = 'noopener'
     show(head, el('p', 'readout-line', tf('raidUi.finalPlace', { pos: ordinal(pos), n: String(table.length), time: clock(mine) })), standingsTable(table, null), again, support)
+    // In a career the garage's results card has it instead, after the button.
+    if (!inCareer) again.before(debriefBlock(debrief(s), s.entry.build, store.year(), true))
     focusHead(head)
     if (!restoring) {
       sound.wake()

@@ -374,6 +374,25 @@ first, with their level). Colour always comes with the word.
 Kept in the save with no new format: a save from before has nobody holding
 a grudge, and a career raid under way keeps its field's drivers and heat.
 
+## The driver's debrief (1.58)
+
+`src/sim/debrief.ts` reads a finished raid's stage records: every stop is there with its kind, corner,
+kilometre and seconds lost. `settle` keeps the result on the settlement (with the build and the year,
+since the career has moved on by the time the card shows), and `src/ui/debrief.ts` puts it on the
+results card. Free-play raids show it on their final results.
+
+- **Causes** are the same kind of stop at the same end of the truck, costliest first, three at most
+  (`DEBRIEF.causes`).
+- **"Without that, we'd have been 2nd"** takes the stop time off your total and counts who is still
+  quicker. A stage towed in keeps its time (it's the closing time, whatever the stops cost), and the
+  line only shows if the place gets better.
+- **What would have helped** is `stopFix` in `src/ui/fixes.ts`, the same first useful fix the stage
+  results offer, plus the parts for stops that aren't breaks (guards, recovery kit, studs).
+- **The ride line** compares the truck with a stock one on the raid's rough ground (`rideFeel`) and names
+  the ground that cost the most time, or won the most if none cost any, from a minute up.
+
+Nothing here is saved, and nothing changes a result.
+
 ## Broke: the soft landing
 
 Money can go below zero after a repair bill. Then:
