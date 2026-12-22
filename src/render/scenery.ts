@@ -1,7 +1,7 @@
 /**
  * The scenery round the road: Birchland's spruce and birch, rocks, heather
  * and fireweed, dry-stone walls, power poles, roadbook caution boards, and
- * the test loop's start line.
+ * the test loop's start line, and the people who come to watch a raid.
  *
  * The pieces are made in Blender (`scripts/blender/make-scenery.py` writes
  * `public/models/scenery.glb.gz`): one small mesh each, with its colours
@@ -16,10 +16,11 @@
  * the truck's left) and the truck. The suspension is the show.
  */
 import * as THREE from 'three'
+import { CROWD } from '../data/crowd'
 import type { Line } from '../data/places'
 import { CAUTION, LAKE_ICE, LAND, ROADSIDE, START_LINE } from '../data/scenery'
 import { loadGlb } from './glb'
-import { hash2, lumps, onLake, wood, type Ground } from './terrain'
+import { hash2, lumps, onLake, pieceAt, wood, type Ground } from './terrain'
 
 /** Every piece's shape, by name. */
 export type Kit = ReadonlyMap<string, THREE.BufferGeometry>
@@ -68,6 +69,15 @@ export interface Planter {
   end(night: boolean): void
 }
 
+/** People who watch the truck go by (`Props.watch`). */
+const FAN = 'Fan_'
+
+const UP = new THREE.Vector3(0, 1, 0)
+const m = new THREE.Matrix4()
+const q = new THREE.Quaternion()
+const p = new THREE.Vector3()
+const s = new THREE.Vector3()
+
 /** Many copies of the kit's pieces, each kind drawn in one go. */
 export class Props implements Planter {
   readonly group = new THREE.Group()
@@ -96,11 +106,6 @@ export class Props implements Planter {
   }
 
   end(night: boolean): void {
-    const m = new THREE.Matrix4()
-    const q = new THREE.Quaternion()
-    const p = new THREE.Vector3()
-    const s = new THREE.Vector3()
-    const up = new THREE.Vector3(0, 1, 0)
     const c = new THREE.Color()
     for (const [piece, list] of this.lists) {
       const lit = piece.startsWith(GLOW)
@@ -127,7 +132,7 @@ export class Props implements Planter {
       for (let i = 0; i < count; i++) {
         const k = i * 6
         p.set(list[k]!, list[k + 1]!, list[k + 2]!)
-        q.setFromAxisAngle(up, list[k + 3]!)
+        q.setFromAxisAngle(UP, list[k + 3]!)
         s.setScalar(list[k + 4]!)
         mesh.setMatrixAt(i, m.compose(p, q, s))
         mesh.setColorAt(i, c.setScalar(list[k + 5]! * dim))
@@ -136,6 +141,33 @@ export class Props implements Planter {
       mesh.visible = count > 0
       mesh.instanceMatrix.needsUpdate = true
       if (mesh.instanceColor) mesh.instanceColor.needsUpdate = true
+    }
+  }
+
+  /**
+   * The spectators turn to follow a truck at `x` along the road, and the
+   * keen ones jump as it passes. `time` is the clip's own clock (s), so
+   * they slow down and stop when it does; null keeps their feet still.
+   */
+  watch(x: number, time: number | null): void {
+    for (const [piece, list] of this.lists) {
+      const mesh = piece.startsWith(FAN) ? this.meshes.get(piece) : undefined
+      if (!mesh) continue
+      for (let i = 0; i * 6 < list.length; i++) {
+        const k = i * 6
+        const px = list[k]!
+        const pz = list[k + 2]!
+        const ahead = px - x
+        if (Math.abs(ahead) > CROWD.watch) continue
+        const near = 1 - Math.abs(ahead) / CROWD.jump
+        const keen = hash2(px, pz)
+        const hop = time !== null && near > 0 && keen > 0.35
+          ? Math.abs(Math.sin((time * CROWD.beat + keen) * Math.PI)) * CROWD.hop * keen * Math.min(1, near * 2) : 0
+        // Everyone is made facing the road (-z).
+        m.compose(p.set(px, list[k + 1]! + hop, pz), q.setFromAxisAngle(UP, Math.atan2(ahead, pz)), s.setScalar(list[k + 4]!))
+        mesh.setMatrixAt(i, m)
+      }
+      mesh.instanceMatrix.needsUpdate = true
     }
   }
 
@@ -226,7 +258,7 @@ export function plant(props: Planter, ground: Ground, o: PlantOptions): number[]
     const gap = every(want)
     const out: { n: number; s: number; gap: number }[] = []
     for (let k = Math.floor(ground.from / gap); k * gap <= ground.to; k++) {
-      const n = lap > 0 ? mod(k, Math.round(lap / gap)) : k
+      const n = (lap > 0 ? mod(k, Math.round(lap / gap)) : k) + place.seed
       out.push({ n, s: (k + 0.2 + hash2(n, salt) * 0.6) * gap, gap })
     }
     return out
@@ -249,7 +281,23 @@ export function plant(props: Planter, ground: Ground, o: PlantOptions): number[]
   const lineRuns = (s: number) => place.poles === 'all' || (place.poles === 'some' && dryAt(s) && lumps(s, 0, 420, lap, 7) > 0.5)
   /** Does this fence, wall or bank run here? (The first of them keeps the test track's walls where they were.) */
   const runs = (l: Line, i: number, s: number) =>
-    (l.piece !== 'Wall' || o.cover >= ROADSIDE.wallCover) && (l.ice ? iceAt(s) : dryAt(s)) && lumps(s, 0, 260, lap, 8 + i * 0.37) > 1 - l.share
+    (l.piece !== 'Wall' || o.cover >= ROADSIDE.wallCover) &&
+    // A fence stops where people stand behind their tape instead.
+    (l.out < LAND.seam || !gatherings.some((g) => Math.abs(g.s - s) < tapeHalf + ROADSIDE.lineLength / 2)) && (l.ice ? iceAt(s) : dryAt(s)) && lumps(s, 0, 260, lap, 8 + i * 0.37) > 1 - l.share
+
+  // Where people have gathered: more of them where the road is worth watching.
+  const crowd = place.crowd
+  const gatherings = crowd
+    ? spots(CROWD.every, 61).flatMap(({ n, s }) => {
+      const at = pieceAt(land.pieces, s)?.profile.ground
+      const rough = !!at && CAUTION[at] !== undefined
+      if (hash2(n, 63) > (rough ? crowd.rough : crowd.plain)) return []
+      // Dry feet only.
+      if (ground.at(s, CROWD.tape + 2) < LAND.water + 0.3) return []
+      return [{ n, s, rough }]
+    })
+    : []
+  const tapeHalf = (CROWD.tapes * CROWD.tapeLength) / 2
 
   // Marker posts down the far side.
   const postGap = every(ROADSIDE.postEvery)
@@ -280,6 +328,7 @@ export function plant(props: Planter, ground: Ground, o: PlantOptions): number[]
     const y = ground.at(s, ROADSIDE.poleOut)
     props.put('Pole', s - o.origin, y - 0.1, ROADSIDE.poleOut, (hash2(k, 3) - 0.5) * 0.1)
     poles.push(s - o.origin, y - 0.1, ROADSIDE.poleOut)
+    if (place.crowd) clear.push(s, ROADSIDE.poleOut, 1)
   }
 
   // Walls (with a gate now and then), fences and snowbanks along the right, in lengths.
@@ -324,6 +373,29 @@ export function plant(props: Planter, ground: Ground, o: PlantOptions): number[]
       }
     }
   })
+
+  // The people: tape along the front, a marshal at one end, everyone else behind it, and a camp behind them if there's room.
+  if (crowd) for (const { n, s, rough } of gatherings) {
+    const tape = CROWD.tape
+    for (let i = 0; i < CROWD.tapes; i++) here(s - tapeHalf + (i + 0.5) * CROWD.tapeLength, tape, 'Tape')
+    if (rough || hash2(n, 64) > 0.6) here(s + tapeHalf + 0.6, tape + 0.3, crowd.marshal, (hash2(n, 65) - 0.5) * 0.8)
+    if (hash2(n, 66) > 0.6) here(s - tapeHalf - 0.5, tape + 0.4, 'Camera', 0.5)
+    const [few, many] = CROWD.people
+    const count = Math.round((few + hash2(n, 67) * (many - few)) * (rough ? 1 : 0.55) * Math.min(1, 0.4 + o.cover * 0.7))
+    // Shoulder to shoulder along the tape, no two in the same spot.
+    const gap = (tapeHalf * 2 - 1) / count
+    for (let i = 0; i < count; i++) {
+      const who = crowd.people[Math.floor(hash2(n * 7 + i, 68) * crowd.people.length)]!
+      here(s - tapeHalf + 0.5 + (i + 0.2 + hash2(n * 7 + i, 69) * 0.6) * gap, tape + CROWD.behind + hash2(n * 7 + i, 70) * CROWD.deep, who, 0, 0.94 + hash2(n * 7 + i, 71) * 0.12)
+    }
+    const camp = crowd.camps[Math.floor(hash2(n, 72) * crowd.camps.length)]!
+    const back = tape + CROWD.camp
+    if (!camp.some(([, along, out]) => blocked(s + along, back + out, 1.5) || ground.at(s + along, back + out) < LAND.water + 0.3)) {
+      for (const [piece, along, out, turn = 0, size = 1] of camp) here(s + along, back + out, piece, turn, size, 1, 0.05)
+      clear.push(s, back, 7.5)
+    }
+    clear.push(s, tape + 1, tapeHalf + 1.5)
+  }
 
   // The test loop's start line: the arch over the road, the timing hut, tire stacks, pennants and straw bales.
   if (o.loop && lap > 0) {

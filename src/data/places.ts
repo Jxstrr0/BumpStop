@@ -17,6 +17,7 @@
  * its own look, `HOME`. The pieces come from two Blender kits (`make-scenery.py`
  * and `make-raidside.py` in `scripts/blender/`).
  */
+import { CROWDS, type Crowd } from './crowd'
 import type { RaidId } from './raids'
 import { RAIDS } from './raids'
 import { SUMMER, WINTER, type LAND_COLOUR, type Scatter } from './scenery'
@@ -80,6 +81,8 @@ export interface PlaceSky {
 
 export interface Place {
   id: string
+  /** Shifts where its landmarks and crowds stand, so two places never have them at the same spots. */
+  seed: number
   winter: boolean
   /** Land colours that differ from `LAND_COLOUR`. */
   colours: Partial<Record<keyof typeof LAND_COLOUR, number>>
@@ -97,6 +100,8 @@ export interface Place {
   poles: 'none' | 'some' | 'all'
   /** A stone bothy and a cairn now and then, as on the test track. */
   bothies: boolean
+  /** Who comes to watch (`src/data/crowd.ts`), or null for nobody. */
+  crowd: Crowd | null
   /** Null keeps the test track's sky. */
   sky: PlaceSky | null
 }
@@ -140,7 +145,7 @@ const FLAT: Shape = { hills: 1, roll: 1, lakes: 1, ponds: false, bank: null }
 
 export type CountryId = 'southIce' | 'farIce' | 'muskeg' | 'pineland' | 'drylands' | 'southWoods' | 'fall' | 'barrens'
 
-interface Country extends Omit<Place, 'id' | 'layers'> {
+interface Country extends Omit<Place, 'id' | 'seed' | 'layers'> {
   trees: readonly Scatter[]
   cover: readonly Scatter[]
 }
@@ -169,6 +174,7 @@ export const COUNTRIES: Readonly<Record<CountryId, Country>> = {
     lines: LAKE_LOOK,
     poles: 'some',
     bothies: false,
+    crowd: CROWDS.winter,
     sky: { haze: 0xf1dccd, zenith: 0x7b97c8, sun: { turn: 62, lift: 17, colour: 0xffd3a0, power: 3.3 }, sky: 1.75, bounce: 0xc4c6d8, ridges: [0x6a6f8e, 0x8186a6, 0x9c9fbd], ridgeHeight: 0.7 },
   },
 
@@ -189,6 +195,7 @@ export const COUNTRIES: Readonly<Record<CountryId, Country>> = {
     lines: [...LAKE_LOOK, { piece: 'SnowFence', out: 9.6, share: 0.3 }],
     poles: 'none',
     bothies: false,
+    crowd: CROWDS.farWinter,
     sky: { haze: 0xd3e3ef, zenith: 0x3f7fc4, sun: { turn: 50, lift: 27, colour: 0xf4f8ff, power: 3 }, sky: 1.5, bounce: 0xa3b8cf, ridges: [0x6d8aa6, 0x86a2bd, 0xa2b9ce], ridgeHeight: 0.6 },
   },
 
@@ -207,6 +214,7 @@ export const COUNTRIES: Readonly<Record<CountryId, Country>> = {
     lines: [],
     poles: 'some',
     bothies: false,
+    crowd: CROWDS.camping,
     sky: { haze: 0xdcebe6, zenith: 0x4f9ad8, sun: { turn: 51, lift: 50, colour: 0xfff6e2, power: 2.6 }, sky: 1.45, bounce: 0x7d8f58, ridges: [0x486a4c, 0x5e7f6e, 0x7c98a0], ridgeHeight: 0.6 },
   },
 
@@ -224,6 +232,7 @@ export const COUNTRIES: Readonly<Record<CountryId, Country>> = {
     lines: [],
     poles: 'some',
     bothies: false,
+    crowd: CROWDS.summer,
     sky: { haze: 0xe6e3d6, zenith: 0x68a0d6, sun: { turn: 51, lift: 46, colour: 0xfff0d6, power: 2.7 }, sky: 1.35, bounce: 0xa08c5c, ridges: [0x556048, 0x66766a, 0x7c8c92], ridgeHeight: 0.85 },
   },
 
@@ -246,6 +255,7 @@ export const COUNTRIES: Readonly<Record<CountryId, Country>> = {
     lines: [{ piece: 'Fence', out: 8.6, share: 0.85 }],
     poles: 'all',
     bothies: false,
+    crowd: CROWDS.supper,
     sky: { haze: 0xefdcb8, zenith: 0x84a9c8, sun: { turn: 51, lift: 56, colour: 0xffeccb, power: 3 }, sky: 1.3, bounce: 0xb8995c, ridges: [0xa3895c, 0xad9a78, 0xb5aa96], ridgeHeight: 0.38 },
   },
 
@@ -263,6 +273,7 @@ export const COUNTRIES: Readonly<Record<CountryId, Country>> = {
     lines: [{ piece: 'Wall', out: 8.2, share: 0.3 }, { piece: 'Fence', out: 8.6, share: 0.4 }],
     poles: 'some',
     bothies: false,
+    crowd: CROWDS.summer,
     sky: null,
   },
 
@@ -280,6 +291,7 @@ export const COUNTRIES: Readonly<Record<CountryId, Country>> = {
     lines: [],
     poles: 'some',
     bothies: false,
+    crowd: CROWDS.camping,
     sky: { haze: 0xecc3a4, zenith: 0x566fa6, sun: { turn: 64, lift: 15, colour: 0xffb877, power: 3.3 }, sky: 1.45, bounce: 0x8a6c62, ridges: [0x6b5668, 0x826f8a, 0x9d8ba6], ridgeHeight: 1 },
   },
 
@@ -297,6 +309,7 @@ export const COUNTRIES: Readonly<Record<CountryId, Country>> = {
     lines: [],
     poles: 'none',
     bothies: false,
+    crowd: CROWDS.farSummer,
     sky: { haze: 0xdde3e6, zenith: 0x5d8cc0, sun: { turn: 60, lift: 24, colour: 0xffe7c4, power: 2.8 }, sky: 1.35, bounce: 0x8c7a60, ridges: [0x6e6a68, 0x84868c, 0x9aa2ae], ridgeHeight: 0.55 },
   },
 }
@@ -341,7 +354,7 @@ export const SETTINGS: Readonly<Partial<Record<string, Setting>>> = {
   'stage.haulRoads': {
     forest: -0.12,
     shape: { bank: { kind: 'step', at: 30, high: 7, width: 9 } },
-    stands: [{ groups: [[['HaulTruck', 0, 0, 0.12]], [['GravelPile', 0, 0, 0, 1.4], ['Digger', 8, 0, 2.6]], [['Conveyor', 0, 1]], [['HaulTruck', 0, 0, Math.PI], ['GravelPile', 11, 2, 1, 1.2]]], every: 65, near: 13, far: 17, clear: 9 }],
+    stands: [{ groups: [[['HaulTruck', 0, 0, 0.12]], [['GravelPile', 0, 0, 0, 1.4], ['Digger', 8, 0, 2.6]], [['Conveyor', 0, 1]], [['HaulTruck', 0, 0, Math.PI], ['GravelPile', 11, 2, 1, 1.2]]], every: 65, near: 14, far: 18, clear: 9 }],
   },
   'stage.minesRoad': {
     forest: -0.18,
@@ -377,8 +390,8 @@ export const RAID_COUNTRY: Readonly<Record<RaidId, CountryId | readonly CountryI
 
 /** The test track's own look, and the one-day events' until they get theirs: Birchland's boreal forest, as it always was. */
 export const HOME: Place = {
-  id: 'home', winter: false, colours: {}, road: 0xffffff, frost: 0, shape: FLAT, forest: 0, layers: SUMMER, stands: [],
-  lines: [{ piece: 'Wall', out: 8.2, share: 0.4 }], poles: 'some', bothies: true, sky: null,
+  id: 'home', seed: 0, winter: false, colours: {}, road: 0xffffff, frost: 0, shape: FLAT, forest: 0, layers: SUMMER, stands: [],
+  lines: [{ piece: 'Wall', out: 8.2, share: 0.4 }], poles: 'some', bothies: true, crowd: null, sky: null,
 }
 /** The same under snow. */
 export const HOME_WINTER: Place = { ...HOME, id: 'homeWinter', winter: true, layers: WINTER }
@@ -395,6 +408,7 @@ export function placeOf(country: CountryId, tag: string): Place {
     place = {
       ...c,
       id,
+      seed: [...id].reduce((sum, ch, i) => sum + ch.charCodeAt(0) * (i + 1), 0) % 997,
       colours: { ...c.colours, ...s.colours },
       shape: { ...c.shape, ...s.shape },
       forest: c.forest + (s.forest ?? 0),

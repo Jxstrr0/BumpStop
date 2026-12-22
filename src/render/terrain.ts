@@ -25,7 +25,7 @@
 import * as THREE from 'three'
 import { WINTER_GROUND, type GroundId } from '../data/ground'
 import { HOME, HOME_WINTER, type Place } from '../data/places'
-import { LAKE_ICE, LAND, LAND_COLOUR } from '../data/scenery'
+import { LAKE_ICE, LAND, LAND_COLOUR, TRACKS } from '../data/scenery'
 import { heightAt, type Profile } from '../sim/ground'
 
 /** One piece of the loop, placed along the run: its road starts `offset` metres into the run. */
@@ -104,7 +104,7 @@ export function placePieces(road: readonly Profile[], wheelbase: number, piece: 
 }
 
 /** The piece that covers run-distance `s` best (furthest from its ends), or null. */
-function pieceAt(pieces: readonly PlacedPiece[], s: number): PlacedPiece | null {
+export function pieceAt(pieces: readonly PlacedPiece[], s: number): PlacedPiece | null {
   let best: PlacedPiece | null = null
   let room = 0
   for (const p of pieces) {
@@ -452,6 +452,10 @@ export function buildGround(land: Land, o: StripOptions): Ground {
   const nr = along.length
   const spos = new Float32Array(nr * nl * 3)
   const scol = new Float32Array(nr * nl * 3)
+  // The tire tracks' picture: whole pictures per lap, so a lap's end meets its start.
+  const suv = new Float32Array(nr * nl * 2)
+  const tile = land.lap > 0 ? land.lap / Math.max(1, Math.round(land.lap / TRACKS.length)) : TRACKS.length
+  const tileFrom = Math.floor(from / tile) * tile
   const paint = paintOf(land.place)
   const winter = land.place.winter
   const verge = winter ? paint.land.snow : paint.land.grass
@@ -468,6 +472,9 @@ export function buildGround(land: Land, o: StripOptions): Ground {
       spos[i] = s - o.origin
       spos[i + 1] = profile[k]!
       spos[i + 2] = z
+      // Bare rock takes no tracks: those rows read the picture's plain edge.
+      suv[(r * nl + k) * 2] = ground === 'rocks' ? 2 : 0.5 + z / (land.halfTrack * 2 * TRACKS.half)
+      suv[(r * nl + k) * 2 + 1] = (s - tileFrom) / tile
       let shade = (0.9 + n * 0.16) * dim
       if (kind === 'seam') {
         // The same colour the land has here, so the join doesn't show.
@@ -497,6 +504,7 @@ export function buildGround(land: Land, o: StripOptions): Ground {
   const strip = new THREE.BufferGeometry()
   strip.setAttribute('position', new THREE.BufferAttribute(spos, 3))
   strip.setAttribute('color', new THREE.BufferAttribute(scol, 3))
+  strip.setAttribute('uv', new THREE.BufferAttribute(suv, 2))
   strip.setIndex(sindex)
   strip.computeVertexNormals()
 

@@ -71,6 +71,7 @@ import { loadKit, plant, Props, Wires, type Kit } from './scenery'
 import { Sky, SKY_RADIUS } from './sky'
 import { buildGround, homePlace, placePieces, wholeRows, type Ground } from './terrain'
 import { frameTime, onTierChange, tierSettings } from './tiers'
+import { trackTexture } from './tracks'
 import { TruckModel, type FittedParts, type Stance, type TruckPose } from './truckModel'
 
 export interface BreakFocus {
@@ -293,7 +294,10 @@ export function createTrackView(canvas: HTMLCanvasElement): TrackView {
 
   // Outdoors: the road strip and the land (rebuilt per clip), a lake's water, the scenery and the sky.
   const outdoors = new THREE.Group()
-  const roadMat = new THREE.MeshStandardMaterial({ vertexColors: true, roughness: 1, metalness: 0, flatShading: false })
+  // The tracks are seen along the road, nearly edge on: without this they blur to grey a few metres off.
+  const tracks = trackTexture()
+  tracks.anisotropy = Math.min(4, renderer.capabilities.getMaxAnisotropy())
+  const roadMat = new THREE.MeshStandardMaterial({ vertexColors: true, map: tracks, roughness: 1, metalness: 0, flatShading: false })
   const strip = new THREE.Mesh(new THREE.BufferGeometry(), roadMat)
   strip.receiveShadow = true
   // The land is drawn in flat facets, like the trees and rocks standing on it.
@@ -950,6 +954,7 @@ export function createTrackView(canvas: HTMLCanvasElement): TrackView {
     const tx = applyPose(poseAt(clipTime))
     placeGhost(clipTime)
     placeRival(clipTime, 0)
+    if (run?.road) props?.watch(tx, null)
     photoTarget(tx, camTarget)
     // The same clear space as the swing camera: it comes in rather than go into the trees.
     orbit(photo.turn, photo.lift, photoDistance * photo.zoom, camTarget, camPos)
@@ -995,6 +1000,7 @@ export function createTrackView(canvas: HTMLCanvasElement): TrackView {
     unwrapPuffs(tx)
     placeGhost(clipTime)
     placeRival(clipTime, ended ? 0 : dt)
+    if (run?.road) props?.watch(tx, reduced.matches ? null : clipTime)
     if (opts.marks && clipTime > before) passMarks(clip[0]!.t + before, clip[0]!.t + clipTime)
     if (!ended) {
       emitDust(p, dt)
@@ -1381,6 +1387,7 @@ export function createTrackView(canvas: HTMLCanvasElement): TrackView {
       strip.geometry.dispose()
       hills.geometry.dispose()
       roadMat.dispose()
+      tracks.dispose()
       landMat.dispose()
       water.geometry.dispose()
       waterMat.dispose()

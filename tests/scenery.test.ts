@@ -7,6 +7,7 @@ import { readFileSync, statSync } from 'node:fs'
 import { gunzipSync } from 'node:zlib'
 import { describe, expect, it } from 'vitest'
 import { TIERS } from '../src/data/graphics'
+import { CROWD, CROWDS, type Crowd } from '../src/data/crowd'
 import { COUNTRIES, HOME, SETTINGS, placeOf, raidPlace, type CountryId, type Place } from '../src/data/places'
 import { RAIDS, type RaidId } from '../src/data/raids'
 import { LAND, RIDGES, SUMMER, WINTER } from '../src/data/scenery'
@@ -205,7 +206,10 @@ describe('where the raids go', () => {
 
   it('has every piece the places ask for, in one kit or the other', () => {
     const places = Object.keys(COUNTRIES).flatMap((c) => ['', ...Object.keys(SETTINGS)].map((tag) => placeOf(c as CountryId, tag)))
-    const wanted = new Set(['IceMarker'])
+    const wanted = new Set(['IceMarker', 'Tape', 'Camera'])
+    for (const crowd of Object.values(CROWDS) as Crowd[]) {
+      for (const piece of [...crowd.people, crowd.marshal, ...crowd.camps.flatMap((camp) => camp.map(([p]) => p))]) wanted.add(piece)
+    }
     for (const place of places) {
       for (const layer of place.layers) for (const [piece] of layer.pieces) wanted.add(piece)
       for (const stand of place.stands) for (const group of stand.groups) for (const [piece] of group) wanted.add(piece)
@@ -236,6 +240,20 @@ describe('where the raids go', () => {
         if (p.z < 0 && p.z > -14) expect(LOW.has(p.piece), `${raid} ${stage}: ${p.piece} at z ${p.z.toFixed(1)}`).toBe(true)
       }
     }
+  })
+
+  it('brings people out to watch, well back behind the tape', () => {
+    for (const { raid, stage, place } of STAGES) {
+      const { puts } = planted(place.winter ? ['snow', 'iceHeaves', 'snow'] : ['graded', 'whoops', 'rocks'], 380, 800, {}, false, place)
+      const people = puts.filter((p) => /^(Fan_|Marshal|Camera)/.test(p.piece))
+      expect(people.length, `${raid} ${stage}`).toBeGreaterThan(3)
+      for (const p of people) {
+        expect(p.z, `${raid} ${stage}: ${p.piece}`).toBeGreaterThan(CROWD.tape)
+        expect(p.piece.includes('Snow') || p.piece === 'Camera', p.piece).toBe(place.winter || p.piece === 'Camera')
+      }
+    }
+    // The test track is private.
+    expect(planted(['graded', 'whoops'], 300, 700).puts.some((p) => /^(Fan_|Marshal|Tape)/.test(p.piece))).toBe(false)
   })
 
   it('has no walls, trees or rocks standing on the lake ice', () => {
