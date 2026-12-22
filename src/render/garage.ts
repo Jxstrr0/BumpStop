@@ -15,6 +15,7 @@
  * It only draws while it's on screen, to save the battery.
  */
 import * as THREE from 'three'
+import { firstBody } from '../data/bodies'
 import type { ClassId } from '../data/classes'
 import type { TruckLook } from '../data/graphics'
 import type { TruckPaint } from '../data/livery'
@@ -28,7 +29,7 @@ import { REST_POSE, TruckModel, type FittedParts, type Stance } from './truckMod
 export interface Garage {
   /** Show this class's truck at this stance, with these parts bolted on. Resolves once the model is in. */
   show(cls: ClassId, stance: Stance, parts: FittedParts): Promise<void>
-  /** The truck's livery (`src/sim/livery.ts`), kept for the next truck too; null is the factory paint. */
+  /** The truck's livery (`src/sim/livery.ts`), kept for the next truck too; null is the factory paint. Its body goes on at the next `show`. */
   setPaint(p: TruckPaint | null): void
   /**
    * The truck from the front three-quarter, drawn at `width` × `height`
@@ -221,8 +222,9 @@ export function createGarage(canvas: HTMLCanvasElement): Garage {
   return {
     async show(cls, stance, parts) {
       const ticket = ++wanted
-      if (truck?.cls !== cls) {
-        const next = await TruckModel.load(cls)
+      const body = paint?.bodyYear ?? firstBody(cls)
+      if (truck?.cls !== cls || truck.year !== body) {
+        const next = await TruckModel.load(cls, body)
         // A newer request came in while this one loaded.
         if (ticket !== wanted) return
         truck?.dispose()

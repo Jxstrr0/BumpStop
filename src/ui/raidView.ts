@@ -32,8 +32,8 @@ export const BREAK_RATE = 0.35
 
 export interface RaidView {
   element: HTMLElement
-  /** Get ready for a leg's clips (loads the truck and lays their road) in the country the stage crosses. */
-  setLeg(truck: BuiltTruck, clips: readonly Clip[], place: Place): Promise<void>
+  /** Get ready for a leg's clips (loads the truck and the bodies of the rivals met in them, and lays their road) in the country the stage crosses. */
+  setLeg(truck: BuiltTruck, clips: readonly Clip[], place: Place, rivalBodies: readonly number[]): Promise<void>
   /**
    * Play clip `i` of the leg: true speed, or slow motion closing in on a
    * break; `weather` sets the sky if it had turned there, and `grime` is how
@@ -108,7 +108,7 @@ export function raidView(onFail: () => void = () => {}): RaidView {
 
   return {
     element: box,
-    async setLeg(truck, legClips, place) {
+    async setLeg(truck, legClips, place, rivalBodies) {
       ready = false
       clips = legClips
       // Each clip is its own piece of road: number its poses to match.
@@ -120,7 +120,7 @@ export function raidView(onFail: () => void = () => {}): RaidView {
       const ride = truck.ride
       lamps = nightLamps(truck)
       try {
-        await v.setRun({ cls: truck.build.cls, stance: stanceOf(truck), parts: truck.build.parts, road: legClips.map((c) => c.road), wheelbase: ride.cgToFront + ride.cgToRear, paint: benchPaint(truck.build.cls), place, rivals: true })
+        await v.setRun({ cls: truck.build.cls, stance: stanceOf(truck), parts: truck.build.parts, road: legClips.map((c) => c.road), wheelbase: ride.cgToFront + ride.cgToRear, paint: benchPaint(truck.build.cls), place, rivals: rivalBodies })
         ready = true
       } catch (err) {
         fail(err)

@@ -20,6 +20,7 @@
 import { readFileSync, statSync } from 'node:fs'
 import { gunzipSync } from 'node:zlib'
 import { describe, expect, it } from 'vitest'
+import { BODY_YEARS } from '../src/data/bodies'
 import { CLASSES } from '../src/data/classes'
 import { PARTS, SLOTS, type SlotId } from '../src/data/parts'
 import { ALWAYS_FITTED } from '../src/data/graphics'
@@ -226,5 +227,27 @@ describe.each(CLASSES.map((c) => c.id))('the %s lite model', (cls) => {
     expect(lite.filter((n) => !inFull.has(n)), 'in the lite model only').toEqual([])
     // The same count of each name too (a set alone would miss a doubled node).
     expect(lite).toEqual(full)
+  })
+})
+
+/**
+ * The newer bodies (src/data/bodies.ts): each file holds only nodes that take
+ * the place of the truck's own of the same name, so a misspelt one would
+ * leave the old part showing under the new body.
+ */
+const NEWER_BODIES = CLASSES.flatMap((c) => BODY_YEARS[c.id].slice(1).flatMap((year) => (['', '-lite'] as const).map((build) => ({ cls: c.id, year, build }))))
+
+describe.each(NEWER_BODIES)('the $year $cls body$build', ({ cls, year, build }) => {
+  const path = `public/models/body-${cls}-${year}${build}.glb.gz`
+  const names = gltfJson(path).nodes.map((n) => n.name ?? '')
+
+  it('only swaps nodes the truck has, the shell among them', () => {
+    const truck = new Set(gltfJson(modelPath(cls, build ? 'lite' : 'full')).nodes.map((n) => n.name ?? ''))
+    expect(names).toContain('BodyShell')
+    expect(names.filter((n) => !truck.has(n))).toEqual([])
+  })
+
+  it('is a small download', () => {
+    expect(statSync(path).size / 1024).toBeLessThanOrEqual(build ? 120 : 180)
   })
 })
