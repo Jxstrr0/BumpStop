@@ -34,7 +34,7 @@ Each copied file says where it came from in its first line
 
 | File | Source |
 | --- | --- |
-| `public/models/truck-*.glb` | Made for Bump Stop by `scripts/blender/make-trucks.py` (no outside assets) |
+| `public/models/truck-*.glb.gz`, `public/models/body-*.glb.gz` | Made for Bump Stop by `scripts/blender/make-trucks.py` (no outside assets) |
 | `public/models/scenery.glb.gz`, `public/models/raidside.glb.gz` | Made for Bump Stop by `scripts/blender/make-scenery.py` and `make-raidside.py` (no outside assets) |
 | `public/icon.svg`, `icon-180.png`, `icon-192.png`, `icon-512.png`, `icon-maskable-512.png` | Made for Bump Stop (the PNGs are drawn from `icon.svg`) |
 

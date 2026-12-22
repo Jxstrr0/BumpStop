@@ -64,7 +64,7 @@ self.addEventListener('fetch', (event) => {
 
   // The full-detail truck models aren't in the install list (a phone on the
   // Lite tier never needs them): keep each one the first time it's loaded.
-  const keep = /\/models\/truck-[a-z0-9]+\.glb\.gz$/.test(new URL(req.url).pathname)
+  const keep = /\/models\/(truck|body)-[a-z0-9]+(-\d+)?\.glb\.gz$/.test(new URL(req.url).pathname)
   event.respondWith(
     caches.open(CACHE).then((cache) =>
       cache.match(req, MATCH).then(

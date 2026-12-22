@@ -2206,7 +2206,35 @@ def solid_axle(b, key):
     b.add(onaxle, axle_obj)
 
 
-def build_truck(cls, t, materials, lite=False):
+# The bodies each class has had, oldest first, by the year each arrived (keep
+# in step with BODY_YEARS in src/data/bodies.ts). The first is in the truck's
+# own file, with the frame, wheels and every bolt-on. Each newer one is a
+# small file of its own, `body-<class>-<year>.glb.gz`, holding just the nodes
+# it changes (BODY_NODES): the game takes the first body's nodes of those
+# names off the truck and hangs these in their place.
+def bodies():
+    return {
+        'light4x4': {1985: pickup, 1997: pickup_1997, 2011: pickup_2011},
+        'heavy': {1985: cabover, 1999: cabover_1999, 2013: cabover_2013},
+        'sxs': {2005: buggy, 2015: buggy_2015},
+    }
+
+
+# What a body brings: the shell itself, and the bolt-ons whose place or shape
+# follows it. (The lamps every truck carries are the halogen ones; the rest
+# are never shown, so they stay out of these files.)
+BODY_NODES = {
+    'light4x4': ('BodyShell', 'Fit_lightBar_halogenBar', 'Fit_spots_halogenSpots', 'Fit_engine_petrolV8', 'Fit_engine_dieselFour',
+                 'Fit_engine_turboDiesel'),
+    'heavy': ('BodyShell', 'Fit_lightBar_halogenBar', 'Fit_spots_halogenSpots', 'Fit_engine_'),
+    'sxs': ('BodyShell', 'Fit_lightBar_halogenBar', 'Fit_spots_halogenSpots', 'Fit_frame_gussetedTube', 'Fit_frame_chromolyTube'),
+}
+
+
+def build_truck(cls, t, materials, lite=False, year=None):
+    """Build a class's truck and write its file; with `year`, one of its newer
+    bodies instead (the whole truck is built all the same, so the body is
+    shaded as it sits on it, but only the body's own nodes are kept)."""
     for obj in list(bpy.data.objects):
         bpy.data.objects.remove(obj, do_unlink=True)
     for mesh in list(bpy.data.meshes):
@@ -2315,7 +2343,8 @@ def build_truck(cls, t, materials, lite=False):
             solid_axle(b, key)
 
     # The class's own body, frame and bolt-ons.
-    {'light4x4': pickup, 'heavy': cabover, 'sxs': buggy}[cls](b)
+    looks = bodies()[cls]
+    looks[year or min(looks)](b)
 
     for (key, kd), part in b.rig_parts.items():
         b.add(part, b.rig(key, kd))
@@ -2331,10 +2360,15 @@ def build_truck(cls, t, materials, lite=False):
     shell = b.shell.finish(materials)
     place(shell, b.body, (0, 0, 0))
 
-    bake_shade(cls, s)
+    mine = [o for o in bpy.data.objects if o.type == 'MESH' and (year is None or o.name.startswith(BODY_NODES[cls]))]
+    bake_shade(cls, s, mine)
 
-    path = os.path.join(OUT_DIR, f'truck-{cls}{"-lite" if lite else ""}.glb')
-    bpy.ops.object.select_all(action='SELECT')
+    name = f'truck-{cls}' if year is None else f'body-{cls}-{year}'
+    path = os.path.join(OUT_DIR, f'{name}{"-lite" if lite else ""}.glb')
+    bpy.ops.object.select_all(action='DESELECT')
+    for o in bpy.data.objects:
+        o.hide_set(False)
+        o.select_set(year is None or o in mine)
     bpy.ops.export_scene.gltf(
         filepath=path,
         export_format='GLB',
@@ -2395,8 +2429,10 @@ SHADED_ALONE = ('Wheel_', 'ShockBody_', 'ShockShaft_', 'Spring_')
 UNPOSED = ('ShockBody_', 'ShockShaft_', 'Spring_')
 
 
-def bake_shade(cls, s):
-    """Paint soft shadows into every mesh's colours (see the note above)."""
+def bake_shade(cls, s, wanted):
+    """Paint soft shadows into the `wanted` meshes' colours (see the note above)."""
+    if os.environ.get('NO_SHADE'):
+        return  # a quick look at a shape while drawing it
     scene = bpy.context.scene
     scene.render.engine = 'CYCLES'
     scene.cycles.device = 'CPU'
@@ -2441,7 +2477,7 @@ def bake_shade(cls, s):
         return out
 
     done = set()
-    for o in objects:
+    for o in wanted:
         mesh = o.data
         if mesh.name in done or len(mesh.loops) == 0:
             continue
@@ -3058,49 +3094,9 @@ def pickup(b):
     body.sweep([(xf - 0.1, half - 0.07, belt + 0.03), (xf - 0.2, half - 0.07, belt + 0.5), (xf - 0.42, half - 0.07, top + 0.62)],
                0.005, 'Shadow', sides=4, curve=2 if HD else 0)
 
-    # --- The bed -----------------------------------------------------------
     rail = belt + 0.03
     bf = xb - 0.035
-
-    def bed_slice():
-        return lower(rail) + [(half - 0.05, rail + 0.01), (half - 0.11, rail + 0.012), (0.5, rail + 0.012),
-                              (0.25, rail + 0.012), (0, rail + 0.012)]
-
-    bxs = [bf, xr + 0.5, xr]
-    bed = Part('Bed')
-    bfaces = bed.loft([(x, bed_slice()) for x in bxs], 'Paint')
-    for (i, j, sd), f in bfaces.items():
-        if j == 5:
-            bed._paint([f], 'Magenta')
-        elif j in (0, 1, 2):
-            bed._paint([f], 'Graphite')
-    bed.round_edges(0.022)
-    hollow = Part('BedCut')
-    hollow.box(((bf + xr) / 2, 0, sill + 0.06 + 0.5), (bf - xr - 0.13, w - 0.19, 1.0), 'Paint')
-    bed.cut(hollow)
-    arch_cut(bed, -t['cg_rear'], r, arch_r, half)
-    body.join(bed)
-    # Ribs pressed into the bed floor, rail caps with stake pockets, tie-down hooks.
-    for k in range(seg(7, 0)):
-        y = -0.6 + 1.2 * k / 6
-        body.box(((bf + xr) / 2, y, sill + 0.066), (bf - xr - 0.2, 0.07, 0.014), 'Paint', bevel=0.006)
-    for sd in (-1, 1):
-        body.box(((bf + xr) / 2, sd * (half - 0.05), rail + 0.018), (bf - xr - 0.02, 0.11, 0.022), 'Trim', bevel=0.008)
-        for k in range(3):
-            body.box((bf - 0.25 - k * 0.62, sd * (half - 0.05), rail + 0.03), (0.07, 0.045, 0.008), 'Shadow')
-    body.box((bf - 0.045, 0, rail + 0.018), (0.1, w - 0.2, 0.022), 'Trim', bevel=0.008)
-    # The tailgate: a pressed panel, its handle, hinges, and the tail lamps beside it.
-    gate_z = (sill + 0.06 + rail) / 2
-    body.box((xr - 0.004, 0, gate_z), (0.02, w - 0.36, rail - sill - 0.12), 'Paint', bevel=0.008)
-    body.box((xr - 0.012, 0, gate_z - 0.02), (0.014, w - 0.6, rail - sill - 0.3), 'Paint', bevel=0.006)
-    body.box((xr - 0.02, 0, rail - 0.1), (0.02, 0.2, 0.045), 'Shadow', bevel=0.006)
-    for sd in (-1, 1):
-        body.box((xr - 0.008, sd * (half - 0.085), gate_z + 0.02), (0.03, 0.1, 0.3), 'TailLamp', bevel=0.012)
-        body.box((xr - 0.008, sd * (half - 0.085), gate_z - 0.17), (0.03, 0.1, 0.06), 'Amber', bevel=0.012)
-        body.box((xr - 0.004, sd * (half - 0.085), gate_z - 0.03), (0.02, 0.13, 0.44), 'Shadow', bevel=0.008)
-    # The rear bumper, with a step pad.
-    body.box((xr - 0.09, 0, bz - 0.02), (0.16, w - 0.06, 0.13), 'Trim', bevel=0.025)
-    body.box((xr - 0.09, 0, bz + 0.048), (0.12, 0.7, 0.008), 'Shadow')
+    pickup_bed(b, lower, half, sill, rail, bf, xr, arch_r, bz)
 
     # The sport bar over the bed: one bent hoop and its stays, with two lamps facing back.
     bx = bf - 0.22
@@ -3126,6 +3122,410 @@ def pickup(b):
     pickup_driveline(b)
     pickup_frames(b, sill)
     pickup_bolt_ons(b, sill, w, xb, xf, top, xr, skirt, nose)
+
+
+# --- The light 4x4's newer bodies --------------------------------------------------
+# A class's look moves with the years (`bodies`): each newer body goes on
+# the same frame, wheels and suspension, so it keeps the first one's floor,
+# width, arches and nose, and every bolt-on still fits where it did. The
+# boards, the title panel and the stripe stay put too, so a livery's stickers
+# land on all of them (`DECAL_PLACES` in src/data/livery.ts).
+
+def square_arch(p, x, z, radius, a0, a1, side, top, y0, y1, mat, bevel=0.008):
+    """A flat-topped flare over a wheel, on both sides: three straight pieces
+    round a circle of `radius`, turning at `a1` degrees up from level, with
+    their feet at `a0`. `side` and `top` are how thick it is there."""
+    at = [(math.cos(math.radians(a)) * radius, z + math.sin(math.radians(a)) * radius) for a in (a0, a1, 180 - a1, 180 - a0)]
+    out = [(at[0][0] + side, at[0][1]), (at[1][0] + side, at[1][1] + top), (at[2][0] - side, at[2][1] + top), (at[3][0] - side, at[3][1])]
+    for sd in (-1, 1):
+        for i in range(3):
+            p.convex([(x + px, sd * y, pz) for px, pz in (at[i], at[i + 1], out[i], out[i + 1]) for y in (y0, y1)], mat, bevel=bevel)
+
+
+def led_lamp(p, x, y, z, wide, tall, face=1, mat='Lamp'):
+    """A slim modern lamp let into a dark surround, facing forwards (or back, `face` -1)."""
+    p.box((x, y, z), (0.02, wide + 0.025, tall + 0.025), 'Shadow', bevel=0.005)
+    p.box((x + face * 0.009, y, z), (0.012, wide, tall), mat, bevel=0.004)
+
+
+def pickup_shell(xs, slice_at, xb, stripe_from, doors, belt_seams=range(3, 8)):
+    """Skin a newer pickup's nose and cab: the loft, its stripe, door seams
+    and dark underside. Returns the part and a way to pick faces by place."""
+    skin = Part('Skin')
+    faces = skin.loft([(x, slice_at(x)) for x in xs], 'Paint')
+
+    def patch(x0, x1, rows, sides=(-1, 1)):
+        return [f for f in (faces.get((i, j, sd)) for i in range(len(xs) - 1)
+                            if xs[i] <= x0 + 1e-6 and xs[i + 1] >= x1 - 1e-6 for j in rows for sd in sides) if f]
+
+    skin._paint(patch(stripe_from, xb, [5]), 'Magenta')
+    for x in doors:
+        skin._paint(patch(x, x - 0.012, belt_seams), 'Shadow')
+    skin._paint(patch(xs[0], xb, [0, 1, 2]), 'Graphite')
+    return skin, patch
+
+
+def pickup_trimmings(b, half, belt, xf, sill, mirror='Trim', handle='Chrome', board_x=0.58):
+    """Mirrors, door handles, number boards, the filler and the aerial."""
+    body = b.shell
+    for sd in (-1, 1):
+        body.box((0.1, sd * (half + 0.018), belt - 0.11), (0.15, 0.024, 0.036), handle, bevel=0.012)
+        arm = [(xf - 0.34, sd * (half - 0.05), belt + 0.03), (xf - 0.3, sd * (half + 0.1), belt + 0.06)]
+        body.sweep(arm, 0.018, 'Graphite', sides=6)
+        body.convex([(xf - 0.3 + dx, sd * (half + 0.17 + dy), belt + 0.12 + dz * h) for dx, dy, h in
+                     ((0.0, -0.08, 0.075), (0.0, 0.08, 0.06), (0.09, -0.06, 0.05), (0.08, 0.05, 0.035)) for dz in (-1, 1)],
+                    mirror, bevel=0.02)
+        body.panel([(xf - 0.302, sd * (half + 0.105), belt + 0.06), (xf - 0.302, sd * (half + 0.235), belt + 0.07),
+                    (xf - 0.302, sd * (half + 0.235), belt + 0.17), (xf - 0.302, sd * (half + 0.105), belt + 0.18)],
+                   'Chrome', (xf, sd * (half + 0.17), belt + 0.13), lift=0.0, thick=0.003)
+        body.box((board_x, sd * (half + 0.024), sill + 0.335), (0.46, 0.012, 0.17), 'Board', bevel=0.004)
+    body.sweep([(xf - 0.2, half - 0.12, belt + 0.03), (xf - 0.36, half - 0.12, belt + 0.55), (xf - 0.62, half - 0.12, belt + 1.05)],
+               0.005, 'Shadow', sides=4, curve=2 if HD else 0)
+
+
+def pickup_1997(b):
+    """The light 4x4 from 1997: everything rounded off. A drooping, narrow
+    nose with wide clear lamps, body-coloured bumpers, a fast screen into a
+    domed cab with one long side window, and a low styling bar."""
+    t, body, r = b.t, b.shell, b.r
+    w, sill, skirt, belt = 1.84, 1.02, 0.87, 1.49
+    half = w / 2
+    xb, xf, top, xr, nose = -0.55, 1.32, 2.0, -2.4, 2.24
+    arch_r = sill - r - 0.006
+    stripe = (sill + 0.165, sill + 0.235)
+    roof_front = 0.42
+
+    def lower(edge):
+        return [(0, sill), (half - 0.15, sill), (half - 0.13, skirt), (half - 0.05, skirt), (half - 0.005, skirt + 0.06),
+                (half + 0.016, stripe[0]), (half + 0.018, stripe[1]), (half + 0.004, edge - 0.1), (half - 0.045, edge)]
+
+    def bonnet(x):
+        """The nose: it falls away and tucks in, like a bar of soap."""
+        u = (x - xf) / (nose + 0.1 - xf)
+        edge = belt - 0.2 * u ** 2.2
+        squeeze = 1 - 0.05 * u - 0.25 * max(0.0, (u - 0.5) / 0.5) ** 2
+        pts = lower(edge) + [(half - 0.12, edge + 0.035), (half - 0.22, edge + 0.056), (half * 0.55, edge + 0.075),
+                             (half * 0.42, edge + 0.092), (0, edge + 0.1)]
+        # The skirt lifts at the front, over the bumper.
+        lift = 0.1 * max(0.0, (u - 0.7) / 0.3)
+        return [(y * squeeze, max(z, skirt + lift) if z < sill - 0.01 else z) for y, z in pts]
+
+    cowl = lower(belt) + [(half - 0.09, belt + 0.03), (half - 0.09, belt + 0.03), (half - 0.16, belt + 0.05),
+                          (half * 0.5, belt + 0.085), (0, belt + 0.1)]
+
+    def cab(x):
+        """The cab: the roof is a shallow dome, highest over the seats."""
+        d = 0.055 * ((x - 0.0) / 0.55) ** 2
+        z = top - d
+        return lower(belt) + [(half - 0.08, belt + 0.03), (half - 0.19, z - 0.13), (half - 0.28, z - 0.035), (half * 0.45, z + 0.03),
+                              (0, z + 0.045)]
+
+    def slice_at(x):
+        if x > xf + 1e-6:
+            return bonnet(x)
+        if x > roof_front:
+            u = (xf - x) / (xf - roof_front)
+            # A touch of bow in the screen.
+            sec = mix_section(cowl, cab(roof_front), u)
+            bow = 0.045 * 4 * u * (1 - u)
+            return sec[:9] + [(y, z + bow) if k >= 1 else (y, z) for k, (y, z) in enumerate(sec[9:])]
+        return cab(x)
+
+    door_front, door_back = 1.0, -0.12
+    xs = [nose + 0.1, nose + 0.05, nose - 0.04, 2.0, 1.8, 1.6, 1.44, xf + 0.05, xf, 1.1, door_front, door_front - 0.012, 0.8, 0.6,
+          roof_front, 0.2, 0.04, door_back, door_back - 0.012, -0.4, xb]
+    skin, patch = pickup_shell(xs, slice_at, xb, nose - 0.24, (door_front, door_back))
+    skin._paint(patch(xf + 0.05, xf, range(9, 13)), 'Graphite')
+    skin.window(patch(xf, roof_front, [11, 12]), 0.035)
+    for sd in (-1, 1):
+        # One long side window; the pillar behind the door hides under the glass.
+        skin.window(patch(1.1, -0.4, [9], (sd,)), 0.035)
+    skin.round_edges(0.045)
+    arch_cut(skin, t['cg_front'], r, arch_r, half)
+    body.join(skin)
+    z0, z1 = belt + 0.1, top - 0.17
+    body.panel([(xb, 0.62, z0), (xb, -0.62, z0), (xb, -0.55, z1), (xb, 0.55, z1)], 'Rubber', (0.3, 0, 1.4), lift=0.0, thick=0.006)
+    body.panel([(xb, 0.59, z0 + 0.03), (xb, -0.59, z0 + 0.03), (xb, -0.52, z1 - 0.03), (xb, 0.52, z1 - 0.03)], 'Glass',
+               (0.3, 0, 1.4), lift=0.004, thick=0.006)
+    for y0, y1 in ((0.55, 0.06), (-0.08, -0.55)):
+        body.tube((xf - 0.06, y0, belt + 0.14), (xf - 0.14, y1, belt + 0.2), 0.008, 'Shadow', segments=5)
+
+    # The face: a slim oval grille, wide lamps that wrap the corners, a deep rounded bumper in the body colour.
+    fx = nose + 0.1
+    body.convex([(fx + dx, sd * y, 1.19 + sz * h) for dx, y, h in ((0.012, 0.36, 0.035), (0.012, 0.28, 0.062), (-0.06, 0.4, 0.07))
+                 for sd in (-1, 1) for sz in (-1, 1)], 'Shadow', bevel=0.01)
+    body.box((fx + 0.014, 0, 1.19), (0.012, 0.6, 0.02), 'Chrome', bevel=0.005)
+    for sd in (-1, 1):
+        lamp = [(fx + 0.006, 0.42, 0.05), (fx + 0.002, 0.645, 0.076), (fx - 0.1, 0.775, 0.075), (fx - 0.27, 0.875, 0.045)]
+        for (xa, ya, ha), (xc, yc, hc), mat in ((lamp[0], lamp[1], 'Lamp'), (lamp[1], lamp[2], 'Lamp'), (lamp[2], lamp[3], 'Amber')):
+            body.convex([(x + dx, sd * (y - dy), 1.2 + sz * h) for x, y, h in ((xa, ya, ha), (xc, yc, hc))
+                         for dx, dy in ((0.012, 0.0), (-0.05, 0.05)) for sz in (-1, 1)], mat, bevel=0.012)
+        body.convex([(x + dx, sd * (y - dy), 1.2 + sz * (h + 0.018)) for x, y, h in lamp[:3] for dx, dy in ((0.002, 0.0), (-0.06, 0.05))
+                     for sz in (-1, 1)], 'Shadow', bevel=0.008)
+    bz = 0.97
+    ring = [(0.17, 0.0), (0.165, 0.45), (0.12, 0.7), (0.02, 0.86), (-0.2, half + 0.02)]
+    for sd in (-1, 1):
+        for (xa, ya), (xc, yc) in zip(ring, ring[1:]):
+            body.convex([(nose + x - back, sd * y, bz + z) for x, y in ((xa, ya), (xc, yc))
+                         for back, z in ((0.0, 0.03), (0.02, 0.1), (0.12, 0.12), (0.03, -0.075), (0.12, -0.09))], 'Paint', bevel=0.012)
+        # Fog lamps and tow hooks let into it, over a dark lower lip.
+        headlamp(body, nose + 0.135, sd * 0.62, bz + 0.0, 0.05)
+        hook = [(nose + 0.14, sd * 0.4, bz - 0.05), (nose + 0.24, sd * 0.4, bz - 0.05), (nose + 0.26, sd * 0.4, bz - 0.02),
+                (nose + 0.24, sd * 0.4, bz + 0.01), (nose + 0.14, sd * 0.4, bz + 0.01)]
+        body.sweep(hook, 0.013, 'Magenta', sides=seg(8, 5), curve=2 if HD else 0)
+    body.box((nose + 0.168, 0, bz + 0.02), (0.012, 0.62, 0.075), 'Shadow', bevel=0.005)
+    # A slim polished nudge bar.
+    bar = [(2.18, -0.42, 0.74), (nose + 0.23, -0.44, 0.98), (nose + 0.23, -0.4, 1.3), (nose + 0.23, 0.4, 1.3),
+           (nose + 0.23, 0.44, 0.98), (2.18, 0.42, 0.74)]
+    body.sweep(bar, 0.03, 'Chrome', sides=seg(12, 6), bend=0.14)
+    spot_lamps(b, nose + 0.27, (-0.24, 0.24), 1.385, 0.066,
+               lambda p, y: p.box((nose + 0.235, y, 1.32), (0.03, 0.04, 0.06), 'Graphite'))
+
+    pickup_trimmings(b, half, belt, xf, sill, mirror='Paint', handle='Paint')
+    body.tube((-0.36, half + 0.008, sill + 0.34), (-0.36, half + 0.022, sill + 0.34), 0.062, 'Paint', segments=seg(18, 10))
+
+    # The bed, with soft edges and tall lamps wrapped round the corners.
+    rail = belt + 0.02
+    bf = xb - 0.035
+    pickup_bed(b, lower, half, sill, rail, bf, xr, arch_r, bz, soft=0.04, tail=False)
+    gate_z = (sill + 0.06 + rail) / 2
+    body.box((xr - 0.006, 0, gate_z), (0.03, w - 0.36, rail - sill - 0.1), 'Paint', bevel=0.014)
+    body.box((xr - 0.024, 0, rail - 0.09), (0.014, 0.24, 0.06), 'Shadow', bevel=0.006)
+    for sd in (-1, 1):
+        for z, h, mat in ((gate_z + 0.09, 0.2, 'TailLamp'), (gate_z - 0.06, 0.08, 'Amber'), (gate_z - 0.15, 0.08, 'Lamp')):
+            body.convex([(xr + dx, sd * (half + dy), z + sz * h / 2) for dx, dy in ((-0.03, -0.15), (-0.026, -0.05), (0.03, 0.03), (0.09, 0.03), (0.06, -0.1))
+                         for sz in (-1, 1)], mat, bevel=0.01)
+    for sd in (-1, 1):
+        body.convex([(xr + dx, sd * y, bz - 0.02 + sz * 0.075) for dx, y in ((-0.17, 0.0), (-0.16, 0.6), (-0.06, half), (0.08, half + 0.02), (0.02, 0.0))
+                     for sz in (-1, 1)], 'Paint', bevel=0.02)
+    body.box((xr - 0.1, 0, bz + 0.058), (0.12, 0.8, 0.008), 'Shadow')
+    # A low styling bar, swept back, with a lamp each side.
+    bx, feet = bf - 0.16, rail + 0.03
+    hoop = [(bx + 0.02, -half + 0.07, feet), (bx - 0.14, -0.7, top - 0.12), (bx - 0.16, -0.56, top - 0.04), (bx - 0.16, 0.56, top - 0.04),
+            (bx - 0.14, 0.7, top - 0.12), (bx + 0.02, half - 0.07, feet)]
+    body.sweep(hoop, 0.045, 'Trim', sides=seg(12, 6), bend=0.14)
+    for sd in (-1, 1):
+        body.tube((bx - 0.1, sd * 0.78, top - 0.3), (bx - 0.62, sd * (half - 0.07), feet), 0.03, 'Trim', segments=seg(10, 6))
+        headlamp(body, bx - 0.22, sd * 0.36, top + 0.03, 0.05, face=-1)
+    # Wide, soft flares with a lip.
+    for x in (t['cg_front'], -t['cg_rear']):
+        arch_flare(body, x, r, arch_r + 0.012, half - 0.1, half + 0.07, skirt + 0.01, 0.075, 'Trim')
+        arch_flare(body, x, r, arch_r, half - 0.1, half + 0.076, skirt + 0.01, 0.018, 'Trim')
+    for sd in (-1, 1):
+        body.box((-t['cg_rear'] - 0.6, sd * (t['track'] / 2), 0.66), (0.018, 0.34, 0.44), 'Rubber', bevel=0.004)
+    light_bars(b, 0.36, top + 0.12, 1.3, 5, 1.0, 0.56, 0.16, 0.012)
+
+    pickup_driveline(b)
+    pickup_frames(b, sill)
+    pickup_bolt_ons(b, sill, w, xb, xf, top, xr, skirt, nose, scoop=(0.12, 0.055), vents=(0.066, 0.14))
+
+
+def pickup_2011(b):
+    """The light 4x4 from 2011: tall, square-jawed and creased. A high flat
+    bonnet, a deep framed grille with slim LED lamps, a rising belt line,
+    dark cladding, square arches, and panels that run from the roof down to
+    the bed like a desert racer's."""
+    t, body, r = b.t, b.shell, b.r
+    w, sill, skirt, belt = 1.84, 1.02, 0.87, 1.53
+    half = w / 2
+    xb, xf, top, xr, nose = -0.55, 1.12, 2.05, -2.4, 2.24
+    arch_r = sill - r - 0.006
+    stripe = (sill + 0.165, sill + 0.235)
+    roof_front = 0.5
+
+    def lower(edge):
+        """Flat sides under a hard shoulder crease."""
+        return [(0, sill), (half - 0.15, sill), (half - 0.13, skirt), (half - 0.01, skirt), (half + 0.012, sill + 0.03),
+                (half - 0.002, stripe[0]), (half + 0.004, stripe[1]), (half + 0.022, edge - 0.055), (half - 0.03, edge)]
+
+    def line(x):
+        """The belt line climbs towards the back."""
+        return belt - 0.02 + 0.06 * max(0.0, min(1.0, (xf - x) / (xf - xb)))
+
+    def bonnet(x):
+        u = (x - xf) / (nose + 0.08 - xf)
+        edge = belt - 0.02 - 0.05 * u - 0.05 * max(0.0, (u - 0.86) / 0.14)
+        squeeze = 1 - 0.02 * u - 0.1 * max(0.0, (u - 0.84) / 0.16)  # the corners cut back
+        # A power dome: a raised middle with a hard edge.
+        pts = lower(edge) + [(half - 0.12, edge + 0.006), (half * 0.62, edge + 0.012), (half * 0.52, edge + 0.055),
+                             (half * 0.3, edge + 0.062), (0, edge + 0.064)]
+        return [(y * squeeze, z) for y, z in pts]
+
+    def cowl():
+        e = line(xf)
+        return lower(e) + [(half - 0.06, e + 0.03), (half - 0.06, e + 0.03), (half - 0.14, e + 0.035), (half * 0.5, e + 0.055), (0, e + 0.06)]
+
+    def cab(x):
+        e = line(x)
+        z = top - 0.05 * max(0.0, (roof_front - 0.35 - x) / (roof_front - 0.35 - xb))
+        return lower(e) + [(half - 0.055, e + 0.03), (half - 0.17, z - 0.09), (half - 0.22, z - 0.008), (half * 0.5, z + 0.008), (0, z + 0.01)]
+
+    def slice_at(x):
+        if x > xf + 1e-6:
+            return bonnet(x)
+        if x > roof_front:
+            return mix_section(cowl(), cab(roof_front), (xf - x) / (xf - roof_front))
+        return cab(x)
+
+    door_front, door_back = xf - 0.06, -0.015
+    xs = [nose + 0.08, nose - 0.07, 1.9, 1.7, 1.56, xf + 0.05, xf, door_front, door_front - 0.012, roof_front, 0.15, 0.05, door_back,
+          door_back - 0.012, -0.09, -0.42, xb]
+    skin, patch = pickup_shell(xs, slice_at, xb, nose - 0.3, (door_front, door_back))
+    skin._paint(patch(nose + 0.08, xb, [3]), 'Trim')            # cladding along the sills
+    skin._paint(patch(1.7, 1.56, [9, 10]), 'Shadow')             # vents beside the dome
+    skin._paint(patch(xf + 0.05, xf, range(9, 13)), 'Graphite')
+    skin.window(patch(xf, roof_front, [11, 12]), 0.035)
+    for sd in (-1, 1):
+        skin.window(patch(xf, 0.05, [9], (sd,)), 0.03)
+        skin.window(patch(-0.09, -0.42, [9], (sd,)), 0.025)
+    skin.round_edges(0.016)
+    arch_cut(skin, t['cg_front'], r, arch_r, half)
+    body.join(skin)
+    e = line(xb)
+    body.panel([(xb, 0.6, e + 0.08), (xb, -0.6, e + 0.08), (xb, -0.54, top - 0.15), (xb, 0.54, top - 0.15)], 'Rubber', (0.3, 0, 1.4),
+               lift=0.0, thick=0.006)
+    body.panel([(xb, 0.57, e + 0.11), (xb, -0.57, e + 0.11), (xb, -0.51, top - 0.18), (xb, 0.51, top - 0.18)], 'Glass', (0.3, 0, 1.4),
+               lift=0.004, thick=0.006)
+    for y0, y1 in ((0.5, 0.05), (-0.12, -0.57)):
+        body.tube((xf - 0.04, y0, belt + 0.09), (xf - 0.1, y1, belt + 0.15), 0.008, 'Shadow', segments=5)
+
+    # The face: a deep dark grille in a heavy frame, and slim LED lamps that run back into the wings.
+    fx = nose + 0.08
+    gz = 1.24
+    body.convex([(fx + dx, sd * y, gz + z) for dx, y, z in ((0.03, 0.56, 0.02), (0.03, 0.46, 0.17), (0.03, 0.42, -0.15), (-0.03, 0.6, 0.02),
+                                                           (-0.03, 0.5, 0.19), (-0.03, 0.46, -0.17)) for sd in (-1, 1)], 'Trim', bevel=0.012)
+    body.convex([(fx + 0.036, sd * y, gz + z) for y, z in ((0.5, 0.015), (0.415, 0.13), (0.38, -0.115)) for sd in (-1, 1)] +
+                [(fx + 0.02, sd * y, gz + z) for y, z in ((0.5, 0.015), (0.415, 0.13), (0.38, -0.115)) for sd in (-1, 1)], 'Shadow')
+    for k in range(3):
+        zz = gz - 0.07 + k * 0.075
+        body.box((fx + 0.038, 0, zz), (0.012, (0.8, 0.94, 0.86)[k], 0.018), 'Graphite', bevel=0.004)
+    body.box((fx + 0.044, 0, gz + 0.005), (0.012, 0.92, 0.014), 'Magenta', bevel=0.004)
+    for sd in (-1, 1):
+        run = [(fx + 0.01, 0.6, 0.0), (fx + 0.004, 0.8, 0.02), (fx - 0.15, half + 0.002, 0.04), (fx - 0.32, half + 0.016, 0.07)]
+        for (xa, ya, za), (xc, yc, zc) in zip(run, run[1:]):
+            body.convex([(x + dx, sd * (y - dy), gz + 0.055 + z + sz * 0.058) for x, y, z in ((xa, ya, za), (xc, yc, zc))
+                         for dx, dy in ((0.006, 0.0), (-0.05, 0.06)) for sz in (-1, 1)], 'Shadow', bevel=0.008)
+            body.convex([(x + dx, sd * (y - dy), gz + 0.09 + z + sz * 0.012) for x, y, z in ((xa, ya, za), (xc, yc, zc))
+                         for dx, dy in ((0.014, -0.008), (-0.03, 0.05)) for sz in (-1, 1)], 'Lamp')
+        for k in range(2):
+            y = 0.66 + k * 0.1
+            body.box((fx + 0.012 - k * 0.012, sd * y, gz + 0.035), (0.02, 0.06, 0.045), 'Lamp', bevel=0.006)
+        body.box((fx - 0.31, sd * (half + 0.018), gz + 0.1), (0.05, 0.012, 0.05), 'Amber', bevel=0.004)
+    # The bumper: a faceted steel one with a bright skid plate and recovery points.
+    bz = 0.97
+    body.convex([(nose + x, sd * y, bz + z) for x, y, z in ((0.19, 0.5, 0.05), (0.16, 0.5, 0.1), (0.13, 0.5, -0.09), (0.02, 0.6, 0.11), (0.02, 0.5, -0.1))
+                 for sd in (-1, 1)], 'Trim', bevel=0.014)
+    for sd in (-1, 1):
+        body.convex([(nose + x, sd * y, bz + z) for x, y, z in ((0.19, 0.48, 0.05), (0.16, 0.48, 0.1), (0.13, 0.48, -0.09), (0.02, 0.48, 0.11),
+                                                              (0.02, 0.48, -0.1), (0.05, half, 0.09), (0.04, half + 0.02, 0.0), (-0.1, half + 0.02, 0.1),
+                                                              (-0.1, half + 0.02, 0.01))], 'Trim', bevel=0.014)
+        body.box((nose + 0.15, sd * 0.62, bz + 0.03), (0.05, 0.13, 0.05), 'Shadow', bevel=0.008)
+        body.box((nose + 0.172, sd * 0.62, bz + 0.03), (0.012, 0.1, 0.022), 'Lamp', bevel=0.004)
+        body.convex([(nose + x, sd * 0.4 + dy, bz + z) for x, z in ((0.12, -0.05), (0.26, -0.03), (0.26, 0.02), (0.12, 0.03)) for dy in (-0.012, 0.012)],
+                    'Magenta', bevel=0.005)
+    body.convex([(nose + x, sd * y, bz + z) for x, y, z in ((0.175, 0.34, 0.0), (0.12, 0.3, -0.12), (0.155, 0.34, 0.0), (0.08, 0.3, -0.12)) for sd in (-1, 1)],
+                'Alloy', bevel=0.006)
+    # A low light hoop on the bumper, for the spot lamps.
+    body.sweep([(nose + 0.12, -0.42, bz + 0.08), (nose + 0.19, -0.4, bz + 0.2), (nose + 0.19, 0.4, bz + 0.2), (nose + 0.12, 0.42, bz + 0.08)],
+               0.022, 'Graphite', sides=seg(10, 6), bend=0.06)
+    spot_lamps(b, nose + 0.2, (-0.27, 0.27), bz + 0.29, 0.064,
+               lambda p, y: p.box((nose + 0.18, y, bz + 0.225), (0.03, 0.04, 0.05), 'Graphite'))
+
+    pickup_trimmings(b, half, belt, xf, sill, mirror='Trim', handle='Shadow')
+    body.box((-0.36, half + 0.012, sill + 0.34), (0.13, 0.012, 0.13), 'Paint', bevel=0.005)
+
+    # The bed, its corner lamps drawn as brackets, and the panels down from the roof.
+    rail = belt + 0.05
+    bf = xb - 0.035
+    pickup_bed(b, lower, half, sill, rail, bf, xr, arch_r, bz, soft=0.016, tail=False)
+    gate_z = (sill + 0.06 + rail) / 2
+    body.box((xr - 0.006, 0, gate_z), (0.03, w - 0.36, rail - sill - 0.1), 'Paint', bevel=0.006)
+    body.box((xr - 0.022, 0, gate_z + 0.04), (0.012, w - 0.62, 0.2), 'Trim', bevel=0.005)
+    body.convex([(xr + dx, sd * (half - 0.09), rail + dz) for dx, dz in ((0.06, 0.03), (-0.07, 0.05), (-0.075, 0.03), (0.0, 0.0)) for sd in (-1, 1)],
+                'Trim', bevel=0.006)
+    for sd in (-1, 1):
+        body.box((xr - 0.004, sd * (half - 0.085), gate_z + 0.01), (0.03, 0.14, 0.44), 'Shadow', bevel=0.008)
+        for z in (gate_z + 0.19, gate_z - 0.13):
+            body.box((xr - 0.02, sd * (half - 0.085), z), (0.02, 0.11, 0.03), 'TailLamp', bevel=0.004)
+        body.box((xr - 0.02, sd * (half - 0.042), gate_z + 0.03), (0.02, 0.026, 0.34), 'TailLamp', bevel=0.004)
+        body.box((xr - 0.02, sd * (half - 0.1), gate_z - 0.06), (0.02, 0.05, 0.05), 'Amber', bevel=0.004)
+    body.convex([(xr + dx, sd * y, bz + z) for dx, y, z in ((-0.18, 0.55, 0.04), (-0.15, 0.55, -0.09), (0.02, half, 0.05), (-0.08, half + 0.01, 0.04), (0.02, half, -0.08))
+                 for sd in (-1, 1)], 'Trim', bevel=0.014)
+    body.box((xr - 0.12, 0, bz + 0.05), (0.1, 0.8, 0.008), 'Shadow')
+    for sd in (-1, 1):
+        # A tube frame under each roof panel, so the bed still looks open from behind.
+        roof_z = top - 0.05
+        y0, y1 = half - 0.2, half - 0.055
+        a, c = (xb + 0.02, roof_z - 0.02), (xb - 1.12, rail + 0.03)
+        body.convex([(a[0], sd * (y0 + 0.012), a[1]), (a[0], sd * (y0 - 0.012), a[1]), (xb - 0.2, sd * (y0 + 0.022), a[1] - 0.09), (xb - 0.2, sd * (y0 - 0.002), a[1] - 0.09),
+                     (c[0], sd * (y1 + 0.012), c[1]), (c[0], sd * (y1 - 0.012), c[1]), (c[0] + 0.16, sd * (y1 + 0.012), c[1]), (c[0] + 0.16, sd * (y1 - 0.012), c[1]),
+                     (xb + 0.02, sd * (y0 + 0.05), a[1] - 0.2), (xb + 0.02, sd * (y0 + 0.026), a[1] - 0.2)], 'Paint', bevel=0.006)
+        body.sweep([(xb - 0.12, sd * (half - 0.12), rail + 0.03), (xb - 0.14, sd * (half - 0.24), roof_z - 0.14)], 0.026, 'Trim', sides=seg(10, 6))
+    body.tube((xb - 0.14, -(half - 0.24), roof_z - 0.14), (xb - 0.14, half - 0.24, roof_z - 0.14), 0.026, 'Trim', segments=seg(10, 6))
+    body.box((xb - 0.19, 0, roof_z - 0.14), (0.05, 0.7, 0.05), 'Graphite', bevel=0.008)
+    body.box((xb - 0.217, 0, roof_z - 0.14), (0.01, 0.62, 0.025), 'Lamp', bevel=0.003)
+
+    # Square arches: a flat-topped flare in dark plastic.
+    for x in (t['cg_front'], -t['cg_rear']):
+        rr = arch_r + 0.004
+        foot = math.degrees(math.asin((skirt + 0.01 - r) / rr))
+        square_arch(body, x, r, rr, foot, 62, 0.095, 0.105, half - 0.08, half + 0.07, 'Trim')
+    for sd in (-1, 1):
+        body.box((-t['cg_rear'] - 0.62, sd * (t['track'] / 2), 0.66), (0.018, 0.34, 0.44), 'Rubber', bevel=0.004)
+    light_bars(b, 0.4, top + 0.1, 1.4, 5, 1.0, 0.6, 0.1, 0.012)
+
+    pickup_driveline(b)
+    pickup_frames(b, sill)
+    pickup_bolt_ons(b, sill, w, xb, xf, top, xr, skirt, nose, scoop=(0.0, 0.045), vents=(0.045, 0.0))
+
+
+def pickup_bed(b, lower, half, sill, rail, bf, xr, arch_r, bz, soft=0.022, tail=True):
+    """The light 4x4's bed, for every body: a hollow box whose sides follow
+    the cab's own slice (`lower`), with a ribbed floor and capped rails, then
+    the tailgate, tail lamps and bumper (`tail` off leaves those to the body)."""
+    t, r, body, w = b.t, b.r, b.shell, half * 2
+
+    def bed_slice():
+        return lower(rail) + [(half - 0.05, rail + 0.01), (half - 0.11, rail + 0.012), (0.5, rail + 0.012),
+                              (0.25, rail + 0.012), (0, rail + 0.012)]
+
+    bxs = [bf, xr + 0.5, xr]
+    bed = Part('Bed')
+    bfaces = bed.loft([(x, bed_slice()) for x in bxs], 'Paint')
+    for (i, j, sd), f in bfaces.items():
+        if j == 5:
+            bed._paint([f], 'Magenta')
+        elif j in (0, 1, 2):
+            bed._paint([f], 'Graphite')
+    bed.round_edges(soft)
+    hollow = Part('BedCut')
+    hollow.box(((bf + xr) / 2, 0, sill + 0.06 + 0.5), (bf - xr - 0.13, w - 0.19, 1.0), 'Paint')
+    bed.cut(hollow)
+    arch_cut(bed, -t['cg_rear'], r, arch_r, half)
+    body.join(bed)
+    # Ribs pressed into the bed floor, rail caps with stake pockets, tie-down hooks.
+    for k in range(seg(7, 0)):
+        y = -0.6 + 1.2 * k / 6
+        body.box(((bf + xr) / 2, y, sill + 0.066), (bf - xr - 0.2, 0.07, 0.014), 'Paint', bevel=0.006)
+    for sd in (-1, 1):
+        body.box(((bf + xr) / 2, sd * (half - 0.05), rail + 0.018), (bf - xr - 0.02, 0.11, 0.022), 'Trim', bevel=0.008)
+        for k in range(3):
+            body.box((bf - 0.25 - k * 0.62, sd * (half - 0.05), rail + 0.03), (0.07, 0.045, 0.008), 'Shadow')
+    body.box((bf - 0.045, 0, rail + 0.018), (0.1, w - 0.2, 0.022), 'Trim', bevel=0.008)
+    if not tail:
+        return
+    # The tailgate: a pressed panel, its handle, hinges, and the tail lamps beside it.
+    gate_z = (sill + 0.06 + rail) / 2
+    body.box((xr - 0.004, 0, gate_z), (0.02, w - 0.36, rail - sill - 0.12), 'Paint', bevel=0.008)
+    body.box((xr - 0.012, 0, gate_z - 0.02), (0.014, w - 0.6, rail - sill - 0.3), 'Paint', bevel=0.006)
+    body.box((xr - 0.02, 0, rail - 0.1), (0.02, 0.2, 0.045), 'Shadow', bevel=0.006)
+    for sd in (-1, 1):
+        body.box((xr - 0.008, sd * (half - 0.085), gate_z + 0.02), (0.03, 0.1, 0.3), 'TailLamp', bevel=0.012)
+        body.box((xr - 0.008, sd * (half - 0.085), gate_z - 0.17), (0.03, 0.1, 0.06), 'Amber', bevel=0.012)
+        body.box((xr - 0.004, sd * (half - 0.085), gate_z - 0.03), (0.02, 0.13, 0.44), 'Shadow', bevel=0.008)
+    # The rear bumper, with a step pad.
+    body.box((xr - 0.09, 0, bz - 0.02), (0.16, w - 0.06, 0.13), 'Trim', bevel=0.025)
+    body.box((xr - 0.09, 0, bz + 0.048), (0.12, 0.7, 0.008), 'Shadow')
 
 
 def ladder_rails(p, cls, t, kind, path, holes=()):
@@ -3212,7 +3612,10 @@ def pickup_frames(b, sill):
             b.add(p, parent)
 
 
-def pickup_bolt_ons(b, sill, w, xb, xf, top, xr, skirt, nose):
+def pickup_bolt_ons(b, sill, w, xb, xf, top, xr, skirt, nose, scoop=(0.0, 0.0), vents=(0.0, 0.0)):
+    """What bolts on to a light 4x4. The two on the bonnet follow a newer
+    body's: `scoop` is how far ahead and up the V8's scoop moves, and `vents`
+    how far up the diesel's vents move and how steeply they lean forwards."""
     t, s, r = b.t, b.s, b.r
     fx, rx = t['cg_front'], -t['cg_rear']
     frame = FRAME[b.cls]
@@ -3320,9 +3723,9 @@ def pickup_bolt_ons(b, sill, w, xb, xf, top, xr, skirt, nose):
     p.tube((xr - 0.02, -0.3, 0.64), (xr - 0.12, -0.3, 0.64), 0.035, 'Chrome', segments=seg(16, 8))
     b.add(p)
     p = b.fit('engine', ['petrolV8'])
-    p.convex([(1.62, 0.2, 1.5), (1.62, -0.2, 1.5), (1.22, 0.22, 1.53), (1.22, -0.22, 1.53),
-              (1.57, 0.17, 1.585), (1.57, -0.17, 1.585), (1.24, 0.19, 1.63), (1.24, -0.19, 1.63)], 'Paint', bevel=0.014)
-    p.box((1.6, 0, 1.55), (0.02, 0.3, 0.05), 'Shadow')
+    p.convex([(x + scoop[0], y, z + scoop[1]) for x, y, z in ((1.62, 0.2, 1.5), (1.62, -0.2, 1.5), (1.22, 0.22, 1.53), (1.22, -0.22, 1.53),
+              (1.57, 0.17, 1.585), (1.57, -0.17, 1.585), (1.24, 0.19, 1.63), (1.24, -0.19, 1.63))], 'Paint', bevel=0.014)
+    p.box((1.6 + scoop[0], 0, 1.55 + scoop[1]), (0.02, 0.3, 0.05), 'Shadow')
     for sd in (-1, 1):
         pipe_run(p, [EXHAUST_END, (-2.05, sd * 0.3 - 0.0, 0.8), (-2.25, sd * 0.55, sill - 0.12), (xr - 0.02, sd * 0.55, sill - 0.12)],
                  0.028, 'Pipe')
@@ -3348,7 +3751,8 @@ def pickup_bolt_ons(b, sill, w, xb, xf, top, xr, skirt, nose):
             for kk in range(seg(9, 5)):
                 p.box((nose + 0.097, -0.36 + 0.72 * kk / (seg(9, 5) - 1), 0.82), (0.004, 0.012, 0.11), 'Shadow')
             for sd in (-1, 1):
-                p.box((1.75, sd * 0.2, 1.497), (0.3, 0.1, 0.012), 'Shadow', bevel=0.004)
+                p.box((1.75, sd * 0.2, 1.497 + vents[0]), (0.3, 0.1, 0.012), 'Shadow',
+                      rot=Matrix.Rotation(vents[1], 3, 'Y'), bevel=0.004)
         b.add(p)
 
 
@@ -3458,6 +3862,21 @@ def cabover(b):
         eye = [(xf + 0.24, sd * 0.22, bz - 0.06), (xf + 0.38, sd * 0.22, bz - 0.06), (xf + 0.42, sd * 0.22, bz - 0.01),
                (xf + 0.38, sd * 0.22, bz + 0.04), (xf + 0.24, sd * 0.22, bz + 0.04)]
         body.sweep(eye, 0.022, 'Magenta', sides=seg(8, 5), curve=2 if HD else 0)
+    cab_trimmings(b, half, sill, belt, xf, door_back)
+    # Mudguards over the front wheels, under the cab.
+    mudguard(body, t['cg_front'], r, r + 0.2, half - 0.34, half + 0.06, 'Trim')
+
+    service_box(b, w, xb, xr, patch)
+
+    cabover_driveline(b)
+    cabover_frames(b)
+    cabover_bolt_ons(b, sill, w, xb, xf, top, xr)
+
+
+def cab_trimmings(b, half, sill, belt, xf, door_back, handle='Chrome'):
+    """The steps, door handles, number boards and mirrors, for every heavy cab."""
+    body = b.shell
+    for sd in (-1, 1):
         # Two steps up to the door, on hangers, ahead of the front wheel (clear of it at full bump).
         sx = xf - 0.2
         for z in (1.14, 0.86):
@@ -3467,7 +3886,7 @@ def cabover(b):
         for x in (sx - 0.1, sx + 0.1):
             body.box((x, sd * (half - 0.015), 1.16), (0.025, 0.025, 0.64), 'Graphite')
         # Handle, number board, and big mirrors on arms.
-        body.box((door_back + 0.12, sd * (half + 0.014), belt - 0.14), (0.16, 0.024, 0.04), 'Chrome', bevel=0.012)
+        body.box((door_back + 0.12, sd * (half + 0.014), belt - 0.14), (0.16, 0.024, 0.04), handle, bevel=0.012)
         body.box((door_back + 0.12, sd * (half + 0.004), belt - 0.14), (0.2, 0.012, 0.075), 'Shadow', bevel=0.004)
         body.box((xf - 0.85, sd * (half + 0.012), sill + 0.23), (0.62, 0.012, 0.28), 'Board', bevel=0.005)
         hang = [(xf - 0.2, sd * (half - 0.05), belt + 0.75), (xf + 0.04, sd * (half + 0.22), belt + 0.72),
@@ -3475,15 +3894,238 @@ def cabover(b):
         body.sweep(hang, 0.018, 'Graphite', sides=seg(8, 5), bend=0.06)
         body.box((xf + 0.05, sd * (half + 0.27), belt + 0.42), (0.06, 0.18, 0.4), 'Trim', bevel=0.022)
         body.box((xf + 0.018, sd * (half + 0.27), belt + 0.42), (0.004, 0.14, 0.34), 'Chrome')
-    # Mudguards over the front wheels, under the cab.
-    mudguard(body, t['cg_front'], r, r + 0.2, half - 0.34, half + 0.06, 'Trim')
 
-    # --- The service box over the rear --------------------------------------
+
+def cab_skin(stations, xb, seams):
+    """Skin a newer heavy cab from its slices (points as in `cabover`), with
+    its stripe, door seams and dark floor. Returns the part and a way to pick
+    faces by place."""
+    xs = [x for x, _ in stations]
+    skin = Part('Skin')
+    faces = skin.loft(stations, 'Paint')
+
+    def patch(fs, at, x0, x1, rows, sides=(-1, 1)):
+        return [f for f in (fs.get((i, j, sd)) for i in range(len(at) - 1)
+                            if at[i] <= x0 + 1e-6 and at[i + 1] >= x1 - 1e-6 for j in rows for sd in sides) if f]
+
+    skin._paint(patch(faces, xs, xs[0], xb, [3]), 'Magenta')
+    for x in seams:
+        skin._paint(patch(faces, xs, x, x - 0.014, range(1, 6)), 'Shadow')
+    skin._paint(patch(faces, xs, xs[0], xb, [0]), 'Graphite')
+    return skin, faces, xs, patch
+
+
+def tow_eyes(body, x, z):
+    for sd in (-1, 1):
+        eye = [(x, sd * 0.22, z - 0.05), (x + 0.14, sd * 0.22, z - 0.05), (x + 0.18, sd * 0.22, z), (x + 0.14, sd * 0.22, z + 0.05),
+               (x, sd * 0.22, z + 0.05)]
+        body.sweep(eye, 0.022, 'Magenta', sides=seg(8, 5), curve=2 if HD else 0)
+
+
+def cabover_1999(b):
+    """The heavy truck from 1999: a wind-smoothed cab. Rounded corners, one
+    big curved screen, a moulded roof fairing, a body-coloured bumper with
+    square lamps, and a softer box."""
+    t, body, r = b.t, b.shell, b.r
+    w, sill, belt = 2.36, 1.48, 2.2
+    half = w / 2
+    xb, xf, top, xr = 1.45, 3.25, 3.4, -3.05
+    stripe = (1.9, 2.0)
+    rake = 0.5
+
+    def low(k):
+        return [(y * k, z) for y, z in ((0, sill), (half - 0.06, sill), (half, sill + 0.06), (half + 0.014, stripe[0]),
+                                        (half + 0.014, stripe[1]), (half - 0.002, belt - 0.05), (half - 0.03, belt))]
+
+    def nose(k, z):
+        """A slice below the screen; every top point sits along its foot."""
+        return low(k) + [(y * k, z + dz) for y, dz in ((half - 0.06, 0.03), (half - 0.06, 0.03), (half - 0.16, 0.05), (0.55, 0.065), (0, 0.07))]
+
+    def cab(x):
+        z = top - 0.05 * max(0.0, (x - (xf - rake - 0.2)) / 0.2) ** 2
+        return low(1) + [(half - 0.055, belt + 0.03), (half - 0.13, z - 0.24), (half - 0.27, z - 0.05), (0.55, z + 0.02), (0, z + 0.035)]
+
+    def slice_at(x):
+        d = xf - x
+        k = 1 - 0.12 * max(0.0, 1 - d / 0.26) ** 2      # the front corners, rounded in plan
+        if d < rake - 1e-6:
+            sec = mix_section(nose(1, belt), cab(xf - rake), d / rake)
+            bow = 0.05 * 4 * (d / rake) * (1 - d / rake)  # and the screen, bowed out
+            return [(y * k, z + (bow if i >= 8 else 0)) for i, (y, z) in enumerate(sec)]
+        return cab(x)
+
+    door_front, door_back = xf - 0.3, xb + 0.5
+    xs = [xf, xf - 0.05, xf - 0.13, xf - 0.26, door_front, door_front - 0.014, xf - rake, xf - rake - 0.2, door_back + 0.09, door_back,
+          door_back - 0.014, xb]
+    skin, faces, xs, patch = cab_skin([(x, slice_at(x)) for x in xs], xb, (door_front, door_back))
+    skin.window(patch(faces, xs, xf, xf - rake, [9, 10]), 0.05)
+    for sd in (-1, 1):
+        skin.window(patch(faces, xs, xf - 0.26, door_back + 0.09, [7], (sd,)), 0.045)
+    skin.round_edges(0.07)
+    body.join(skin)
+
+    # The fairing: moulded into the roof, rising to its height over the box.
+    fair = Part('Fairing')
+
+    def hump(h, hw):
+        z = top - 0.03
+        return [(0, z), (hw, z), (hw, z + h * 0.45), (hw - 0.05, z + h * 0.8), (hw - 0.17, z + h * 0.97), (0, z + h * 1.03)]
+
+    fair.loft([(x, hump(h, hw)) for x, h, hw in ((xf - 0.62, 0.05, half - 0.36), (xf - 0.8, 0.17, half - 0.3), (xf - 1.05, 0.31, half - 0.25),
+                                                (xf - 1.35, 0.41, half - 0.22), (xb + 0.03, 0.44, half - 0.22))], 'Paint')
+    fair.round_edges(0.04)
+    body.join(fair)
+    # A tinted visor, and marker lamps along the fairing's brow.
+    vx = xf - rake
+    body.convex([(vx + dx, sd * y, top - 0.06 + dz + e) for dx, y, dz in ((0.2, half - 0.3, -0.06), (0.24, 0.5, -0.05), (-0.02, half - 0.24, 0.06)) for sd in (-1, 1)
+                 for e in (0, 0.025)], 'Trim', bevel=0.01)
+    for sd in (-1, 1):
+        body.box((xf - 0.83, sd * 0.62, top + 0.17), (0.05, 0.12, 0.035), 'Amber', bevel=0.01)
+    light_bars(b, vx - 0.02, top + 0.13, 1.9, 6, 1.4, 0.8, 0.13, 0.018)
+    for y0, y1 in ((0.6, 0.1), (-0.1, -0.6)):
+        body.tube((xf - 0.02, y0, belt + 0.13), (xf - 0.1, y1, belt + 0.26), 0.01, 'Shadow', segments=5)
+
+    # The face: long slots with soft ends in a body-coloured panel, over a wide moulded bumper.
+    for k, (z, wide) in enumerate(((2.1, 1.5), (1.96, 1.44), (1.82, 1.36))):
+        body.convex([(xf + dx, sd * y, z + dz) for y, dz in ((wide / 2, 0.0), (wide / 2 - 0.05, 0.045), (wide / 2 - 0.05, -0.045))
+                     for sd in (-1, 1) for dx in (-0.03, 0.012)], 'Shadow', bevel=0.008)
+        body.box((xf + 0.012, 0, z - 0.012), (0.014, wide - 0.2, 0.02), 'Trim', bevel=0.005)
+    bz = 1.44
+    ring = [(0.24, 0.0, 0.17), (0.23, 0.5, 0.17), (0.17, 0.86, 0.17), (0.03, half - 0.04, 0.16), (-0.22, half + 0.035, 0.14)]
+    for sd in (-1, 1):
+        for (xa, ya, ha), (xc, yc, hc) in zip(ring, ring[1:]):
+            body.convex([(xf + x - back, sd * y, bz + z * h / 0.17) for x, y, h in ((xa, ya, ha), (xc, yc, hc))
+                         for back, z in ((0.0, 0.05), (0.03, 0.15), (0.16, 0.17), (0.0, -0.08), (0.05, -0.17), (0.16, -0.17))], 'Paint', bevel=0.01)
+        # Square lamps and a fog lamp under one clear cover.
+        body.convex([(xf + x + dx, sd * y, bz + 0.015 + dz) for x, y in ((0.232, 0.5), (0.176, 0.84)) for dx in (0.012, -0.04) for dz in (-0.085, 0.085)],
+                    'Shadow', bevel=0.012)
+        for ya, yb, h in ((0.52, 0.66, 0.062), (0.69, 0.82, 0.062)):
+            body.convex([(xf + 0.232 - (y - 0.5) * 0.165 + dx, sd * y, bz + 0.015 + dz) for y in (ya, yb) for dx in (0.02, -0.03) for dz in (-h, h)],
+                        'Lamp', bevel=0.012)
+        body.convex([(xf + x, sd * y, bz + 0.03 + dz) for x, y in ((0.125, 0.98), (0.03, half - 0.01), (0.08, 0.96), (0.0, half - 0.05)) for dz in (-0.04, 0.04)],
+                    'Amber', bevel=0.008)
+    body.box((xf + 0.2, 0, bz - 0.17), (0.12, 1.5, 0.04), 'Graphite', bevel=0.012)
+    body.box((xf + 0.236, 0, bz + 0.0), (0.014, 0.82, 0.1), 'Shadow', bevel=0.01)
+    tow_eyes(body, xf + 0.22, bz - 0.05)
+    spot_lamps(b, xf + 0.2, (-0.55, 0.55), bz + 0.3, 0.085,
+               lambda p, y: p.tube((xf + 0.14, y, bz + 0.14), (xf + 0.14, y, bz + 0.22), 0.025, 'Graphite', segments=8))
+    cab_trimmings(b, half, sill, belt, xf, door_back, handle='Trim')
+    mudguard(body, t['cg_front'], r, r + 0.2, half - 0.34, half + 0.06, 'Paint')
+
+    service_box(b, w, xb, xr, patch, corner=0.1)
+    # Wind-smoothing side panels in the gap, set in from the body's edge.
+    for sd in (-1, 1):
+        body.convex([(x, sd * y, z) for x, y in ((xb - 0.01, half - 0.06), (xb - 0.17, half - 0.08)) for dy in (0.0,) for z in (2.35, top - 0.16)] +
+                    [(x, sd * (y - 0.02), z) for x, y in ((xb - 0.01, half - 0.06), (xb - 0.17, half - 0.08)) for z in (2.35, top - 0.16)],
+                    'Paint', bevel=0.006)
+
+    cabover_driveline(b)
+    cabover_frames(b)
+    cabover_bolt_ons(b, sill, w, xb, xf, top, xr)
+
+
+def cabover_2013(b):
+    """The heavy truck from 2013: a tall slab with its corners cut off. A
+    black shield of a grille up to the screen, stacks of slim LED lamps at
+    the corners, a hard-edged wedge on the roof, and a box to match."""
+    t, body, r = b.t, b.shell, b.r
+    w, sill, belt = 2.36, 1.48, 2.3
+    half = w / 2
+    xb, xf, top, xr = 1.45, 3.25, 3.42, -3.05
+    stripe = (1.9, 2.0)
+    rake = 0.2
+    chop = 0.17  # how far the front corners are cut back, each way
+
+    low = [(0, sill), (half - 0.08, sill), (half, sill + 0.08), (half + 0.002, stripe[0]), (half + 0.006, stripe[1]),
+           (half + 0.014, belt - 0.09), (half - 0.03, belt)]
+
+    def slice_at(x):
+        d = xf - x
+        cut = chop * max(0.0, 1 - d / chop)
+        climb = 0.1 * max(0.0, min(1.0, (xf - 0.35 - x) / 0.9))  # the window's foot steps up to the back
+        side = [(y, z + (climb if i == 6 else 0)) for i, (y, z) in enumerate(low)]
+        front = side + [(half - 0.05, belt + 0.03), (half - 0.05, belt + 0.03), (half - 0.09, belt + 0.035), (0.55, belt + 0.035), (0, belt + 0.035)]
+        cab = side + [(half - 0.05, belt + 0.03 + climb), (half - 0.09, top - 0.2), (half - 0.21, top), (0.55, top + 0.012), (0, top + 0.012)]
+        sec = mix_section(front, cab, d / rake) if d < rake - 1e-6 else cab
+        return [(max(0.0, y - cut) if y > 0.6 else y, z) for y, z in sec]
+
+    door_front, door_back = xf - 0.3, xb + 0.5
+    xs = [xf, xf - chop, xf - rake, door_front, door_front - 0.014, xf - 0.35, door_back + 0.09, door_back, door_back - 0.014, xb]
+    skin, faces, xs, patch = cab_skin([(x, slice_at(x)) for x in xs], xb, (door_front, door_back))
+    skin.window(patch(faces, xs, xf, xf - rake, [9, 10]), 0.05)
+    for sd in (-1, 1):
+        skin.window(patch(faces, xs, door_front - 0.014, door_back + 0.09, [7], (sd,)), 0.04)
+    skin.round_edges(0.022)
+    body.join(skin)
+
+    # The wedge on the roof, open-backed look: a hard-edged deflector with a dark cheek each side.
+    z = top + 0.005
+    body.convex([(x, sd * y, z + h) for x, y, h in ((xf - 0.55, half - 0.34, 0.0), (xf - 0.6, half - 0.3, 0.09), (xb + 0.36, half - 0.32, 0.4), (xb + 0.03, half - 0.3, 0.42),
+                                                    (xb + 0.03, half - 0.3, 0.0)) for sd in (-1, 1)], 'Paint', bevel=0.014)
+    for sd in (-1, 1):
+        body.convex([(x, sd * y, z + h) for x, h in ((xf - 0.75, 0.0), (xf - 0.75, 0.1), (xb + 0.36, 0.36), (xb + 0.02, 0.36), (xb + 0.02, 0.0))
+                     for y in (half - 0.31, half - 0.2)], 'Trim', bevel=0.012)
+    # A flat visor with a lamp at each end.
+    vx = xf - rake
+    body.convex([(vx + dx, sd * y, top - 0.09 + dz) for dx, y, dz in ((0.2, half - 0.3, 0.0), (0.2, half - 0.3, 0.05), (-0.02, half - 0.14, 0.04), (-0.02, half - 0.14, 0.11))
+                 for sd in (-1, 1)], 'Shadow', bevel=0.008)
+    for sd in (-1, 1):
+        body.box((vx + 0.205, sd * 0.68, top - 0.065), (0.014, 0.3, 0.026), 'Lamp', bevel=0.004)
+    light_bars(b, vx - 0.03, top + 0.1, 1.9, 6, 1.4, 0.8, 0.09, 0.018)
+    for y0, y1 in ((0.62, 0.08), (-0.08, -0.62)):
+        body.tube((xf - 0.0, y0, belt + 0.09), (xf - 0.05, y1, belt + 0.2), 0.01, 'Shadow', segments=5)
+
+    # The black shield: wide under the screen, narrowing to the bumper, with hard ribs and a stripe across.
+    shield = [(half - chop - 0.04, belt - 0.03), (half - chop - 0.04, belt - 0.2), (0.66, 1.62), (0.6, 1.5)]
+    body.convex([(xf + dx, sd * y, z) for y, z in shield for sd in (-1, 1) for dx in (-0.02, 0.014)], 'Shadow', bevel=0.008)
+    for k, wide in enumerate((1.78, 1.66, 1.5, 1.34)):
+        zz = belt - 0.11 - k * 0.15
+        body.convex([(xf + dx, sd * wide / 2 * m, zz + dz) for dx, m, dz in ((0.014, 1, 0.04), (0.04, 0.97, -0.03), (0.014, 1, -0.04)) for sd in (-1, 1)],
+                    'Graphite', bevel=0.005)
+    body.box((xf + 0.036, 0, belt - 0.2), (0.014, 1.5, 0.018), 'Magenta', bevel=0.004)
+
+    # A steel bumper in three flat pieces, and the lamps stacked at its corners.
+    bz = 1.42
+    body.convex([(xf + x, sd * y, bz + zz) for x, y, zz in ((0.26, 0.62, 0.03), (0.2, 0.6, 0.15), (0.17, 0.58, -0.2), (0.0, 0.66, 0.15), (0.0, 0.6, -0.2)) for sd in (-1, 1)],
+                'Trim', bevel=0.016)
+    for sd in (-1, 1):
+        body.convex([(xf + x, sd * y, bz + zz) for x, y, zz in ((0.24, 0.63, 0.03), (0.19, 0.61, 0.15), (0.16, 0.6, -0.18), (0.0, 0.62, 0.17), (0.0, 0.62, -0.18),
+                                                              (0.06, half - 0.02, 0.17), (0.07, half - 0.02, -0.1), (-0.2, half + 0.03, 0.17), (-0.2, half + 0.03, -0.06))],
+                    'Paint', bevel=0.016)
+        # Three slim lamps climbing the corner, in a dark blade that runs up past the shield.
+        blade = [(0.19, 0.74, bz - 0.08), (0.095, 1.08, bz - 0.06), (0.03, 0.86, bz + 0.48), (0.022, 1.0, bz + 0.48)]
+        body.convex([(xf + x + dx, sd * y, zz) for x, y, zz in blade for dx in (0.012, -0.09)], 'Shadow', bevel=0.01)
+        for k in range(3):
+            u = 0.12 + k * 0.3
+            zz = bz - 0.05 + u * 0.5
+            ya, yb = 0.76 + 0.1 * u, 1.05 - 0.07 * u
+            xa, xc = xf + 0.196 - 0.16 * u, xf + 0.118 - 0.09 * u
+            body.convex([(x + dx, sd * y, zz + dz) for x, y in ((xa, ya), (xc, yb)) for dx in (0.022, -0.02) for dz in (-0.022, 0.022)], 'Lamp', bevel=0.005)
+        body.box((xf - 0.13, sd * (half + 0.03), bz + 0.1), (0.1, 0.014, 0.03), 'Amber', bevel=0.004)
+    body.convex([(xf + x, sd * y, bz + zz) for x, y, zz in ((0.19, 0.5, -0.12), (0.205, 0.5, -0.06), (0.03, 0.44, -0.27), (0.03, 0.44, -0.23)) for sd in (-1, 1)], 'Alloy', bevel=0.006)
+    tow_eyes(body, xf + 0.22, bz + 0.03)
+    spot_lamps(b, xf + 0.2, (-0.45, 0.45), bz + 0.29, 0.085,
+               lambda p, y: p.tube((xf + 0.13, y, bz + 0.13), (xf + 0.13, y, bz + 0.2), 0.025, 'Graphite', segments=8))
+    cab_trimmings(b, half, sill, belt, xf, door_back, handle='Shadow')
+    square_arch(body, t['cg_front'], r, r + 0.2, 12, 62, 0.03, 0.03, half - 0.34, half + 0.06, 'Trim')
+
+    service_box(b, w, xb, xr, patch, corner=0.018, cut=0.2)
+
+    cabover_driveline(b)
+    cabover_frames(b)
+    cabover_bolt_ons(b, sill, w, xb, xf, top, xr)
+
+
+def service_box(b, w, xb, xr, patch, corner=0.04, cut=0.04):
+    """The heavy truck's service box, mudguards, flaps and fuel tanks, the
+    same for every cab. `corner` is how
+    round the box's edges are, `cut` how far its top edges are cut away."""
+    t, r, body, half = b.t, b.r, b.shell, w / 2
     bf = xb - 0.6
     z0, ztop = 1.44, 3.15
     shut = (-1.5, 0.4)   # the roller shutter and the locker under it run between these x
     rows = [(0, z0), (half - 0.04, z0), (half, z0 + 0.04), (half, 1.52), (half, 1.82), (half, 1.9), (half, 2.0),
-            (half, 2.08), (half, 3.0), (half, ztop - 0.04), (half - 0.04, ztop), (0.5, ztop + 0.015), (0, ztop + 0.02)]
+            (half, 2.08), (half, ztop - cut - 0.11), (half, ztop - cut), (half - cut, ztop), (0.5, ztop + 0.015), (0, ztop + 0.02)]
     bxs = [bf, shut[1], shut[0], xr]
     box = Part('Box')
     bfaces = box.loft([(x, rows) for x in bxs], 'Paint')
@@ -3492,10 +4134,10 @@ def cabover(b):
     for sd in (-1, 1):
         box.recess(patch(bfaces, bxs, shut[1], shut[0], [7], (sd,)), 0.035, 0.04, 'Graphite')
         box.recess(patch(bfaces, bxs, shut[1], shut[0], [3], (sd,)), 0.025, 0.014)
-    box.round_edges(0.04)
+    box.round_edges(corner)
     body.join(box)
     # Rub rails along the top and bottom edges, and a hatch and vent on the roof.
-    for z in (ztop - 0.01, z0 + 0.02):
+    for z in (ztop - cut + 0.03, z0 + 0.02):
         for sd in (-1, 1):
             body.box(((bf + xr) / 2, sd * (half + 0.006), z), (bf - xr - 0.12, 0.03, 0.05), 'Trim', bevel=0.012)
     body.box((-0.4, 0, ztop + 0.04), (0.8, 0.8, 0.05), 'Trim', bevel=0.015)
@@ -3503,16 +4145,16 @@ def cabover(b):
     mid = (shut[0] + shut[1]) / 2
     for sd in (-1, 1):
         # The roller shutter's slats and its pull handle; the locker's two handles.
-        n = seg(13, 7)
+        n, tall = seg(13, 7), ztop - cut - 0.16 - 2.13
         for k in range(n):
-            body.box((mid, sd * (half - 0.028), 2.13 + 0.82 * k / (n - 1)), (shut[1] - shut[0] - 0.1, 0.02, 0.82 / n * 0.8),
+            body.box((mid, sd * (half - 0.028), 2.13 + tall * k / (n - 1)), (shut[1] - shut[0] - 0.1, 0.02, tall / n * 0.8),
                      'Steel', bevel=0.006)
         body.box((mid, sd * (half - 0.012), 2.13), (0.3, 0.022, 0.04), 'Trim', bevel=0.008)
         for x in (mid - 0.5, mid + 0.5):
             body.box((x, sd * (half - 0.004), 1.67), (0.12, 0.016, 0.035), 'Shadow', bevel=0.006)
         body.box((mid, sd * (half - 0.01), 1.67), (0.012, 0.01, 0.26), 'Shadow')
         # (The sand ladders that used to be clamped here are the recovery kit now: cabover_bolt_ons.)
-        body.box((xr + 0.3, sd * (half + 0.004), 2.95), (0.3, 0.012, 0.09), 'TailLamp', bevel=0.004)
+        body.box((xr + 0.3, sd * (half + 0.004), ztop - 0.184 - 0.4 * cut), (0.3, 0.012, 0.09), 'TailLamp', bevel=0.004)
     # The back: two doors, a ladder, the lamps and an underrun bar.
     for sd in (-1, 1):
         body.box((xr - 0.006, sd * 0.55, 2.3), (0.02, 1.04, 1.5), 'Paint', bevel=0.012)
@@ -3545,10 +4187,6 @@ def cabover(b):
             body.ring(rad, rad + 0.012, x - 0.03, x + 0.03, 'Graphite', segments=seg(24, 12), centre=(0, y, z), axis='X')
         body.tube((0.75, y + sd * 0.1, z + 0.22), (0.75, y + sd * 0.16, z + 0.3), 0.055, 'Graphite', segments=seg(10, 6))
         body.tube((0.75, y + sd * 0.16, z + 0.3), (0.75, y + sd * 0.175, z + 0.32), 0.06, 'Chrome', segments=seg(10, 6))
-
-    cabover_driveline(b)
-    cabover_frames(b)
-    cabover_bolt_ons(b, sill, w, xb, xf, top, xr)
 
 
 def cabover_frames(b):
@@ -3667,13 +4305,9 @@ def cabover_bolt_ons(b, sill, w, xb, xf, top, xr):
         b.add(p)
 
 
-def buggy(b):
-    """The side-by-side: a tube cage on a small chassis, mid-engine, two
-    seats, half doors and a safety flag."""
-    t, s, body = b.t, b.s, b.shell
-    tw = 0.62  # cage half-width
-    floor = 0.42
-
+def buggy_tub(b, floor):
+    """The side-by-side's floor and seats, the same in every body."""
+    body = b.shell
     # Floor pan, chassis tubes and the rocker panels.
     body.box((0.0, 0, floor), (1.9, 1.15, 0.04), 'Graphite', bevel=0.012)
     side_pair(body, 0.05, 0.55, floor + 0.05, (2.4, 0.05, 0.06), 'Graphite', bevel=0.01)
@@ -3692,6 +4326,57 @@ def buggy(b):
         for dy in (-0.09, 0.09):
             body.box((-0.36, y + dy, floor + 0.55), (0.02, 0.05, 0.62), 'Magenta', rot=Matrix.Rotation(-0.2, 3, 'Y'))
         body.box((-0.22, y, floor + 0.36), (0.02, 0.2, 0.05), 'Magenta')
+
+
+def shock_hoop(b, tw, floor):
+    """What the front shocks hang from, in plain view outside the nose."""
+    body = b.shell
+    # The front shock hoop: across the tops of the shocks, down to the frame ahead of them, and braced back to the cage.
+    tops = [b.tops[(c, kind)] for c in ('FL', 'FR') for kind, _ in b.layouts('F')]
+    hz = max(v.z for v in tops) + 0.05
+    hx = tops[0].x
+    hy = max(abs(v.y) for v in tops) + 0.06
+    body.sweep([(1.52, -0.3, 0.5), (hx, -hy, hz), (hx, hy, hz), (1.52, 0.3, 0.5)], 0.026, 'Graphite', sides=seg(10, 6), bend=0.08)
+    for sd in (-1, 1):
+        body.tube((hx, sd * hy, hz - 0.03), (0.86, sd * tw, floor + 0.45), 0.02, 'Graphite', segments=seg(8, 6))
+        for v in tops:
+            if v.y * sd > 0:
+                body.box((v.x, v.y, (v.z + hz) / 2 - 0.005), (0.05, 0.012, hz - v.z + 0.03), 'Graphite')
+
+
+def buggy_dash(b, roof_front, roof_z, floor):
+    body = b.shell
+    # Dash, steering wheel and a mirror.
+    body.box((0.75, 0, floor + 0.5), (0.14, 1.1, 0.2), 'Graphite', bevel=0.03)
+    body.torus(0.16, 0.014, 'Shadow', segments=seg(20, 10), sides=seg(8, 5), centre=(0.55, 0.3, floor + 0.55), axis='X')
+    body.tube((0.55, 0.3, floor + 0.55), (0.72, 0.3, floor + 0.5), 0.015, 'Graphite', segments=6)
+    body.box((roof_front - 0.02, 0, roof_z - 0.08), (0.03, 0.26, 0.07), 'Graphite', bevel=0.01)
+
+
+def buggy_engine(b, floor):
+    body = b.shell
+    body.box((-1.15, 0, floor + 0.32), (0.75, 0.74, 0.5), 'Cast', bevel=0.02)
+    # The belt cover on the engine's front face, behind the seats.
+    body.tube((-0.775, -0.14, floor + 0.3), (-0.74, -0.14, floor + 0.3), 0.15, 'Alloy', segments=12)
+    body.tube((-0.775, 0.16, floor + 0.36), (-0.74, 0.16, floor + 0.36), 0.11, 'Alloy', segments=12)
+
+
+def safety_whip(b, floor, roof_z):
+    body = b.shell
+    # A safety whip with a magenta flag.
+    body.tube((-1.3, 0.45, floor + 0.35), (-1.32, 0.45, roof_z + 0.95), 0.006, 'Graphite', segments=4)
+    body.convex([(-1.32, 0.45, roof_z + 0.95), (-1.32, 0.45, roof_z + 0.75), (-1.6, 0.45, roof_z + 0.85),
+                 (-1.32, 0.454, roof_z + 0.95), (-1.32, 0.454, roof_z + 0.75), (-1.6, 0.454, roof_z + 0.85)], 'Magenta')
+
+
+def buggy(b):
+    """The side-by-side: a tube cage on a small chassis, mid-engine, two
+    seats, half doors and a safety flag."""
+    t, s, body = b.t, b.s, b.shell
+    tw = 0.62  # cage half-width
+    floor = 0.42
+
+    buggy_tub(b, floor)
 
     # The roll cage: hoops, roof and the A-pillars down to the nose, with joints.
     hoop_x, roof_front, roof_back, roof_z = -0.6, 0.35, -0.65, 1.72
@@ -3734,10 +4419,7 @@ def buggy(b):
     # Spot lamps on the roof's front tube, outboard of the bar, if the build has them (night stages).
     spot_lamps(b, roof_front + 0.03, (-tw * 0.8, tw * 0.8), roof_z + 0.08, 0.045,
                lambda p, y: p.box((roof_front, y, roof_z + 0.035), (0.03, 0.03, 0.05), 'Graphite'))
-    # A safety whip with a magenta flag.
-    body.tube((-1.3, 0.45, floor + 0.35), (-1.32, 0.45, roof_z + 0.95), 0.006, 'Graphite', segments=4)
-    body.convex([(-1.32, 0.45, roof_z + 0.95), (-1.32, 0.45, roof_z + 0.75), (-1.6, 0.45, roof_z + 0.85),
-                 (-1.32, 0.454, roof_z + 0.95), (-1.32, 0.454, roof_z + 0.75), (-1.6, 0.454, roof_z + 0.85)], 'Magenta')
+    safety_whip(b, floor, roof_z)
 
     # The nose: a short, rounded bonnet between the front wheels, with a
     # magenta stripe down its middle, headlamps and a bumper.
@@ -3761,37 +4443,18 @@ def buggy(b):
         body.box((1.662, sd * 0.09, 0.735), (0.02, 0.15, 0.1), 'Shadow', bevel=0.01)
         headlamp(body, 1.675, sd * 0.09, 0.735, 0.04)
     body.box((1.665, 0, 0.66), (0.02, 0.2, 0.035), 'Shadow', bevel=0.008)
-    # The front shock hoop: across the tops of the shocks, down to the frame ahead of them, and braced back to the cage.
-    tops = [b.tops[(c, kind)] for c in ('FL', 'FR') for kind, _ in b.layouts('F')]
-    hz = max(v.z for v in tops) + 0.05
-    hx = tops[0].x
-    hy = max(abs(v.y) for v in tops) + 0.06
-    body.sweep([(1.52, -0.3, 0.5), (hx, -hy, hz), (hx, hy, hz), (1.52, 0.3, 0.5)], 0.026, 'Graphite', sides=seg(10, 6), bend=0.08)
-    for sd in (-1, 1):
-        body.tube((hx, sd * hy, hz - 0.03), (0.86, sd * tw, floor + 0.45), 0.02, 'Graphite', segments=seg(8, 6))
-        for v in tops:
-            if v.y * sd > 0:
-                body.box((v.x, v.y, (v.z + hz) / 2 - 0.005), (0.05, 0.012, hz - v.z + 0.03), 'Graphite')
+    shock_hoop(b, tw, floor)
     hoop = [(1.42, -0.46, 0.47), (1.72, -0.5, 0.55), (1.76, -0.3, 0.57), (1.76, 0.3, 0.57), (1.72, 0.5, 0.55),
             (1.42, 0.46, 0.47)]
     body.sweep(hoop, 0.03, 'Graphite', sides=seg(10, 6), bend=0.1)
     for sd in (-1, 1):
         body.tube((1.75, sd * 0.3, 0.57), (1.62, sd * 0.3, 0.7), 0.022, 'Graphite', segments=seg(8, 6))
-    # Dash, steering wheel and a mirror.
-    body.box((0.75, 0, floor + 0.5), (0.14, 1.1, 0.2), 'Graphite', bevel=0.03)
-    body.torus(0.16, 0.014, 'Shadow', segments=seg(20, 10), sides=seg(8, 5), centre=(0.55, 0.3, floor + 0.55), axis='X')
-    body.tube((0.55, 0.3, floor + 0.55), (0.72, 0.3, floor + 0.5), 0.015, 'Graphite', segments=6)
-    body.box((roof_front - 0.02, 0, roof_z - 0.08), (0.03, 0.26, 0.07), 'Graphite', bevel=0.01)
+    buggy_dash(b, roof_front, roof_z, floor)
     # Fenders over all four wheels: thin panels the wheels just reach at full bump.
     for x in (t['cg_front'], -t['cg_rear']):
-        for sd in (-1, 1):
-            pass
         mudguard(body, x, b.r, 0.7, 0.62, 0.95, 'Trim', a0=42, a1=138, lip=0.03)
     # The engine bay, a rear deck, rear lamps and number boards.
-    body.box((-1.15, 0, floor + 0.32), (0.75, 0.74, 0.5), 'Cast', bevel=0.02)
-    # The belt cover on the engine's front face, behind the seats.
-    body.tube((-0.775, -0.14, floor + 0.3), (-0.74, -0.14, floor + 0.3), 0.15, 'Alloy', segments=12)
-    body.tube((-0.775, 0.16, floor + 0.36), (-0.74, 0.16, floor + 0.36), 0.11, 'Alloy', segments=12)
+    buggy_engine(b, floor)
     body.box((-1.15, 0, floor + 0.585), (0.78, 0.98, 0.03), 'Paint', bevel=0.01)
     for k in range(5):
         body.box((-0.95 - k * 0.08, 0, floor + 0.605), (0.035, 0.7, 0.012), 'Graphite')
@@ -3805,7 +4468,124 @@ def buggy(b):
     buggy_bolt_ons(b, floor, tw)
 
 
-def buggy_frames(b, hoop_x, roof_front, roof_back, roof_z, tw, floor):
+def buggy_2015(b):
+    """The side-by-side from 2015: all facets. A swept cage in the trim
+    colour with a fastback, tall doors, intakes behind them, hard-edged
+    fenders in the body colour, a sharp nose with LED fangs, and a roof with
+    a visor and a spoiler."""
+    t, body = b.t, b.shell
+    tw, floor = 0.62, 0.42
+    buggy_tub(b, floor)
+
+    # The cage: the front pillars lean further back and the roof runs on down to the deck.
+    hoop_x, roof_front, roof_back, roof_z = -0.6, 0.2, -0.68, 1.72
+    rt = 0.03
+    tail = (-1.42, 0.46, floor + 0.62)
+    y = tw * 0.93
+    for sd in (-1, 1):
+        body.sweep([(0.85, sd * tw, floor), (0.88, sd * tw, floor + 0.47), (roof_front, sd * y, roof_z), (roof_back, sd * y, roof_z),
+                    (tail[0], sd * tail[1], tail[2])], rt, 'Trim', sides=seg(12, 6), bend=0.12)
+        body.tube((hoop_x, sd * tw, floor), (hoop_x - 0.05, sd * y, roof_z - 0.01), rt, 'Trim', segments=seg(12, 6))
+        body.tube((hoop_x, sd * tw, floor + 0.03), (-1.35, sd * 0.45, floor + 0.35), 0.022, 'Trim', segments=seg(10, 6))
+        body.tube((hoop_x - 0.02, sd * tw * 0.97, floor + 0.88), (-1.0, sd * 0.53, floor + 0.88 + 0.06), 0.02, 'Trim', segments=seg(8, 6))
+        for x in (0.85, hoop_x):
+            body.box((x, sd * tw, floor + 0.03), (0.1, 0.08, 0.012), 'Graphite', bevel=0.004)
+        # Tall doors: a flat lower panel for the board and stickers, and a facet leaning in above it.
+        door = [(0.7, floor + 0.03), (0.74, floor + 0.36), (-0.5, floor + 0.36), (-0.44, floor + 0.03)]
+        body.convex([(x, sd * (tw + dy), z) for x, z in door for dy in (0.012, 0.05)], 'Paint', bevel=0.012)
+        body.convex([(0.74, sd * (tw + 0.05), floor + 0.365), (0.74, sd * (tw + 0.02), floor + 0.365), (-0.5, sd * (tw + 0.05), floor + 0.365), (-0.5, sd * (tw + 0.02), floor + 0.365),
+                     (0.7, sd * (tw + 0.02), floor + 0.55), (0.7, sd * tw, floor + 0.55), (-0.2, sd * (tw + 0.026), floor + 0.44), (-0.2, sd * (tw + 0.004), floor + 0.44)],
+                    'Trim', bevel=0.008)
+        body.convex([(x, sd * (tw + 0.054), floor + z) for x, z in ((0.7, 0.318), (0.7, 0.35), (-0.46, 0.35), (-0.4, 0.318))] +
+                    [(x, sd * (tw + 0.04), floor + z) for x, z in ((0.7, 0.318), (0.7, 0.35), (-0.46, 0.35), (-0.4, 0.318))], 'Magenta')
+        body.box((0.1, sd * (tw + 0.056), floor + 0.18), (0.45, 0.012, 0.22), 'Board')
+        body.box((-0.36, sd * (tw + 0.055), floor + 0.275), (0.09, 0.012, 0.025), 'Shadow', bevel=0.004)
+        # The intake behind the door, and the panel over it that runs back to the deck.
+        body.convex([(-0.64, sd * (tw + 0.03), floor + 0.4), (-0.64, sd * (tw + 0.03), floor + 0.72), (-0.64, sd * 0.5, floor + 0.4), (-0.64, sd * 0.5, floor + 0.74),
+                     (-1.05, sd * 0.55, floor + 0.64), (-1.05, sd * 0.46, floor + 0.64), (-1.05, sd * 0.52, floor + 0.5), (-1.05, sd * 0.46, floor + 0.5)], 'Paint', bevel=0.01)
+        body.convex([(-0.632, sd * a, floor + z) for a, z in ((tw + 0.01, 0.44), (tw + 0.01, 0.68), (0.52, 0.44), (0.52, 0.7))] +
+                    [(-0.65, sd * a, floor + z) for a, z in ((tw + 0.01, 0.44), (tw + 0.01, 0.68), (0.52, 0.44), (0.52, 0.7))], 'Shadow')
+        # Window nets.
+        for k in range(4):
+            x = 0.36 - k * 0.2
+            body.box((x, sd * (tw - 0.012), floor + 0.76), (0.012, 0.008, 0.5), 'Graphite')
+        for k in range(3):
+            body.box((0.0, sd * (tw - 0.012), floor + 0.6 + k * 0.16), (0.8, 0.008, 0.012), 'Graphite')
+    for x in (roof_front, roof_back):
+        body.tube((x, -y, roof_z), (x, y, roof_z), rt, 'Trim', segments=seg(12, 6))
+    body.tube((hoop_x, -tw, floor + 0.9), (hoop_x - 0.04, tw, floor + 0.9), 0.022, 'Trim', segments=seg(10, 6))
+    body.tube((0.88, -tw, floor + 0.47), (0.88, tw, floor + 0.47), 0.024, 'Trim', segments=seg(10, 6))
+    body.tube((tail[0], -tail[1], tail[2]), (tail[0], tail[1], tail[2]), 0.024, 'Trim', segments=seg(10, 6))
+
+    # The roof: a flat panel with cut edges, a visor ahead of it and a kicked-up spoiler behind.
+    ry = tw * 0.9
+    body.convex([(x, sd * yy, roof_z + z) for x, yy, z in ((roof_front + 0.05, ry - 0.03, 0.03), (roof_back - 0.03, ry - 0.03, 0.03), (roof_front + 0.04, ry, 0.045),
+                                                          (roof_back - 0.02, ry, 0.045), (roof_front - 0.02, ry - 0.08, 0.078), (roof_back, ry - 0.08, 0.078)) for sd in (-1, 1)],
+                'Paint', bevel=0.006)
+    body.convex([(x, sd * yy, roof_z + z) for x, yy, z in ((roof_front + 0.03, ry - 0.04, 0.032), (roof_front + 0.03, ry - 0.06, 0.062), (roof_front + 0.2, ry - 0.14, -0.012),
+                                                          (roof_front + 0.2, ry - 0.14, 0.006)) for sd in (-1, 1)], 'Trim', bevel=0.005)
+    body.convex([(x, sd * yy, roof_z + z) for x, yy, z in ((roof_back + 0.02, ry - 0.08, 0.05), (roof_back + 0.02, ry - 0.08, 0.075), (roof_back - 0.26, ry - 0.02, 0.1),
+                                                          (roof_back - 0.26, ry - 0.02, 0.12)) for sd in (-1, 1)], 'Trim', bevel=0.005)
+    for sd in (-1, 1):
+        body.convex([(x, sd * yy, roof_z + z) for x, z in ((roof_back - 0.04, 0.03), (roof_back - 0.28, 0.0), (roof_back - 0.28, 0.14), (roof_back - 0.08, 0.09))
+                     for yy in (ry - 0.03, ry - 0.005)], 'Trim', bevel=0.004)
+    light_bars(b, roof_front - 0.03, roof_z + 0.13, 0.9, 4, 0.8, 0.3, 0.09, 0.01)
+    spot_lamps(b, roof_front + 0.03, (-tw * 0.8, tw * 0.8), roof_z + 0.1, 0.045,
+               lambda p, yy: p.box((roof_front, yy, roof_z + 0.05), (0.03, 0.03, 0.06), 'Graphite'))
+    safety_whip(b, floor, roof_z)
+
+    # The nose: a wedge with cut edges, still narrow so the shocks stand outside it, and a mask ahead of them.
+    def wedge(yb, zb, zt):
+        return [(0, zb), (yb * 0.7, zb), (yb, zb + 0.07), (yb, zt - 0.1), (yb * 0.55, zt), (0.07, zt + 0.02), (0, zt + 0.02)]
+
+    nose = Part('Nose')
+    nfaces = nose.loft([(1.68, wedge(0.2, 0.62, 0.84)), (1.5, wedge(0.23, 0.57, 0.92)), (1.2, wedge(0.25, 0.52, 1.0)), (1.0, wedge(0.26, 0.5, 1.05)),
+                        (0.95, wedge(0.58, 0.48, 1.08)), (0.85, wedge(0.61, floor + 0.05, 1.07))], 'Paint')
+    for (i, j, sd), f in nfaces.items():
+        if j == 5:
+            nose._paint([f], 'Magenta')
+        elif j == 0:
+            nose._paint([f], 'Graphite')
+    nose.round_edges(0.01)
+    body.join(nose)
+    body.convex([(x, sd * yy, z) for x, yy, z in ((1.7, 0.16, 0.86), (1.72, 0.12, 0.66), (1.62, 0.4, 0.93), (1.68, 0.36, 0.74), (1.58, 0.4, 0.92), (1.6, 0.34, 0.72), (1.6, 0.12, 0.64),
+                                                  (1.58, 0.16, 0.86)) for sd in (-1, 1)], 'Graphite', bevel=0.008)
+    body.convex([(x, sd * yy, z) for x, yy, z in ((1.728, 0.1, 0.67), (1.708, 0.13, 0.83), (1.69, 0.1, 0.67), (1.68, 0.13, 0.83)) for sd in (-1, 1)], 'Shadow')
+    for sd in (-1, 1):
+        # The fangs: a brow along the mask's top edge, and a slim one down from its inner end.
+        body.convex([(x + dx, sd * yy, z + dz) for x, yy, z in ((1.7, 0.19, 0.845), (1.636, 0.385, 0.905)) for dx in (0.014, -0.02) for dz in (-0.02, 0.008)], 'Lamp', bevel=0.004)
+        body.convex([(x + dx, sd * (yy + dy), z) for x, yy, z in ((1.7, 0.2, 0.825), (1.712, 0.165, 0.7)) for dx in (0.014, -0.02) for dy in (0.0, 0.03)], 'Lamp', bevel=0.004)
+        body.convex([(x + dx, sd * (yy + dy), z) for x, yy, z in ((1.672, 0.3, 0.84), (1.69, 0.28, 0.77)) for dx in (0.016, -0.02) for dy in (-0.035, 0.035)], 'Lamp', bevel=0.006)
+    shock_hoop(b, tw, floor)
+    # The bumper: a flat-sided bar with a bright skid plate under it.
+    body.sweep([(1.42, -0.42, 0.47), (1.74, -0.4, 0.56), (1.78, -0.2, 0.58), (1.78, 0.2, 0.58), (1.74, 0.4, 0.56), (1.42, 0.42, 0.47)], 0.028, 'Trim',
+               sides=seg(10, 6), bend=0.04)
+    body.convex([(x, sd * yy, z) for x, yy, z in ((1.76, 0.18, 0.55), (1.77, 0.18, 0.56), (1.45, 0.24, 0.45), (1.45, 0.24, 0.465)) for sd in (-1, 1)], 'Alloy', bevel=0.004)
+    buggy_dash(b, roof_front, roof_z, floor)
+
+    # Fenders: flat-topped, in the body colour, with a dark lip. The wheels just reach them at full bump.
+    for x in (t['cg_front'], -t['cg_rear']):
+        square_arch(body, x, b.r, 0.75, 44, 68, 0.02, 0.028, 0.6, 0.92, 'Paint', bevel=0.006)
+        square_arch(body, x, b.r, 0.74, 42, 68, 0.03, 0.03, 0.92, 0.945, 'Trim', bevel=0.005)
+
+    # The engine, a stepped deck over it, and the lamps across the tail.
+    buggy_engine(b, floor)
+    body.convex([(x, sd * yy, floor + z) for x, yy, z in ((-0.72, 0.46, 0.57), (-0.72, 0.46, 0.63), (-1.54, 0.5, 0.57), (-1.56, 0.44, 0.63), (-1.56, 0.5, 0.6)) for sd in (-1, 1)],
+                'Paint', bevel=0.008)
+    for k in range(5):
+        body.box((-0.95 - k * 0.08, 0, floor + 0.632), (0.035, 0.6, 0.012), 'Graphite')
+    body.box((-1.55, 0, floor + 0.5), (0.03, 0.94, 0.12), 'Trim', bevel=0.01)
+    for sd in (-1, 1):
+        led_lamp(body, -1.565, sd * 0.33, floor + 0.52, 0.2, 0.022, face=-1, mat='TailLamp')
+        led_lamp(body, -1.565, sd * 0.42, floor + 0.475, 0.03, 0.05, face=-1, mat='TailLamp')
+    led_lamp(body, -1.565, 0, floor + 0.5, 0.3, 0.03, face=-1)
+
+    buggy_driveline(b)
+    buggy_frames(b, hoop_x, roof_front, roof_back, roof_z, tw, floor, cage='Trim')
+    buggy_bolt_ons(b, floor, tw)
+
+
+def buggy_frames(b, hoop_x, roof_front, roof_back, roof_z, tw, floor, cage='Magenta'):
     # The plain tube frame is the cage above; gussets add plates in the
     # joints, and chromoly adds extra bracing (thinner tubes do more work).
     p = b.fit('frame', ['tubeFrame', 'gussetedTube', 'chromolyTube'])
@@ -3830,11 +4610,11 @@ def buggy_frames(b, hoop_x, roof_front, roof_back, roof_z, tw, floor):
     b.add(p)
     p = b.fit('frame', ['chromolyTube'])
     y = tw * 0.95
-    p.tube((roof_back, -y, roof_z), (roof_front, y, roof_z), 0.018, 'Magenta')
-    p.tube((roof_back, y, roof_z), (roof_front, -y, roof_z), 0.018, 'Magenta')
-    p.tube((hoop_x, -tw, floor + 0.05), (hoop_x - 0.03, tw, floor + 0.88), 0.018, 'Magenta')
+    p.tube((roof_back, -y, roof_z), (roof_front, y, roof_z), 0.018, cage)
+    p.tube((roof_back, y, roof_z), (roof_front, -y, roof_z), 0.018, cage)
+    p.tube((hoop_x, -tw, floor + 0.05), (hoop_x - 0.03, tw, floor + 0.88), 0.018, cage)
     for sd in (-1, 1):
-        p.tube((0.85, sd * tw, floor + 0.05), (roof_front - 0.25, sd * tw * 0.96, roof_z - 0.25), 0.018, 'Magenta')
+        p.tube((0.85, sd * tw, floor + 0.05), (roof_front - 0.25, sd * tw * 0.96, roof_z - 0.25), 0.018, cage)
     b.add(p)
 
 
@@ -3924,10 +4704,12 @@ def buggy_bolt_ons(b, floor, tw):
 
 def main():
     os.makedirs(OUT_DIR, exist_ok=True)
-    # `-- light4x4` builds just that truck; add `full` or `lite` for just that build of it.
+    # `-- light4x4` builds just that truck and its newer bodies; add `full` or `lite`
+    # for just that build of it, and `truck` or a year (`1997`) for just that file.
     only = [a for a in sys.argv[sys.argv.index('--') + 1:]] if '--' in sys.argv else []
     builds = [a for a in only if a in ('full', 'lite')]
-    only = [a for a in only if a not in ('full', 'lite')]
+    files = [a for a in only if a == 'truck' or a.isdigit()]
+    only = [a for a in only if a not in ('full', 'lite') and a not in files]
     skip = {'full', 'lite'} - set(builds) if builds else set()
     for cls, t in TRUCKS.items():
         if only and cls not in only:
@@ -3938,7 +4720,9 @@ def main():
                 continue
             global HD
             HD = not lite
-            build_truck(cls, t, materials, lite)
+            for year in [None] + sorted(bodies()[cls])[1:]:
+                if not files or (str(year) if year else 'truck') in files:
+                    build_truck(cls, t, materials, lite, year)
 
 
 main()

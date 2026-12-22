@@ -101,10 +101,12 @@ export interface Livery {
   number: number | null
   /** Stickers you've peeled off (`StickerId`s); every other one you've earned goes on. */
   peeled: string[]
+  /** The body you've picked for a class (its year, src/data/bodies.ts); left out for the factory's. */
+  bodies: Partial<Record<ClassId, number>>
 }
 
 /** A garage that hasn't been to the paint shop: the trucks as they come from the factory. */
-export const DEFAULT_LIVERY: Livery = { body: 'factory', trim: 'factory', stripe: 'factory', number: null, peeled: [] }
+export const DEFAULT_LIVERY: Livery = { body: 'factory', trim: 'factory', stripe: 'factory', number: null, peeled: [], bodies: {} }
 
 /** Race numbers you can pick. */
 export const NUMBER_RANGE = { min: 1, max: 999 } as const
@@ -118,8 +120,10 @@ export const DEFAULT_NUMBER: Readonly<Record<ClassId, number>> = { light4x4: 14,
 
 // ── What the 3D truck is given ──
 
-/** Everything the renderer needs to paint one truck: colours, a number and the words on its stickers. */
+/** Everything the renderer needs to dress one truck: its body, colours, a number and the words on its stickers. */
 export interface TruckPaint {
+  /** Which of the class's bodies it wears (its year, src/data/bodies.ts). */
+  bodyYear: number
   /** sRGB hex for each slot. */
   body: string
   bodyFinish: PaintFinish

@@ -54,6 +54,7 @@ import { DEV_EVENT } from './events'
 import type { EventCareer } from './contest'
 import { raidNeedsCard } from './raidNeeds'
 import { marathonWords, ordinal, raidRockLine, raidStuckLine, raidTable, sparesList, type RaidCareer } from './raid'
+import { freshBody } from './livery'
 import { farewellText, logbookBlock, oldTrucksBlock } from './logbook'
 import { firstJobGuide } from './tutorial'
 
@@ -753,6 +754,7 @@ export function careerPanel(store: BuildStore, saves?: CareerSaves, showTerm: (i
         // Two taps, like selling: a truck is the biggest thing the garage buys (playtest, 26 November 2026).
         const b = sureButton(tf('career.buyTruck', { cls: t(cls.name), price: money(price) }), t('career.buyTruckSure'), () => {
           buyTruck(career, cls.id)
+          freshBody(cls.id)
           save()
           syncBench()
           render()

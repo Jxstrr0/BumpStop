@@ -19,9 +19,9 @@ import type { ClassId } from '../data/classes'
 import { loadKit } from './scenery'
 import { preloadTruck } from './truckModel'
 
-export async function preload3d(cls: ClassId): Promise<void> {
+export async function preload3d(cls: ClassId, body: number): Promise<void> {
   await Promise.allSettled([
-    preloadTruck(cls),
+    preloadTruck(cls, body),
     loadKit(),
     import('./trackView'),
   ])

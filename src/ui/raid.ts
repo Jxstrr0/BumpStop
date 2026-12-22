@@ -32,6 +32,7 @@
 import { clipCall } from '../audio/pacenotes'
 import { getRadio } from '../audio/radio'
 import { CLASSES } from '../data/classes'
+import type { TruckPaint } from '../data/livery'
 import type { RadioLine } from '../data/radio'
 import type { GroundId } from '../data/ground'
 import { raidPlace } from '../data/places'
@@ -225,15 +226,18 @@ const MEET_CALL: Readonly<Record<EncounterKind, RadioLine>> = {
   stopped: 'truckStopped',
 }
 
+/** What a rival's truck wears: its body, and the team's colours, number and name, or a privateer's own paint (`src/sim/livery.ts`). */
+function meetPaint(e: Encounter, cls: ClassId, year: number, field: readonly Rival[] | undefined): TruckPaint {
+  const who = (field ?? RIVALS).find((x) => x.id === e.id) ?? RIVALS.find((x) => x.id === e.id)
+  return who ? rivalPaint(who, cls, year) : privateerPaint(Number(/\d+/.exec(e.id)?.[0] ?? 0), cls, year)
+}
+
 /**
- * A rival truck for the 3D: its livery (the team's colours, number and name,
- * or a privateer's own paint, `src/sim/livery.ts`), the class's stock truck
+ * A rival truck for the 3D: its paint, the class's stock truck
  * (the field's own builds aren't kept with the raid), and for a stopped one
  * what broke, on the side that faces the road.
  */
-function rivalShowFor(e: Encounter, cls: ClassId, field: readonly Rival[] | undefined, onLevel: () => void): RivalShow {
-  const who = (field ?? RIVALS).find((x) => x.id === e.id) ?? RIVALS.find((x) => x.id === e.id)
-  const paint = who ? rivalPaint(who) : privateerPaint(Number(/\d+/.exec(e.id)?.[0] ?? 0))
+function rivalShowFor(e: Encounter, cls: ClassId, paint: TruckPaint, onLevel: () => void): RivalShow {
   const broken = e.kind !== 'stopped' || !e.trouble ? null
     : e.trouble === 'tire' || e.trouble === 'axle' || e.trouble === 'mount' ? { corner: 0, kind: e.trouble }
       : e.trouble === 'bottoming' ? { corner: 2, kind: 'mount' as const }
@@ -988,7 +992,9 @@ export function raidPanel(store: BuildStore, saves?: RaidSaves, career?: RaidCar
         skipAsked = true
         radio.hush()
       }
-      await view3d.setLeg(r.truck, clips, raidPlace(s.entry.raid, r.stage))
+      const cls = r.truck.build.cls
+      const paints = new Map(legMeets.map((e) => [e, meetPaint(e, cls, store.year(), s.entry.field)]))
+      await view3d.setLeg(r.truck, clips, raidPlace(s.entry.raid, r.stage), [...new Set([...paints.values()].map((p) => p.bodyYear))])
       // The truck moves off as the co-driver finishes "Three, two, one… go!" (or "Right. Off we go.").
       await radio.quiet(3500)
       if (run !== r) return
@@ -1006,7 +1012,7 @@ export function raidPanel(store: BuildStore, saves?: RaidSaves, career?: RaidCar
         const meet = meetOf.get(i)
         const rival = meet
           ? {
-              show: rivalShowFor(meet, r.truck.build.cls, s.entry.field, () => {
+              show: rivalShowFor(meet, cls, paints.get(meet)!, () => {
                 if (run !== r) return
                 if (meet.kind === 'rub') call(['doors'], true)
                 else if (meet.kind === 'pass') call(['through'])

@@ -41,6 +41,7 @@ import { KITS } from '../data/kit'
 import type { SlotId } from '../data/parts'
 import type { TruckPaint } from '../data/livery'
 import type { Grime } from '../sim/grime'
+import { firstBody } from '../data/bodies'
 import { loadGlb } from './glb'
 import { grimeUniforms, setGrimeUniforms, type GrimeUniforms } from './grime'
 import { decalCanvas, decalFonts, drawDecals, liveryUniforms, prepareLivery, setLiveryColours, type LiveryInfo, type LiveryUniforms } from './livery'
@@ -115,30 +116,24 @@ export type FittedParts = Readonly<Partial<Record<SlotId, string>>>
 /** One entry per model file, so a class's full and lite models can both be loaded in one visit. */
 const cache = new Map<string, Promise<THREE.Group>>()
 
-/**
- * The model file for a class at the graphics tier in play: the lighter
- * `truck-<class>-lite` on a tier with `liteModels` (src/data/graphics.ts),
- * the full `truck-<class>` otherwise. Both have the same parts and node names.
- */
-function modelFile(cls: ClassId): string {
-  return tierSettings().liteModels ? `truck-${cls}-lite` : `truck-${cls}`
-}
-
-/** Load one model file, once; a failed load (offline, say) doesn't stick. */
-function loadFile(file: string, cls: ClassId): Promise<THREE.Group> {
-  let p = cache.get(file)
+/** Make one truck, once; a failed load (offline, say) doesn't stick. */
+function loadOnce(name: string, make: () => Promise<THREE.Group>): Promise<THREE.Group> {
+  let p = cache.get(name)
   if (!p) {
-    p = loadGlb(file).then((scene) => {
-      // Paint and metal need the world to mirror; the copies share these materials.
-      truckReflections(scene)
-      // Find the body paint, trim, stripe and number boards, for liveries (the copies share the marks).
-      prepareLivery(scene, cls)
-      return scene
-    })
-    cache.set(file, p)
-    p.catch(() => cache.delete(file))
+    p = make()
+    cache.set(name, p)
+    p.catch(() => cache.delete(name))
   }
   return p
+}
+
+/** Get a freshly loaded truck ready to copy. */
+function prepared(scene: THREE.Group, cls: ClassId): THREE.Group {
+  // Paint and metal need the world to mirror; the copies share these materials.
+  truckReflections(scene)
+  // Find the body paint, trim, stripe and number boards, for liveries (the copies share the marks).
+  prepareLivery(scene, cls)
+  return scene
 }
 
 /**
@@ -151,17 +146,50 @@ function loadFile(file: string, cls: ClassId): Promise<THREE.Group> {
  * it's been seen (src/pwa/precache.ts). So if the full model can't be
  * fetched, the lite one stands in rather than showing no truck.
  */
-async function loadScene(cls: ClassId, liteOnly = false): Promise<THREE.Group> {
-  return (await loadShared(cls, liteOnly)).clone(true)
+async function loadScene(cls: ClassId, liteOnly: boolean, body: number): Promise<THREE.Group> {
+  return (await loadShared(cls, liteOnly, body)).clone(true)
 }
 
-/** The shared, unposed model (with the lite stand-in if the full one can't be fetched). */
-function loadShared(cls: ClassId, liteOnly = false): Promise<THREE.Group> {
-  const file = liteOnly ? `truck-${cls}-lite` : modelFile(cls)
-  const lite = `truck-${cls}-lite`
-  return loadFile(file, cls).catch((err: unknown) => {
-    if (file === lite) throw err
-    return loadFile(lite, cls)
+/** The shared, unposed model. If a file can't be fetched, the lite one stands in, then the class's first body. */
+function loadShared(cls: ClassId, liteOnly: boolean, body: number): Promise<THREE.Group> {
+  const full = !liteOnly && !tierSettings().liteModels
+  return loadWithBody(cls, body, full ? '' : '-lite').catch((err: unknown) => {
+    if (full) return loadShared(cls, true, body)
+    if (body !== firstBody(cls)) return loadShared(cls, true, firstBody(cls))
+    throw err
+  })
+}
+
+/**
+ * A class's truck wearing one of its bodies (src/data/bodies.ts). The first
+ * body is in the truck's own file. A newer one is a small file holding just
+ * the nodes it changes (the shell, and the bolt-ons that follow its shape):
+ * they take the place of the truck's nodes of the same names.
+ */
+function loadWithBody(cls: ClassId, body: number, detail: '' | '-lite'): Promise<THREE.Group> {
+  const truck = `truck-${cls}${detail}`
+  if (body === firstBody(cls)) return loadOnce(truck, async () => prepared(await loadGlb(truck), cls))
+  const file = `body-${cls}-${body}${detail}`
+  return loadOnce(file, async () => {
+    const [base, parts] = await Promise.all([loadWithBody(cls, firstBody(cls), detail), loadGlb(file)])
+    const scene = base.clone(true)
+    // The same paint, glass and lamps as the rest of the truck.
+    const materials = new Map<string, THREE.Material>()
+    scene.traverse((o) => {
+      const m = (o as THREE.Mesh).material as THREE.Material | undefined
+      if (m) materials.set(m.name, m)
+    })
+    for (const part of [...parts.children]) {
+      const old = scene.getObjectByName(part.name)
+      if (!old?.parent) continue
+      old.parent.add(part)
+      old.removeFromParent()
+      part.traverse((o) => {
+        const mesh = o as THREE.Mesh
+        if (mesh.isMesh) mesh.material = materials.get((mesh.material as THREE.Material).name) ?? mesh.material
+      })
+    }
+    return prepared(scene, cls)
   })
 }
 
@@ -169,8 +197,8 @@ function loadShared(cls: ClassId, liteOnly = false): Promise<THREE.Group> {
  * Fetch and unpack a class's model for the tier in play without making a
  * copy, so the first 3D view to need it has it at once (`preload.ts`).
  */
-export async function preloadTruck(cls: ClassId): Promise<void> {
-  await loadShared(cls)
+export async function preloadTruck(cls: ClassId, body: number): Promise<void> {
+  await loadShared(cls, false, body)
 }
 
 const DOWN = new THREE.Vector3(0, -1, 0)
@@ -180,6 +208,8 @@ const SPIN_AXIS = new THREE.Vector3(0, 0, 1)
 export class TruckModel {
   readonly root: THREE.Group
   readonly cls: ClassId
+  /** Which of the class's bodies it wears. */
+  readonly year: number
   /** Tire radius (m). */
   readonly radius: number
   /** Front and rear axle positions along X, and the track (m). */
@@ -227,13 +257,18 @@ export class TruckModel {
   /** This copy's see-through materials for Both, one per solid one, made the first time. */
   private clear = new Map<THREE.Material, THREE.Material>()
 
-  /** `lite` always takes the lighter model, whatever the tier (a rival truck on a stage: it's only on screen for a moment). */
-  static async load(cls: ClassId, lite = false): Promise<TruckModel> {
-    return new TruckModel(cls, await loadScene(cls, lite))
+  /**
+   * `year` is which of the class's bodies it wears (src/data/bodies.ts).
+   * `lite` always takes the lighter model, whatever the tier (a rival truck
+   * on a stage: it's only on screen for a moment).
+   */
+  static async load(cls: ClassId, year: number, lite = false): Promise<TruckModel> {
+    return new TruckModel(cls, year, await loadScene(cls, lite, year))
   }
 
-  private constructor(cls: ClassId, scene: THREE.Group) {
+  private constructor(cls: ClassId, year: number, scene: THREE.Group) {
     this.cls = cls
+    this.year = year
     this.root = scene
     const find = (name: string): THREE.Object3D => {
       const o = scene.getObjectByName(name)

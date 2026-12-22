@@ -106,7 +106,7 @@ export function truckView(store: BuildStore): TruckViewHandle {
       describe()
       // The truck wears the garage's livery (or a privateer's, on a contract), and repaints when it changes.
       garage.setPaint(benchPaint(truck.build.cls))
-      onLiveryChange(() => garage?.setPaint(benchPaint(store.cls())))
+      onLiveryChange(update)
       shown = garage.show(truck.build.cls, stanceOf(truck), truck.build.parts).then(
         () => { status.hidden = true },
         (err) => fail(err),
