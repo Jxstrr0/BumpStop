@@ -24,6 +24,7 @@ import { applyDev, devPanel } from './ui/devMode'
 import { el, reveal } from './ui/dom'
 import { openGarage, type Garage } from './ui/garage'
 import { helpPanel } from './ui/help'
+import { benchPaint } from './ui/livery'
 import { bindLoadingScreen } from './ui/loading'
 import { roadbookStrip } from './ui/preview'
 import { startOffline } from './pwa/register'
@@ -163,7 +164,7 @@ function warmUp3d(cls: ClassId): void {
   const connection = (navigator as Navigator & { connection?: { saveData?: boolean } }).connection
   if (connection?.saveData) return
   const go = () => {
-    import('./render/preload').then((m) => m.preload3d(cls)).catch(() => {
+    import('./render/preload').then((m) => m.preload3d(cls, benchPaint(cls).bodyYear)).catch(() => {
       // Only a head start: the views load what they need themselves.
     })
   }

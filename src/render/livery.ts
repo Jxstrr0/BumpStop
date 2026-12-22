@@ -98,7 +98,8 @@ export function cornerKind(r: number, g: number, b: number, u: number, v: number
 /**
  * Mark every corner of a freshly loaded model with what it is (body, trim,
  * stripe, board or nothing) and find its number boards. Run once per model
- * file: the copies share the marks.
+ * file: the copies share the marks. (A truck in a newer body shares the rest
+ * of its meshes with the first one, already marked.)
  */
 export function prepareLivery(scene: THREE.Group, cls: ClassId): LiveryInfo {
   const looks = liveryLooks(cls)
@@ -107,12 +108,10 @@ export function prepareLivery(scene: THREE.Group, cls: ClassId): LiveryInfo {
   const found = { body: 0, trim: 0, stripe: 0, board: 0 }
   const names = Object.keys(KIND) as (keyof typeof KIND)[]
   const box = { right: null as Board | null, left: null as Board | null }
-  const done = new Set<THREE.BufferGeometry>()
   scene.traverse((o) => {
     const mesh = o as THREE.Mesh
-    if (!mesh.isMesh || done.has(mesh.geometry)) return
+    if (!mesh.isMesh || mesh.geometry.hasAttribute('liveryKind')) return
     const geo = mesh.geometry
-    done.add(geo)
     const count = geo.getAttribute('position').count
     const kinds = new Uint8Array(count)
     const col = geo.getAttribute('color')

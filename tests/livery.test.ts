@@ -10,17 +10,18 @@
 import { readFileSync } from 'node:fs'
 import { gunzipSync } from 'node:zlib'
 import { describe, expect, it } from 'vitest'
+import { BODY_YEARS, firstBody, newestBody } from '../src/data/bodies'
 import { PRIVATEERS, SPONSORS, TEAM_IDS, TEAMS } from '../src/data/career'
 import { CLASSES, type ClassId } from '../src/data/classes'
 import {
   DECAL_BANDS, DECAL_PLACES, DEFAULT_LIVERY, DEFAULT_NUMBER, LONGLIGHT_LIVERY, MODEL_BOARD, MODEL_PAINT, MODEL_STRIPE, PAINTS, PRIVATEER_COLOURS, SUPPORTER_STICKER,
-  TEAM_COLOURS, type SideRect,
+  TEAM_COLOURS, type Livery, type SideRect,
 } from '../src/data/livery'
 import { RIVALS } from '../src/data/raids'
 import { t } from '../src/data/strings'
 import { newSave, readSave } from '../src/persist/save'
 import { cornerKind, KIND, liveryLooks } from '../src/render/livery'
-import { newCareer, sponsorName } from '../src/sim/career'
+import { buyTruck, newCareer, sponsorName, type CareerState } from '../src/sim/career'
 import { earnedStickers, playerPaint, privateerPaint, rivalPaint, teamPaint, tidyLivery } from '../src/sim/livery'
 
 // ── Reading the models (as tests/models.test.ts does) ──
@@ -59,9 +60,12 @@ function numbers(doc: Gltf, bin: Buffer, index: number): number[][] {
   return out
 }
 
+/** Every body's file name: a class's first is in the truck's own model, the newer ones have their own (src/data/bodies.ts). */
+const BODIES = CLASSES.flatMap(({ id }) => BODY_YEARS[id].map((year) => ({ cls: id, file: year === firstBody(id) ? `truck-${id}` : `body-${id}-${year}` })))
+
 /** Each corner of the body shell's painted mesh: what it is, where, and which way it faces. */
-function shellCorners(cls: ClassId, build: '' | '-lite') {
-  const { doc, bin } = readModel(`public/models/truck-${cls}${build}.glb.gz`)
+function shellCorners(cls: ClassId, file: string) {
+  const { doc, bin } = readModel(`public/models/${file}.glb.gz`)
   const node = doc.nodes.find((n) => n.name === 'BodyShell')!
   const truck = doc.materials.findIndex((m) => m.name === 'Truck')
   const looks = liveryLooks(cls)
@@ -81,10 +85,10 @@ const inside = (r: SideRect, f: SideRect) => r.x0 >= f.x0 && r.x1 <= f.x1 && r.y
 const overlaps = (a: SideRect, b: SideRect) => a.x0 < b.x1 && b.x0 < a.x1 && a.y0 < b.y1 && b.y0 < a.y1
 
 describe('finding the paint on the models', () => {
-  for (const c of CLASSES) {
+  for (const { cls, file } of BODIES) {
     for (const build of ['', '-lite'] as const) {
-      it(`${c.id}${build}: body, trim, stripe and both number boards are found`, () => {
-        const corners = shellCorners(c.id, build)
+      it(`${file}${build}: body, trim, stripe and both number boards are found`, () => {
+        const corners = shellCorners(cls, file + build)
         const count = (k: number) => corners.filter((x) => x.kind === k).length
         expect(count(KIND.body)).toBeGreaterThan(200)
         expect(count(KIND.trim)).toBeGreaterThan(200)
@@ -97,7 +101,7 @@ describe('finding the paint on the models', () => {
           const xs = board.map((x) => x.pos[0]!)
           const ys = board.map((x) => x.pos[1]!)
           const rect = { x0: Math.min(...xs), x1: Math.max(...xs), y0: Math.min(...ys), y1: Math.max(...ys) }
-          const places = DECAL_PLACES[c.id]
+          const places = DECAL_PLACES[cls]
           expect(inside(rect, places.frame)).toBe(true)
           if (places.title) expect(overlaps(rect, places.title)).toBe(false)
           for (const s of places.stickers) expect(overlaps(rect, s)).toBe(false)
@@ -148,7 +152,7 @@ describe('stickers come with sponsors', () => {
     const s = earnedStickers(c)
     expect(s.map((x) => x.text)).toEqual([t(sponsorName(c, SPONSORS[1]!)), t(sponsorName(c, SPONSORS[0]!))])
     expect(s.map((x) => x.title)).toEqual([true, false])
-    const paint = playerPaint(DEFAULT_LIVERY, 'light4x4', c)
+    const paint = playerPaint(DEFAULT_LIVERY, 'light4x4', 1985, c)
     expect(paint.title).toBe(s[0]!.text)
     expect(paint.stickers).toEqual([s[1]!.text])
   })
@@ -159,15 +163,15 @@ describe('stickers come with sponsors', () => {
     expect(s).toHaveLength(4)
     expect(s.at(-1)!.id).toBe('longOne:1999')
     const peeled = { ...DEFAULT_LIVERY, peeled: s.map((x) => x.id) }
-    const paint = playerPaint(peeled, 'heavy', c)
+    const paint = playerPaint(peeled, 'heavy', 1985, c)
     expect(paint.title).toBe(s[0]!.text)
     expect(paint.stickers).toEqual([])
   })
 
   it('a Longlight Supporter gets the Supporter sticker, which peels off too', () => {
-    expect(playerPaint(DEFAULT_LIVERY, 'sxs', null).supporter).toBe(false)
-    expect(playerPaint(DEFAULT_LIVERY, 'sxs', null, true).supporter).toBe(true)
-    expect(playerPaint({ ...DEFAULT_LIVERY, peeled: [SUPPORTER_STICKER] }, 'sxs', null, true).supporter).toBe(false)
+    expect(playerPaint(DEFAULT_LIVERY, 'sxs', 2005, null).supporter).toBe(false)
+    expect(playerPaint(DEFAULT_LIVERY, 'sxs', 2005, null, true).supporter).toBe(true)
+    expect(playerPaint({ ...DEFAULT_LIVERY, peeled: [SUPPORTER_STICKER] }, 'sxs', 2005, null, true).supporter).toBe(false)
   })
 })
 
@@ -182,7 +186,7 @@ describe('Longlight Supporter colours', () => {
 describe('your paint', () => {
   it('starts as the factory colours with the class number', () => {
     for (const c of CLASSES) {
-      const p = playerPaint(DEFAULT_LIVERY, c.id, null)
+      const p = playerPaint(DEFAULT_LIVERY, c.id, 2025, null)
       expect(p.body).toBe(MODEL_PAINT[c.id].body)
       expect(p.trim).toBe(MODEL_PAINT[c.id].trim)
       expect(p.stripe).toBe(MODEL_STRIPE)
@@ -200,14 +204,14 @@ describe('your paint', () => {
   })
 
   it('takes the picked colours, finish and number', () => {
-    const p = playerPaint({ body: 'silver', trim: 'black', stripe: 'signal', number: 88, peeled: [] }, 'sxs', null)
+    const p = playerPaint({ body: 'silver', trim: 'black', stripe: 'signal', number: 88, peeled: [], bodies: {} }, 'sxs', 2005, null)
     expect(p).toMatchObject({ body: '#A4A9AF', bodyFinish: 'metal', trim: '#1D1E20', trimFinish: 'matte', stripe: '#C0262D', number: 88 })
   })
 
   it('a saved livery is tidied: junk goes back to the factory', () => {
     expect(tidyLivery(undefined)).toEqual(DEFAULT_LIVERY)
     expect(tidyLivery({ body: 'tartan', trim: 'rust', stripe: 7, number: 1000, peeled: ['sponsor:0', 3] }))
-      .toEqual({ body: 'factory', trim: 'rust', stripe: 'factory', number: null, peeled: ['sponsor:0'] })
+      .toEqual({ body: 'factory', trim: 'rust', stripe: 'factory', number: null, peeled: ['sponsor:0'], bodies: {} })
     expect(tidyLivery({ number: 0 }).number).toBeNull()
     expect(tidyLivery({ number: 12.5 }).number).toBeNull()
   })
@@ -215,7 +219,7 @@ describe('your paint', () => {
   it('is kept in the garage save, and older saves get the factory paint', () => {
     const save = newSave()
     expect(save.livery).toEqual(DEFAULT_LIVERY)
-    save.livery = { body: 'rally', trim: 'graphite', stripe: 'mustard', number: 22, peeled: ['longOne:1999'] }
+    save.livery = { body: 'rally', trim: 'graphite', stripe: 'mustard', number: 22, peeled: ['longOne:1999'], bodies: { heavy: 1999 } }
     expect(readSave(JSON.parse(JSON.stringify(save))).livery).toEqual(save.livery)
     const old = JSON.parse(JSON.stringify(newSave())) as Record<string, unknown>
     delete old.livery
@@ -238,7 +242,7 @@ describe('rival colours', () => {
     // None in your truck's factory birch, so you can tell yours apart.
     expect(bodies).not.toContain('birch')
     for (const id of TEAM_IDS) {
-      const p = teamPaint(id, 7)
+      const p = teamPaint(id, 7, 'heavy', 2000)
       expect(p.title).toBe(t(`team.${id}`))
       expect(p.number).toBe(7)
     }
@@ -246,14 +250,67 @@ describe('rival colours', () => {
 
   it('every rival in a raid field gets paint: works teams theirs, privateers by number with no name', () => {
     for (const r of RIVALS) {
-      const p = rivalPaint(r)
+      const p = rivalPaint(r, 'light4x4', 2000)
       expect(p.number).toBe(r.number)
       if (r.team === 'team.privateer') expect(p.title).toBeNull()
       else expect(p.title).toBe(t(r.team))
     }
     for (const n of [31, 47, 58, 512, 518, 527, 318, 322, 326]) {
-      const p = privateerPaint(n)
+      const p = privateerPaint(n, 'sxs', 2010)
       expect(PRIVATEER_COLOURS.map((id) => PAINTS.find((x) => x.id === id)!.hex)).toContain(p.body)
     }
+  })
+})
+
+describe('bodies over the years', () => {
+  const bodyOf = (l: Livery, cls: ClassId, year: number, c: CareerState | null = null) => playerPaint(l, cls, year, c).bodyYear
+  const owner = (year: number) => {
+    const c = { ...newCareer(7), year, money: 1e6 }
+    buyTruck(c, 'light4x4')
+    return c
+  }
+
+  it('the newest body for a year, and the first one before any is out', () => {
+    expect(BODY_YEARS.light4x4.map((y) => newestBody('light4x4', y))).toEqual(BODY_YEARS.light4x4)
+    expect(newestBody('light4x4', 1996)).toBe(1985)
+    expect(newestBody('heavy', 2025)).toBe(2013)
+    expect(newestBody('sxs', 1985)).toBe(2005)
+  })
+
+  it('a free play truck goes with the year; a career truck keeps the body of the year it was bought', () => {
+    expect(bodyOf(DEFAULT_LIVERY, 'light4x4', 2003)).toBe(1997)
+    const c = owner(1990)
+    c.year = 2020
+    expect(bodyOf(DEFAULT_LIVERY, 'light4x4', 2020, c)).toBe(1985)
+    expect(bodyOf(DEFAULT_LIVERY, 'heavy', 2020, c)).toBe(2013)
+  })
+
+  it('a body you pick stays on, but never before it was out', () => {
+    const l = { ...DEFAULT_LIVERY, bodies: { light4x4: 1997 } }
+    expect(bodyOf(l, 'light4x4', 2020)).toBe(1997)
+    expect(bodyOf(l, 'light4x4', 1990)).toBe(1985)
+    expect(bodyOf(l, 'light4x4', 2020, owner(1990))).toBe(1997)
+  })
+
+  it('works teams run the newest body, and privateers a mix of old and new', () => {
+    expect(teamPaint('brannigan', 7, 'heavy', 2013).bodyYear).toBe(2013)
+    const seen = new Set([31, 47, 58].map((n) => privateerPaint(n, 'light4x4', 2015).bodyYear))
+    expect(seen.size).toBeGreaterThan(1)
+  })
+
+  it('only real bodies come out of a save', () => {
+    expect(tidyLivery({ bodies: { light4x4: 1998, heavy: 2013, sxs: '2015', tank: 1985 } }).bodies).toEqual({ heavy: 2013 })
+    expect(tidyLivery({ bodies: 5 }).bodies).toEqual({})
+  })
+
+  it('a career truck from before the bodies came keeps the look it had', () => {
+    const save = newSave()
+    save.career = owner(2012)
+    expect(readSave(JSON.parse(JSON.stringify(save))).livery.bodies).toEqual({})
+    const old = JSON.parse(JSON.stringify(save)) as { livery?: { bodies?: unknown } }
+    delete old.livery!.bodies
+    expect(readSave(old).livery.bodies).toEqual({ light4x4: 1985 })
+    delete old.livery
+    expect(readSave(old).livery.bodies).toEqual({ light4x4: 1985 })
   })
 })

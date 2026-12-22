@@ -47,6 +47,7 @@
  * into the tilted world in `aim`.
  */
 import * as THREE from 'three'
+import { firstBody } from '../data/bodies'
 import type { ClassId } from '../data/classes'
 import { PHOTO_LIFT, SWING, TRACK_CAMERA, type TruckLook } from '../data/graphics'
 import { LAND, LAND_COLOUR, SHAKER_FLOOR } from '../data/scenery'
@@ -170,8 +171,8 @@ export interface RunSetup {
   grade?: number
   /** The country it's driven through (`src/data/places.ts`); left out for the test track's own. */
   place?: Place
-  /** Clips may show a rival truck (a raid stage): load one, the lighter model. */
-  rivals?: boolean
+  /** The bodies (`TruckPaint.bodyYear`) of the rival trucks its clips show (a raid stage): each is loaded, the lighter model. */
+  rivals?: readonly number[]
 }
 
 /** Photo mode's camera and moment (plan PR 12). */
@@ -368,7 +369,8 @@ export function createTrackView(canvas: HTMLCanvasElement): TrackView {
   let ghost: TruckModel | null = null
   let ghostClip: readonly Pose[] = []
   let ghostCursor = 0
-  // A rival truck, the one in this clip (if any), and where it stands.
+  // The rival trucks this run may show, by body, the one in this clip (if any), and where it stands.
+  const rivals = new Map<number, TruckModel>()
   let rival: TruckModel | null = null
   let rivalShow: RivalShow | null = null
   /** The two bodies' half-widths added together (m): how far apart their middles are when the doors touch. */
@@ -649,6 +651,12 @@ export function createTrackView(canvas: HTMLCanvasElement): TrackView {
         life: 1.6 + Math.random(), size: r.radius * 0.5, grow: r.radius * 1.5, alpha: 0.5,
       })
     }
+  }
+
+  /** Half a truck's width where doors touch: its body's side, or the wheels on a truck whose wheels stick out past it (m). */
+  function halfWidth(m: TruckModel): number {
+    const box = m.bodyBounds()
+    return Math.max(Math.abs(box.min.z), Math.abs(box.max.z), m.track / 2 + m.radius * 0.35)
   }
 
   /** The doors touch: a puff of dust between the trucks, and a small shake. */
@@ -1088,14 +1096,14 @@ export function createTrackView(canvas: HTMLCanvasElement): TrackView {
     setGrime(g) {
       truck?.setGrime(g)
       // A rival has driven the same stages: about as dirty.
-      rival?.setGrime(g)
+      for (const r of rivals.values()) r.setGrime(g)
     },
     setLook(next) {
       if (next === truckLook) return
       truckLook = next
       truck?.setLook(next)
       ghost?.setLook(next)
-      rival?.setLook(next)
+      for (const r of rivals.values()) r.setLook(next)
       if (!raf) draw(0)
     },
     setNight(next) {
@@ -1117,8 +1125,9 @@ export function createTrackView(canvas: HTMLCanvasElement): TrackView {
         props.add(more)
         raidside = true
       }
-      if (truck?.cls !== next.cls) {
-        const model = await TruckModel.load(next.cls)
+      const body = next.paint?.bodyYear ?? firstBody(next.cls)
+      if (truck?.cls !== next.cls || truck.year !== body) {
+        const model = await TruckModel.load(next.cls, body)
         if (mine !== ticket) return
         lamps?.dispose()
         lamps = null
@@ -1128,8 +1137,8 @@ export function createTrackView(canvas: HTMLCanvasElement): TrackView {
         world.add(truck.root)
         fitLamps()
       }
-      if (next.ghost && ghost?.cls !== next.cls) {
-        const model = await TruckModel.load(next.cls)
+      if (next.ghost && (ghost?.cls !== next.cls || ghost.year !== body)) {
+        const model = await TruckModel.load(next.cls, body)
         if (mine !== ticket) {
           model.dispose()
           return
@@ -1140,27 +1149,27 @@ export function createTrackView(canvas: HTMLCanvasElement): TrackView {
         ghost.setLook(truckLook)
         world.add(ghost.root)
       }
-      if (next.rivals && rival?.cls !== next.cls) {
-        const model = await TruckModel.load(next.cls, true).catch(() => null)
-        if (mine !== ticket) {
-          model?.dispose()
-          return
-        }
-        rival?.dispose()
-        rival = model
-        if (rival) {
-          rival.setLook(truckLook)
-          world.add(rival.root)
-          // Doors touch when the two bodies' sides meet; the wheels stick out past the body on some.
-          const half = (m: TruckModel) => {
-            const box = m.bodyBounds()
-            return Math.max(Math.abs(box.min.z), Math.abs(box.max.z), m.track / 2 + m.radius * 0.35)
-          }
-          rivalWidth = half(truck) + half(rival)
-        }
+      for (const [year, r] of rivals) {
+        if (r.cls === next.cls) continue
+        r.dispose()
+        rivals.delete(year)
       }
+      const missing = (next.rivals ?? []).filter((year) => !rivals.has(year))
+      const models = await Promise.all(missing.map((year) => TruckModel.load(next.cls, year, true).catch(() => null)))
+      if (mine !== ticket) {
+        for (const m of models) m?.dispose()
+        return
+      }
+      models.forEach((model, i) => {
+        if (!model) return
+        model.setLook(truckLook)
+        model.root.visible = false
+        world.add(model.root)
+        rivals.set(missing[i]!, model)
+      })
       rivalShow = null
       if (rival) rival.root.visible = false
+      rival = null
       if (ghost) {
         ghost.root.visible = false
         if (next.ghost) {
@@ -1213,12 +1222,15 @@ export function createTrackView(canvas: HTMLCanvasElement): TrackView {
       ghostCursor = 0
       if (ghost && ghostClip.length === 0) ghost.root.visible = false
       restart()
+      if (rival) rival.root.visible = false
+      rival = (o.rival && rivals.get(o.rival.paint.bodyYear)) || null
       rivalShow = run?.road && rival && o.rival ? o.rival : null
       rivalAhead = null
       rivalCursor = 0
-      if (rival) {
+      if (rival && truck) {
         rival.root.visible = false
         if (rivalShow) {
+          rivalWidth = halfWidth(truck) + halfWidth(rival)
           rival.stance = rivalShow.stance
           rival.fit(rivalShow.parts)
           rival.setPaint(rivalShow.paint)
@@ -1370,7 +1382,7 @@ export function createTrackView(canvas: HTMLCanvasElement): TrackView {
       stopTier()
       truck?.dispose()
       ghost?.dispose()
-      rival?.dispose()
+      for (const r of rivals.values()) r.dispose()
       rivalDust.dispose()
       strip.geometry.dispose()
       hills.geometry.dispose()

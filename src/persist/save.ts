@@ -14,6 +14,7 @@
  */
 import { CALENDAR, CAREER, QUIRK_IDS, TEAM_IDS, UPGRADES, type QuirkId, type UpgradeId } from '../data/career'
 import { GRUDGE } from '../data/grudges'
+import { firstBody } from '../data/bodies'
 import { DEFAULT_LIVERY, NUMBER_RANGE, type Livery } from '../data/livery'
 import { tidyLivery } from '../sim/livery'
 import { CLASSES, type ClassId } from '../data/classes'
@@ -85,7 +86,7 @@ export function newSave(): GarageSave {
     raid: null,
     ghosts: {},
     career: null,
-    livery: { ...DEFAULT_LIVERY, peeled: [] },
+    livery: { ...DEFAULT_LIVERY, peeled: [], bodies: {} },
   }
 }
 
@@ -710,6 +711,9 @@ export function readSave(input: unknown): GarageSave {
   out.ghosts = readGhosts(raw.ghosts)
   out.career = raw.career === null || raw.career === undefined ? null : readCareer(raw.career)
   out.livery = tidyLivery(raw.livery)
+  // A truck bought before trucks changed shape over the years (1.51.0.0) keeps the body it has always had.
+  const own = out.career?.own
+  if (own && !(isObj(raw.livery) && isObj(raw.livery.bodies))) out.livery.bodies = { [own.cls]: firstBody(own.cls) }
   // A career's own raid lives in `raid`: without it, there's no raid to come back to.
   if (out.career?.job?.kind === 'own' && !out.raid) out.career.job = null
   return out

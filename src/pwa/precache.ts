@@ -22,19 +22,20 @@ export function cacheName(hash: string): string {
 }
 
 /**
- * The full-detail truck models (`models/truck-<class>.glb.gz`, not the
- * `-lite` ones). They're the biggest files in the game, and a phone on the
- * Lite graphics tier never draws them, so they aren't fetched up front: the
- * worker keeps each one the first time the game loads it instead.
+ * The full-detail truck models and newer bodies (`models/truck-<class>.glb.gz`
+ * and `models/body-<class>-<year>.glb.gz`, not the `-lite` ones). They're the
+ * biggest files in the game, and a phone on the Lite graphics tier never
+ * draws them, so they aren't fetched up front: the worker keeps each one the
+ * first time the game loads it instead.
  */
 export function isFullTruckModel(path: string): boolean {
-  return /(^|\/)models\/truck-[a-z0-9]+\.glb\.gz$/.test(path)
+  return /(^|\/)models\/(truck|body)-[a-z0-9]+(-\d+)?\.glb\.gz$/.test(path)
 }
 
 /**
  * The files to fetch when the worker installs, from every path in dist/
  * (forward slashes, relative). Nearly everything goes in up front, the
- * scenery and the lite truck models included (about 1.6 MB of models), so a
+ * scenery and the lite truck models included (about 2 MB of models), so a
  * truck you've never looked at still shows with no signal: in lite detail
  * until its full model has been seen once online (`loadScene` in
  * src/render/truckModel.ts falls back to it). Left out: the full truck

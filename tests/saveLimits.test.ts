@@ -72,8 +72,8 @@ describe('last-run lines', () => {
 
 describe('truck numbers', () => {
   it('paint any number without throwing', () => {
-    for (const n of [7, 0, -3, 2.5, 1e21, Number.NaN, Infinity]) expect(() => privateerPaint(n)).not.toThrow()
-    expect(privateerPaint(7.9).body).toBe(privateerPaint(7).body)
+    for (const n of [7, 0, -3, 2.5, 1e21, Number.NaN, Infinity]) expect(() => privateerPaint(n, 'heavy', 2000)).not.toThrow()
+    expect(privateerPaint(7.9, 'heavy', 2000).body).toBe(privateerPaint(7, 'heavy', 2000).body)
   })
 
   it('must be whole numbers in a contract', () => {
@@ -92,7 +92,7 @@ describe('truck numbers', () => {
     const bad = J(ok) as { raid: { entry: { field: { number: number }[] } } }
     bad.raid.entry.field[0]!.number = 0.5
     expect(() => readSave(bad)).toThrow()
-    expect(() => rivalPaint({ ...field[0]!, number: 0.5 })).not.toThrow()
+    expect(() => rivalPaint({ ...field[0]!, number: 0.5 }, 'heavy', 2000)).not.toThrow()
   })
 })
 

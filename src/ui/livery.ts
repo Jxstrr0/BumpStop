@@ -1,6 +1,6 @@
 /**
  * The paint shop (liveries, Kelbo picked them, 29 November 2026): pick the
- * truck's body, trim and stripe colours and its race number, and see the
+ * truck's body style (21 December 2026), its body, trim and stripe colours and its race number, and see the
  * stickers your sponsors have put on it.
  *
  * One livery for the whole garage, saved in its slot (`GarageSave.livery`).
@@ -17,15 +17,17 @@
  * can peel off. A Longlight colour already on the truck stays on offer to
  * anyone, so nothing is ever taken away.
  */
+import { BODY_YEARS } from '../data/bodies'
 import type { ClassId } from '../data/classes'
 import { SPONSORS, TEAM_IDS } from '../data/career'
 import {
   DEFAULT_LIVERY, DEFAULT_NUMBER, LONGLIGHT_LIVERY, MODEL_PAINT, MODEL_STRIPE, NUMBER_RANGE, PAINTS, SUPPORTER_STICKER, TEAM_COLOURS, paintById,
   type Livery, type PaintPick, type TruckPaint,
 } from '../data/livery'
+import { FIRST_YEAR } from '../data/parts'
 import { t, tf, type StringKey } from '../data/strings'
 import type { CareerState } from '../sim/career'
-import { earnedStickers, playerPaint, privateerPaint } from '../sim/livery'
+import { earnedStickers, factoryBody, playerPaint, privateerPaint } from '../sim/livery'
 import { isSupporter, onSupporter } from '../persist/supporter'
 import type { BuildStore } from './buildStore'
 import { el } from './dom'
@@ -33,7 +35,7 @@ import { el } from './dom'
 // ── The garage's livery, shared by every view ──
 
 let store: BuildStore | null = null
-let current: Livery = { ...DEFAULT_LIVERY, peeled: [] }
+let current: Livery = { ...DEFAULT_LIVERY, peeled: [], bodies: {} }
 let careerNow: () => CareerState | null = () => null
 let save: (l: Livery) => void = () => {}
 const listeners = new Set<() => void>()
@@ -75,8 +77,14 @@ export function onLiveryChange(fn: () => void): () => void {
  */
 export function benchPaint(cls: ClassId): TruckPaint {
   const bench = store?.bench()
-  if (bench?.kind === 'contract' && bench.number !== undefined) return privateerPaint(bench.number)
-  return playerPaint(current, cls, careerNow(), isSupporter())
+  const year = store?.year() ?? FIRST_YEAR
+  if (bench?.kind === 'contract' && bench.number !== undefined) return privateerPaint(bench.number, cls, year)
+  return playerPaint(current, cls, year, careerNow(), isSupporter())
+}
+
+/** A class's truck comes new from the factory again (you've bought one): the body you picked for the last one goes with it. */
+export function freshBody(cls: ClassId): void {
+  setLivery({ ...current, bodies: { ...current.bodies, [cls]: undefined } })
 }
 
 // A Supporter answer that changes (signed in on another tab, a yes run out) repaints the truck.
@@ -144,13 +152,36 @@ export function liveryBlock(s: BuildStore): HTMLElement {
       },
     }
   })
+  // The body style: the factory's, or one you pick from those out by now.
+  const style = el('fieldset', 'swatch-set')
+  const styleRow = el('div', 'btn-row')
+  style.append(el('legend', 'setting-label', t('livery.style')), el('p', 'small', t('livery.styleHint')), styleRow)
+  function renderStyle(cls: ClassId): void {
+    const picked = current.bodies[cls]
+    const buttons = [undefined, ...BODY_YEARS[cls]].map((year) => {
+      const label = year === undefined ? tf('livery.styleFactory', { year: String(factoryBody(cls, s.year(), careerNow())) }) : String(year)
+      const b = el('button', 'btn chip-btn', label)
+      b.type = 'button'
+      if (year === undefined) b.title = t('livery.styleFactoryHint')
+      b.disabled = year !== undefined && year > s.year()
+      if (b.disabled) b.textContent = tf('livery.styleLater', { year: label })
+      b.setAttribute('aria-pressed', String(year === picked))
+      b.addEventListener('click', () => {
+        setLivery({ ...current, bodies: { ...current.bodies, [cls]: year } })
+        ;(styleRow.querySelector('[aria-pressed="true"]') as HTMLElement | null)?.focus()
+      })
+      return b
+    })
+    styleRow.replaceChildren(...buttons)
+  }
+
   // The Longlight livery in one tap (Supporters only).
   const ll = el('div', 'swatch-set ll-livery')
   const llBtn = el('button', 'btn ll-livery-btn', t('livery.longlight'))
   llBtn.type = 'button'
   llBtn.addEventListener('click', () => setLivery({ ...current, ...LONGLIGHT_LIVERY }))
   ll.append(llBtn, el('p', 'small ll-hint', t('livery.longlightHint')))
-  box.append(ll, ...groups.map((g) => g.set))
+  box.append(style, ll, ...groups.map((g) => g.set))
 
   // The race number.
   const numId = `livery-number-${++ids}`
@@ -246,6 +277,7 @@ export function liveryBlock(s: BuildStore): HTMLElement {
   function render(): void {
     const cls = s.cls()
     ll.hidden = !isSupporter()
+    renderStyle(cls)
     for (const g of groups) g.update(cls)
     const fallback = DEFAULT_NUMBER[cls]
     input.placeholder = String(fallback)
@@ -259,7 +291,7 @@ export function liveryBlock(s: BuildStore): HTMLElement {
 
   onLiveryChange(render)
   s.onChange((change) => {
-    if (change === 'class' || change === 'bench') render()
+    if (change === 'class' || change === 'year' || change === 'bench') render()
   })
   render()
   return box

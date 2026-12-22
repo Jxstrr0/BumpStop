@@ -20,6 +20,8 @@ describe('offline cache', () => {
       'assets/font-400.woff2',
       'models/truck-heavy.glb.gz',
       'models/truck-heavy-lite.glb.gz',
+      'models/body-heavy-1999.glb.gz',
+      'models/body-heavy-1999-lite.glb.gz',
       'models/scenery.glb.gz',
       'brand/longlight-logo-dark.svg',
     ])
@@ -28,6 +30,7 @@ describe('offline cache', () => {
       'assets/index-abc.js',
       'brand/longlight-logo-dark.svg',
       'index.html',
+      'models/body-heavy-1999-lite.glb.gz',
       'models/scenery.glb.gz',
       'models/truck-heavy-lite.glb.gz',
     ])
@@ -35,7 +38,12 @@ describe('offline cache', () => {
     expect(isFullTruckModel('models/truck-heavy.glb.gz')).toBe(true)
     expect(isFullTruckModel('models/truck-light4x4.glb.gz')).toBe(true)
     expect(isFullTruckModel('models/truck-light4x4-lite.glb.gz')).toBe(false)
+    expect(isFullTruckModel('models/body-light4x4-2011.glb.gz')).toBe(true)
+    expect(isFullTruckModel('models/body-light4x4-2011-lite.glb.gz')).toBe(false)
     expect(isFullTruckModel('models/scenery.glb.gz')).toBe(false)
+    // The worker is plain JavaScript, so it has its own copy of the pattern.
+    const pattern = /models\\\/.*?\$/.exec(isFullTruckModel.toString())![0]
+    expect(readFileSync(new URL('../src/pwa/sw.js', import.meta.url), 'utf8')).toContain(pattern)
   })
 
   it("deletes only this game's old caches, never another game's", () => {
