@@ -35,6 +35,7 @@ describe('the release title', () => {
   it('reads the two older ways of naming a version', () => {
     expect(summary('0.2.0.0', ['0.2.0.0: The fan spins up'])).toBe('The fan spins up')
     expect(summary('0.2.0.0', ['The fan spins up (0.2.0.0) (#4)'])).toBe('The fan spins up')
+    expect(summary('1.58.0.0', ["The driver's debrief (v1.58.0.0) (#126)"])).toBe("The driver's debrief")
   })
 
   it('takes the commit that shipped the version, not a newer one or another version', () => {
