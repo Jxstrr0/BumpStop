@@ -374,7 +374,7 @@ const STRINGS = {
   'ghostCode.future': 'That ghost code was made by a newer version of Bump Stop. Reload to update the game and try again.',
   'ghostCode.notValid': 'That code unpacked, but it isn’t a ghost truck.',
   'view.label': 'Your truck in 3D',
-  'view.alt': 'The {cls} in 3D, sitting on the shop floor. {stance}',
+  'view.alt': 'The {cls} in 3D, on a turntable in the workshop. {stance}',
   'view.stanceStock': 'It sits at the stock ride height.',
   'view.stanceBoth': 'Ride height against stock: front {front} mm, rear {rear} mm.',
   'view.hint': 'Drag sideways to turn it. Softer springs and less preload make it sit lower.',
