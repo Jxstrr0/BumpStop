@@ -1012,7 +1012,7 @@ export function raidPanel(store: BuildStore, saves?: RaidSaves, career?: RaidCar
       }
       const cls = r.truck.build.cls
       const paints = new Map(legMeets.map((e) => [e, meetPaint(e, cls, store.year(), s.entry.field)]))
-      await view3d.setLeg(r.truck, clips, raidPlace(s.entry.raid, r.stage), [...new Set([...paints.values()].map((p) => p.bodyYear))])
+      await view3d.setLeg(r.truck, clips, raidPlace(raidOf(s), r.stage), [...new Set([...paints.values()].map((p) => p.bodyYear))])
       // The truck moves off as the co-driver finishes "Three, two, one… go!" (or "Right. Off we go.").
       await radio.quiet(3500)
       if (run !== r) return

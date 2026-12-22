@@ -239,6 +239,8 @@ function readRaid(raw: unknown): RaidState {
   const entry: RaidState['entry'] = { raid: raidId, build, driver: raw.entry.driver as RaidState['entry']['driver'] }
   // Career raids (format 2) carry the year's seed, the field and the crew's hours.
   if (raw.entry.seed !== undefined) entry.seed = finite(raw.entry.seed, 'raid seed')
+  // This year's route (1.60): older raids have none and carry on over the roads they started on.
+  if (raw.entry.route !== undefined) entry.route = finite(raw.entry.route, 'raid route')
   if (raw.entry.hours !== undefined) {
     entry.hours = finite(raw.entry.hours, 'raid hours')
     if (entry.hours <= 0) fail('raid hours are not positive')

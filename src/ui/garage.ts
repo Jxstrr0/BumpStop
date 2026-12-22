@@ -19,7 +19,7 @@ import { hasProgress, newSave, type GarageSave } from '../persist/save'
 import { keepStorage } from '../persist/safety'
 import { careerScope } from '../persist/ghost'
 import { activeSlot, listSlots, setActiveSlot, writeSlot, type SlotNo, type SlotView } from '../persist/slots'
-import { nextEvent } from '../sim/career'
+import { nextRaid } from '../sim/career'
 import type { RaidState } from '../sim/raid'
 import { makeBuildStore, type BuildStore } from './buildStore'
 import { refreshLivery, startLivery } from './livery'
@@ -127,7 +127,7 @@ export async function openGarage(): Promise<Garage> {
       },
       // A career's runs and ghosts are its own (Kelbo's playtest, 26 November 2026).
       scope: () => careerScope(career?.seed),
-      nextRaid: () => (career ? nextEvent(career).raid : null),
+      nextRaid: () => (career ? nextRaid(career) : null),
     },
     raid: {
       raid: start.raid,

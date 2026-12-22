@@ -997,7 +997,7 @@ input[type='range'] {
 }
 .career-calendar li.done { color: var(--muted); text-decoration: line-through; }
 /* Crew and tools not yet in reach (1.11): folded under the ones you can buy. */
-.shop-later > summary { min-height: 44px; padding: 10px 0; font-weight: 700; cursor: pointer; }
+.shop-later > summary, .route-days > summary { min-height: 44px; padding: 10px 0; font-weight: 700; cursor: pointer; }
 /* The parts shelf (after 1.39): folded under your truck, one row per part with its Sell button. */
 .shelf > summary { min-height: 44px; padding: 10px 0; font-weight: 700; cursor: pointer; }
 .shelf-row { display: flex; flex-wrap: wrap; align-items: center; justify-content: space-between; gap: 8px; }

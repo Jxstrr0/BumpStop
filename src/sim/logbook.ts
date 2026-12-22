@@ -22,11 +22,11 @@ import type { ClassId } from '../data/classes'
 import type { TruckBuild } from '../data/kit'
 import { LOGBOOK } from '../data/logbook'
 import { SLOTS } from '../data/parts'
-import { RAIDS, type RaidId } from '../data/raids'
+import type { RaidId } from '../data/raids'
 import type { FailureKind } from '../data/wear'
 import type { UnderPart } from '../data/underside'
 import type { RecoveryTool, StuckKind } from '../data/recovery'
-import { stageKm, type RaidState, type Stop } from './raid'
+import { raidOf, stageKm, type RaidState, type Stop } from './raid'
 
 /** A line worth telling in a truck's logbook. The screens turn it into words. */
 export type TruckMoment =
@@ -165,7 +165,7 @@ export function logRaid(c: HasTrucks, state: RaidState, pos: number | null, reti
   const log = ownLog(c)
   if (!log) return
   const raid = state.entry.raid
-  const stages = RAIDS[raid].stages
+  const stages = raidOf(state).stages
   log.raids++
   log.km += state.results.reduce((sum, _r, k) => sum + (stages[k] ? stageKm(stages[k]) : 0), 0)
   log.stops += state.results.reduce((sum, r) => sum + r.stops.length, 0)

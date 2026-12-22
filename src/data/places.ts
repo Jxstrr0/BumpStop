@@ -20,8 +20,7 @@
  */
 import type { ContestId } from './contests'
 import { CROWDS, type Crowd } from './crowd'
-import type { RaidId } from './raids'
-import { RAIDS } from './raids'
+import type { Raid, RaidId } from './raids'
 import { SUMMER, WINTER, type LAND_COLOUR, type Scatter } from './scenery'
 
 /** One thing in a group: the piece, how far along the road and further out from it (m), its turn (radians) and its size. */
@@ -438,10 +437,10 @@ export function placeOf(country: CountryId, tag: string): Place {
 }
 
 /** The look of one stage of a raid. */
-export function raidPlace(raid: RaidId, stage: number): Place {
-  const country = RAID_COUNTRY[raid]
+export function raidPlace(raid: Raid, stage: number): Place {
+  const country = RAID_COUNTRY[raid.id]
   const id = typeof country === 'string' ? country : country[Math.min(stage, country.length - 1)]!
-  return placeOf(id, RAIDS[raid].stages[stage]?.tag ?? '')
+  return placeOf(id, raid.stages[stage]?.tag ?? '')
 }
 
 // ── The one-day events ──
