@@ -1105,7 +1105,7 @@ const STRINGS = {
   'need.guardsWhy': '{km} km of rock under the truck.',
   'need.lift': 'A jack or a winch',
   'need.liftWhy': 'Rock to hang up on ({km} km).',
-  'need.dig': 'Traction boards or a winch',
+  'need.dig': 'Ladders, boards or a winch',
   'need.digWhy': '{km} km of snow to bog down in.',
   'raidUi.winterNoStuds': 'No studded tires: slower on ice and snow. Studs are in the tires slot on the build screen.',
   'raidUi.coldOil': 'Cold and stiff',

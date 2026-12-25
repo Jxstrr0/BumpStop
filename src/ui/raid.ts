@@ -140,6 +140,14 @@ export function ordinal(n: number): string {
   return `${n}${suffix}`
 }
 
+/** Where a raid finished, stamped under its heading. The text beside it says the same, so a screen reader skips it. */
+export function finishStamp(pos: number, of: number): HTMLElement {
+  const place = pos === 1 ? t('feel.winner') : pos <= 3 ? tf('feel.podium', { pos: ordinal(pos) }) : tf('feel.place', { pos: ordinal(pos), n: String(of) })
+  const node = el('div', 'finish-stamp fresh', place)
+  node.setAttribute('aria-hidden', 'true')
+  return node
+}
+
 /** A name for an entry in the standings: you, or a rival from the raid's field (the career's teams) or the usual list. */
 export function entrantName(who: string, field?: readonly Rival[]): string {
   if (who === 'you') return t('raidUi.you')
@@ -1517,10 +1525,7 @@ export function raidPanel(store: BuildStore, saves?: RaidSaves, career?: RaidCar
     if (!restoring) {
       sound.wake()
       sound.lasted()
-      const place = pos === 1 ? t('feel.winner') : pos <= 3 ? tf('feel.podium', { pos: ordinal(pos) }) : tf('feel.place', { pos: ordinal(pos), n: String(table.length) })
-      const stamp = el('div', 'finish-stamp fresh', place)
-      stamp.setAttribute('aria-hidden', 'true')
-      head.after(stamp)
+      head.after(finishStamp(pos, table.length))
       // src/analytics.ts: a raid run to its end (not when a saved one reopens on its results).
       track('raid_finished', { place: pos, field: table.length, career: inCareer })
     }

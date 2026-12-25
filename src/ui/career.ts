@@ -56,7 +56,7 @@ import { debriefBlock } from './debrief'
 import { DEV_EVENT } from './events'
 import type { EventCareer } from './contest'
 import { raidNeedsCard } from './raidNeeds'
-import { marathonWords, ordinal, raidRockLine, raidStuckLine, raidTable, sparesList, type RaidCareer } from './raid'
+import { finishStamp, marathonWords, ordinal, raidRockLine, raidStuckLine, raidTable, sparesList, type RaidCareer } from './raid'
 import { freshBody } from './livery'
 import { farewellText, logbookBlock, oldTrucksBlock } from './logbook'
 import { firstJobGuide } from './tutorial'
@@ -649,7 +649,8 @@ export function careerPanel(store: BuildStore, saves?: CareerSaves, showTerm: (i
     save()
     syncBench()
     render()
-    reveal(box, { behavior: 'smooth', block: 'start' })
+    // The result is what they came for: the card itself, not the guide and the status lines above it.
+    reveal(jobHolder.querySelector('.career-results') ?? box, { behavior: 'smooth', block: 'start' })
   }
 
   function resultsCard(s: Settlement, table: HTMLElement | null): HTMLElement {
@@ -665,6 +666,8 @@ export function careerPanel(store: BuildStore, saves?: CareerSaves, showTerm: (i
       })))
     }
     if (s.job) {
+      // Your own raid has had its stamp on the Raid tab; a contract's result is first seen here.
+      if (s.job === 'contract' && s.pos !== null) card.append(finishStamp(s.pos, s.of))
       card.append(el('p', 'readout-line', s.pos === null ? t('career.retired') : tf('career.place', { pos: ordinal(s.pos), of: String(s.of) })))
       const ul = el('ul', 'raid-list')
       const add = (key: StringKey, n: number) => {
@@ -705,6 +708,8 @@ export function careerPanel(store: BuildStore, saves?: CareerSaves, showTerm: (i
     next.addEventListener('click', () => {
       shown = null
       render()
+      // The next raid from its name down, not wherever the long results card had scrolled to.
+      jobHolder.scrollIntoView({ behavior: 'auto', block: 'start' })
     })
     card.append(next)
     return card

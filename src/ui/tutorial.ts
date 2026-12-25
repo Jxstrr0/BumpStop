@@ -228,6 +228,8 @@ export function firstJobGuide(showTerm: (id: GlossaryId) => void): Guide {
 
   /** A step ticked off: flash it if the guide is on screen, otherwise pop up the note. */
   function ticked(id: GuideStepId, steps: readonly GuideStep[], c: CareerState): void {
+    // Handing the truck over brings up its results card, which says it better than a note over the top of it.
+    if (id === 'hand') return
     if (inView(box)) {
       const li = box.querySelector(`.guide-step[data-step="${id}"]`)
       if (li instanceof HTMLElement) {
@@ -329,12 +331,10 @@ export function firstJobGuide(showTerm: (id: GlossaryId) => void): Guide {
       if (step.state === 'now') {
         li.append(el('p', 'small', words.text))
         const row = el('div', 'btn-row')
-        if (step.id !== 'results') {
-          const go = el('button', 'btn small-btn', t('guide.showMe'))
-          go.type = 'button'
-          go.addEventListener('click', () => showMe(step.id))
-          row.append(go)
-        }
+        const go = el('button', 'btn small-btn', t('guide.showMe'))
+        go.type = 'button'
+        go.addEventListener('click', () => showMe(step.id))
+        row.append(go)
         for (const id of WORDS[step.id]) {
           const word = el('button', 'btn small-btn word-btn', tf('guide.whatIs', { word: t(`glossary.${id}` as StringKey).toLowerCase() }))
           word.type = 'button'
