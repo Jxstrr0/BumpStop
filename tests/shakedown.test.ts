@@ -5,6 +5,7 @@ import { bestRun, dailyStreak, dayOver, readDaily, tidyDaily, writeDaily, type D
 import { buildTruck } from '../src/sim/build'
 import { runLaps } from '../src/sim/laps'
 import { handedTruck, medalFor, medalMarks, shakedownDay, shakedownNumber, shakedownRig, sortedTruck } from '../src/sim/shakedown'
+import { fromCelsius } from '../src/sim/units'
 import { against, dayKey, shareText } from '../src/ui/shakedown'
 
 const run = (distance: number, broke = true): DailyRun => ({ distance, lap: 3, broke: broke ? { kind: 'tire', corner: 2 } : null })
@@ -54,7 +55,7 @@ describe('the list', () => {
     for (const n of [1, 2, 3]) {
       const day = shakedownDay(n)
       const truck = buildTruck(handedTruck(day))
-      const got = runLaps(truck.ride, truck.wear, shakedownRig(day), day.seed, { airTemp: SHAKEDOWN.airTemp })
+      const got = runLaps(truck.ride, truck.wear, shakedownRig(day), day.seed, { airTemp: fromCelsius(SHAKEDOWN.airC) })
       expect(got.broken).not.toBeNull()
       expect(Math.round(got.wear.distance)).toBe(day.handed)
     }

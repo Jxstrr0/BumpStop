@@ -168,7 +168,7 @@ export function openShakedown(app: HTMLElement, done: () => void): void {
 
   const panel = shopPanel(store, undefined, {
     line,
-    course: { rig, seed: day.seed, airC: SHAKEDOWN.airTemp },
+    course: { rig, seed: day.seed, airC: SHAKEDOWN.airC },
     controls: true,
     ready: (r) => { track = r },
     // No 3D on this phone: the run plays on the traces instead.

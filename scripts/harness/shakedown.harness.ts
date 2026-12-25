@@ -13,17 +13,24 @@
  *
  *   for i in 0 1 2 3; do SD_PART=$i npx vitest run --config vitest.harness.config.ts shakedown & done; wait
  *   node scripts/harness/shakedown-list.mjs
+ *
+ * Days people have already played keep their truck and road, with their
+ * distances driven again: before the list, for the first 3 days,
+ *
+ *   SD_KEEP=3 npx vitest run --config vitest.harness.config.ts shakedown
  */
-import { appendFileSync } from 'node:fs'
+import { appendFileSync, writeFileSync } from 'node:fs'
 import { it } from 'vitest'
 import type { ClassId } from '../../src/data/classes'
 import type { GroundId } from '../../src/data/ground'
 import { AXLE_KEYS, type TruckBuild } from '../../src/data/kit'
 import { FAULTS, SHAKEDOWN, type FaultId, type ShakedownDay } from '../../src/data/shakedown'
+import { SHAKEDOWN_DAYS } from '../../src/data/shakedownDays'
 import { buildTruck, tidyBuild } from '../../src/sim/build'
 import { lapLength, runLaps } from '../../src/sim/laps'
 import { Rng } from '../../src/sim/rng'
 import { handedTruck, settingSpan, shakedownRig, sortedTruck } from '../../src/sim/shakedown'
+import { fromCelsius } from '../../src/sim/units'
 
 const PARTS = 4
 const SORTED_GAIN = 1.25
@@ -70,7 +77,7 @@ function idea(rng: Rng): Idea {
 
 function drive(day: Idea, b: TruckBuild): number {
   const t = buildTruck(b)
-  return runLaps(t.ride, t.wear, shakedownRig(day), day.seed, { airTemp: SHAKEDOWN.airTemp }).wear.distance
+  return runLaps(t.ride, t.wear, shakedownRig(day), day.seed, { airTemp: fromCelsius(SHAKEDOWN.airC) }).wear.distance
 }
 
 /** A better tune than the sorted truck: random steps, kept when they go farther. */
@@ -96,7 +103,22 @@ function search(day: Idea, from: TruckBuild, distance: number, whole: number, rn
   return far
 }
 
-it('finds good days', () => {
+const KEEP = Number(process.env.SD_KEEP ?? 0)
+
+it.runIf(KEEP > 0)('drives the days already played again', () => {
+  const root = new Rng(20261226)
+  const lines = SHAKEDOWN_DAYS.slice(0, KEEP).map((day, i) => {
+    const whole = lapLength(shakedownRig(day)) * SHAKEDOWN.maxLaps * 0.995
+    const handed = drive(day, handedTruck(day))
+    const sorted = sortedTruck(day)
+    const right = drive(day, sorted)
+    const best = search(day, sorted, right, whole, root.fork(`kept-${i}`))
+    return JSON.stringify({ n: i, ...day, handed: Math.round(handed), sorted: Math.round(right), best: Math.round(best) })
+  })
+  writeFileSync('/tmp/shakedown-keep.jsonl', `${lines.join('\n')}\n`)
+})
+
+it.runIf(KEEP === 0)('finds good days', () => {
   const part = Number(process.env.SD_PART ?? 0)
   const want = Number(process.env.SD_WANT ?? 45)
   const out = `/tmp/shakedown-${part}.jsonl`
