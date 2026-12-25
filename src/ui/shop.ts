@@ -50,14 +50,14 @@ import { makeSound } from '../audio/sound'
 import { CLASSES, type ClassId } from '../data/classes'
 import { WARM_SHARE } from '../data/failures'
 import { raidPlace } from '../data/places'
-import { isFixedRig, RIGS, RIG_VIEW, SHAKER, SHOP_RIGS, VIEW_3D, type LapRigId, type RigPiece, type ShopRigId } from '../data/rigs'
+import { isFixedRig, RIGS, RIG_VIEW, SHAKER, SHOP_RIGS, VIEW_3D, type LapRigId, type Rig, type RigPiece, type ShopRigId } from '../data/rigs'
 import { FREE_RAID_IDS, RAIDS, type Raid, type RaidId } from '../data/raids'
 import { t, tf, type StringKey } from '../data/strings'
 import { buildTruck, type BuiltTruck } from '../sim/build'
 import { scopeOf, scoped, unscoped } from '../persist/ghost'
 import { ghostFromRun } from '../sim/ghost'
 import type { LandingScore } from '../sim/landing'
-import { advanceLaps, lapLength, lapResult, rollOut, startLaps, takeFeel, type LapRunner, type RunHistory } from '../sim/laps'
+import { advanceLaps, lapLength, lapResult, rollOut, startLaps, takeFeel, type LapRun, type LapRunner, type RunHistory } from '../sim/laps'
 import { raidTest, raidTestSeed, type RaidTest } from '../sim/raidTest'
 import { advanceShaker, shakerSteps, startShaker, type ShakerPoint, type ShakerRunner } from '../sim/shaker'
 import { fromCelsius, msToKmh } from '../sim/units'
@@ -156,18 +156,22 @@ function cornerWear(r: LapRunner, i: number): number {
   return Math.max(w.bottoming[i]!.damage, w.mount[i]!.damage, w.axle[i]!.damage, w.tire[i]!.damage)
 }
 
-/** The coached first run (firstRun.ts) drives this panel itself: full page, its own words and buttons, nothing saved. */
+/** The coached first run (firstRun.ts) and the daily (shakedown.ts) drive this panel themselves: full page, their own words and buttons, nothing saved. */
 export interface Coach {
+  /** The daily's own road, in place of the panel's rig. */
+  course?: { rig: Rig; seed: number; airC: number }
+  /** Leave Fast and Skip to the end on screen. */
+  controls?: boolean
   /** What the coach is saying, under the lap line. */
   line: HTMLElement
   /** Called once with the panel's own handles. */
   ready(run: { begin: () => void; stop: () => void; fast: () => void }): void
   /** This phone can't draw the 3D view. */
   failed(): void
-  /** Every frame: the lap, and how near the worst corner is to its red line (1 = there). */
-  frame(lap: number, heat: number): void
-  /** The run is over: what broke (or nothing), on which lap. Returns the words and the button for the end bar. */
-  ended(broken: BreakEvent | null, lap: number): { words: string; button: HTMLElement }
+  /** Every frame: the lap, how near the worst corner is to its red line (1 = there), and the metres driven. */
+  frame(lap: number, heat: number, distance: number): void
+  /** The run is over: what broke (or nothing), on which lap, and the run itself. Returns the words and the button for the end bar. */
+  ended(broken: BreakEvent | null, lap: number, run: LapRun): { words: string; button: HTMLElement }
 }
 
 export function shopPanel(store: BuildStore, saves?: ShopSaves, coach?: Coach): HTMLElement {
@@ -391,7 +395,7 @@ export function shopPanel(store: BuildStore, saves?: ShopSaves, coach?: Coach): 
   headBox.append(liveTop, progress, frameLine, landingLine, raceLine)
   if (coach) {
     headBox.append(coach.line)
-    controls.replaceChildren()
+    controls.replaceChildren(...(coach.controls ? [fastBtn, skipBtn] : []))
   }
   hud.append(headBox, corners)
   const traces = el('div', 'traces')
@@ -406,7 +410,7 @@ export function shopPanel(store: BuildStore, saves?: ShopSaves, coach?: Coach): 
     // The swap button is for a run in progress; afterwards "See the report" is the way out.
     sizeBtn.hidden = active === null || !view3d.works() || coach !== undefined
     sizeBtn.textContent = t(on ? 'shop.traces' : 'shop.fullPage')
-    endBar.hidden = !(on && ended) || holding !== 0
+    endBar.hidden = !((on || coach) && ended) || holding !== 0
   }
 
   function endHold(): void {
@@ -527,9 +531,10 @@ export function shopPanel(store: BuildStore, saves?: ShopSaves, coach?: Coach): 
       sound.startShaker(truck.build.parts.engine, cls)
     } else {
       const test = isFixedRig(rig) ? null : raidTest(testRaid(), cls)
-      const course = isFixedRig(rig) ? RIGS[rig] : test!.rig
-      const seed = test ? raidTestSeed(test.raid.id, cls) : seedFor(cls, rig)
-      const air = test ? fromCelsius(test.airC) : AIR
+      const own = coach?.course
+      const course = own?.rig ?? (isFixedRig(rig) ? RIGS[rig] : test!.rig)
+      const seed = own?.seed ?? (test ? raidTestSeed(test.raid.id, cls) : seedFor(cls, rig))
+      const air = own ? fromCelsius(own.airC) : test ? fromCelsius(test.airC) : AIR
       const runner = startLaps(truck.ride, truck.wear, course, seed, { airTemp: air, poses: VIEW_3D.poseSeconds })
       // The ghost drives the very same road from the same start, so step for step it's exactly where its run was.
       const pick = isFixedRig(rig) ? race.pick(cls, rig) : null
@@ -550,7 +555,7 @@ export function shopPanel(store: BuildStore, saves?: ShopSaves, coach?: Coach): 
     fastBtn.disabled = false
     skipBtn.disabled = false
     fastBtn.setAttribute('aria-pressed', 'false')
-    controls.hidden = coach !== undefined
+    controls.hidden = coach !== undefined && !coach.controls
     ended = false
     rerun.hidden = true
     reportHolder.replaceChildren()
@@ -742,7 +747,7 @@ export function shopPanel(store: BuildStore, saves?: ShopSaves, coach?: Coach): 
       }
       hottest = Math.max(hottest, near)
     }
-    coach?.frame(r.lap, hottest)
+    coach?.frame(r.lap, hottest, r.run.w.distance)
     frameLine.textContent = tf('live.frame', { pct: num(Math.max(...r.run.w.frame.map((f) => f.damage)) * 100) })
     drawRace(a)
 
@@ -877,13 +882,13 @@ export function shopPanel(store: BuildStore, saves?: ShopSaves, coach?: Coach): 
     const done = a.kind === 'laps' && !stopped && !broken && view3d.works()
       ? { mine: rollOut(a.runner), ghost: a.race ? rollOut(a.race.runner) : [] }
       : null
-    if (live.classList.contains('full')) {
+    if (live.classList.contains('full') || coach) {
       // Full page: the replay keeps the screen, with the report's own headline and the way to the rest of it.
       ended = true
       endHead.replaceChildren(...(head ? [...head.childNodes].map((n) => n.cloneNode(true)) : []))
       let first: HTMLElement = seeReport
       if (coach && a.kind === 'laps') {
-        const end = coach.ended(broken, a.runner.lap)
+        const end = coach.ended(broken, a.runner.lap, lapResult(a.runner))
         endHead.textContent = end.words
         first = end.button
         endRow.replaceChildren(first)

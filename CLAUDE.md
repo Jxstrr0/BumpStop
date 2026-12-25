@@ -143,7 +143,7 @@ is a CSS variable at the top of `src/style.css`; use those, never a new hex.
 
 One start screen layout in every Longlight game, each keeping its own look, opened on every launch:
 `src/ui/startScreen.ts`, over the tabs. One big Continue (or Start on a fresh garage), this game's
-extras (Build, Test, Raid), then the row every game shares, **Saves** (a dot from `safePlaces`, the
+extras (Shakedown, Build, Test, Raid), then the row every game shares, **Saves** (a dot from `safePlaces`, the
 Settings Saves card's count), **Settings** and **Help**, in that order, and the studio foot. Keep new
 start-screen buttons in the extras, never in the shared row.
 
@@ -155,6 +155,17 @@ phone only, never in a save, a code or the cloud copy. The stamp, jolt and flash
 `src/ui/breakFeel.ts` and `src/ui/feel.css`, timings in `src/data/feel.ts`: looks and sound only, never
 the sim. The service worker carries a big file over from the last version when its fingerprint matches,
 so a changed sound needs no new name.
+
+## Shakedown, the daily (1.62.0.0, Kelbo, 24 December 2026)
+
+The day's badly set up truck and three runs to make it last: tuning only, farthest run counts, no leaderboard.
+Rules and medals `src/sim/shakedown.ts` (pure: the screen hands in the phone's day as `YYYY-MM-DD`), numbers and the
+ways a truck can be wrong `src/data/shakedown.ts`, screens `src/ui/shakedown.ts` (the real test track through `Coach`
+in `src/ui/shop.ts`, on a throwaway build), log `src/persist/shakedown.ts` under `bumpstop.daily`: this phone only,
+never in a save, a code or the cloud copy, always read through `tidyDaily`. The days are a checked list,
+`src/data/shakedownDays.ts`: never edit it by hand. **A sim change that moves a distance fails
+`tests/shakedown.test.ts`: make a fresh list** with `scripts/harness/shakedown.harness.ts`, then `shakedown-list.mjs`
+(about 20 minutes). A fresh list changes the day for everyone. Its start is `game_started` with how "daily".
 
 ## Anonymous play counts (1.48.0.0, Kelbo, 11 December 2026)
 

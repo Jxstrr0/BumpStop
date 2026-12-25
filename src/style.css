@@ -1932,7 +1932,7 @@ html.on-start .tabs { visibility: hidden; }
 @media (min-aspect-ratio: 5/4) and (max-height: 500px) {
   .start-inner { max-width: 860px; display: grid; grid-template-columns: 1fr 1fr; grid-template-rows: auto 1fr auto auto auto; gap: 10px 24px; padding-top: 12px; }
   .start-photo { grid-column: 1; grid-row: 1 / 5; width: calc(100% + 16px); height: 70vh; margin: -12px 0 0 -16px; }
-  .start-title { grid-column: 1; grid-row: 2 / 6; align-self: end; margin-top: 0; }
+  .start-title { grid-column: 1; grid-row: 1 / 4; align-self: end; margin-top: 0; }
   .start-title h1 { font-size: 44px; margin-bottom: 10px; }
   .start-title .tagline { font-size: 15px; }
   .start-main { grid-column: 2; grid-row: 1; margin-top: 0; }

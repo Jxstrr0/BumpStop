@@ -43,6 +43,7 @@ import { checkSupporter } from './persist/supporter'
 import { applyHighlighter } from './ui/highlighter'
 import { supporterLine } from './ui/supporterLine'
 import { startScreen } from './ui/startScreen'
+import { openShakedown } from './ui/shakedown'
 import { shopPanel } from './ui/shop'
 import { makeTabs } from './ui/tabs'
 
@@ -138,7 +139,7 @@ function gameScreen(app: HTMLElement, garage: Garage): void {
     if (id === 'career' && !hasProgress(garage.current()) && firstRunDue()) openFirstRun(app, () => tabs.show(id))
     else tabs.show(id)
   }
-  app.append(startScreen({ garage, cloud, show, settings, help: help.element }))
+  app.append(startScreen({ garage, cloud, show, settings, help: help.element, daily: (done) => openShakedown(app, done) }))
 }
 
 /**

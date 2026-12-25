@@ -114,3 +114,54 @@
   .finish-stamp.fresh { animation: none; }
   .corner[data-near] { animation: none; border-color: var(--hot); box-shadow: 0 0 0 3px var(--hot); }
 }
+
+/* Shakedown, the daily (shakedown.ts): a page of its own over everything, and the test track in the same place. */
+.start-extras .start-daily {
+  grid-column: 1 / -1;
+  display: flex;
+  flex-direction: column;
+  align-items: flex-start;
+  gap: 4px;
+  padding: 10px 14px;
+  text-align: left;
+}
+.start-daily small { font: 500 15px/1.3 var(--ui); }
+.daily-desk {
+  max-width: 640px;
+  min-height: 100%;
+  margin: 0 auto;
+  border-radius: 0;
+  padding-top: calc(20px + env(safe-area-inset-top, 0px));
+  padding-bottom: calc(16px + env(safe-area-inset-bottom, 0px));
+}
+.daily-head { display: flex; align-items: center; justify-content: space-between; gap: 12px; }
+.daily-head h2 { margin: 0; }
+.daily-truck, .daily-clue, .daily-runs strong { font-weight: 700; }
+.daily-marks, .daily-runs { list-style: none; margin: 8px 0 16px; padding: 0; }
+.daily-marks { display: grid; grid-template-columns: repeat(3, 1fr); gap: 8px; }
+.daily-marks li {
+  display: flex;
+  flex-direction: column;
+  gap: 2px;
+  padding: 8px;
+  border: 1px solid var(--line);
+  border-radius: 3px;
+  background: var(--panel-2);
+}
+.daily-marks li.got { border: 2px solid var(--pick); padding: 7px; }
+.daily-marks strong { font-family: var(--mono); }
+.daily-medal { font-size: 15px; white-space: nowrap; }
+.daily-runs li { display: flex; flex-direction: column; padding: 8px 0; border-bottom: 1px solid var(--line); }
+.daily-desk .report { margin-top: 0; }
+.daily-big { margin: 16px 0 4px; font: 800 44px/1 var(--head); }
+.daily-share { margin: 16px 0; }
+/* The start button stays in reach while the sliders scroll. */
+.daily-bar {
+  position: sticky;
+  bottom: 0;
+  margin: 16px -16px 0;
+  padding: 10px 16px calc(10px + env(safe-area-inset-bottom, 0px));
+  background: var(--panel);
+  border-top: 1px solid var(--line);
+}
+.daily-bar .btn { width: 100%; }

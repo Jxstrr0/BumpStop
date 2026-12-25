@@ -7,73 +7,20 @@
  * from `src/sim/build.ts`; this file only shows them.
  */
 import { CLASSES } from '../data/classes'
-import { SETTING_INFO, SLOT_INFO } from '../data/info'
-import { KITS, TUNE, type AxleSettings } from '../data/kit'
+import { SLOT_INFO } from '../data/info'
 import { SLOTS, type Part, type SlotId } from '../data/parts'
 import { t, tf, type StringKey } from '../data/strings'
-import { arePartsUnlocked, changeCost, checkBuild, minPressure, partIn, partOnSale, partsFor, type BuildProblem, type CornerGeometry } from '../sim/build'
-import { FIRST_YEAR, LAST_YEAR, readLinkAxles, withSetting, writeLinkAxles, type BuildStore, type End } from './buildStore'
+import { arePartsUnlocked, changeCost, checkBuild, partIn, partOnSale, partsFor, type BuildProblem } from '../sim/build'
+import { FIRST_YEAR, LAST_YEAR, readLinkAxles, type BuildStore, type End } from './buildStore'
 import { shareBuildBlock } from './saves'
 import { liveryBlock } from './livery'
 import { truckCardBlock } from './truckCard'
 import { el, num, oneOpenAtATime } from './dom'
 import { DEV_EVENT } from './events'
 import { infoButton, type ShowTerm } from './info'
+import { axleTune, linkAxles, type AxleTune } from './axleTune'
 import { loadBlock, type LoadBlock } from './loadBlock'
 import { truckView } from './truckView'
-
-/** One slider: its setting, label, range in screen units, and how to show its value. */
-interface Slider {
-  key: keyof AxleSettings
-  label: StringKey
-  min: number
-  max: number
-  step: number
-  /** SI (or clicks) to screen units. */
-  show: (v: number) => number
-  /** Screen units back to SI. */
-  store: (v: number) => number
-  /** The value as words, e.g. "32 N/mm" or "+2 firmer". */
-  text: (v: number, corner: CornerGeometry) => string
-}
-
-const toMm = (m: number) => m * 1000
-const fromMm = (v: number) => v / 1000
-const same = (v: number) => v
-
-function clicksText(v: number): string {
-  if (v === 0) return t('build.middle')
-  return v > 0 ? tf('build.firmer', { n: `+${v}` }) : tf('build.softer', { n: `−${-v}` })
-}
-
-/** The sliders this build has for one axle: damper adjusters and bar positions only where the parts have them. */
-function slidersFor(store: BuildStore): Slider[] {
-  const b = store.build()
-  const r = KITS[b.cls].ranges
-  const clicks = partIn(b, 'dampers').clicks
-  const out: Slider[] = [
-    { key: 'springRate', label: 'build.springRate', min: r.springRate.min / 1000, max: r.springRate.max / 1000, step: r.springRate.step / 1000,
-      show: (v) => v / 1000, store: (v) => v * 1000, text: (v) => `${num(v / 1000, r.springRate.step < 1000 ? 1 : 0)} ${t('unit.nmm')}` },
-    { key: 'preload', label: 'build.preload', min: toMm(r.preload.min), max: toMm(r.preload.max), step: toMm(r.preload.step),
-      show: toMm, store: fromMm, text: (v) => `${num(toMm(v))} ${t('unit.mm')}` },
-    { key: 'bumpStop', label: 'build.bumpStop', min: toMm(r.bumpStop.min), max: toMm(r.bumpStop.max), step: toMm(r.bumpStop.step),
-      show: toMm, store: fromMm, text: (v) => `${num(toMm(v))} ${t('unit.mm')}` },
-    { key: 'droopLimit', label: 'build.droopLimit', min: toMm(r.droopLimit.min), max: toMm(r.droopLimit.max), step: toMm(r.droopLimit.step),
-      show: toMm, store: fromMm,
-      text: (v, c) => (v >= c.sag ? tf('build.slack', { mm: num(toMm(v)) }) : `${num(toMm(v))} ${t('unit.mm')}`) },
-    { key: 'tirePressure', label: 'build.tirePressure', min: minPressure(b) / 1000, max: r.tirePressure.max / 1000, step: r.tirePressure.step / 1000,
-      show: (v) => v / 1000, store: (v) => v * 1000, text: (v) => `${num(v / 1000)} ${t('unit.kpa')}` },
-  ]
-  for (const key of ['compLow', 'compHigh', 'rebound'] as const) {
-    const n = clicks[key]
-    if (n > 0) out.push({ key, label: `build.${key}`, min: -n, max: n, step: 1, show: same, store: same, text: clicksText })
-  }
-  if (partIn(b, 'antiRoll').adjustable) {
-    const n = TUNE.antiRollPositions
-    out.push({ key: 'antiRoll', label: 'build.antiRoll', min: -n, max: n, step: 1, show: same, store: same, text: clicksText })
-  }
-  return out
-}
 
 function problemText(p: BuildProblem, store: BuildStore): string {
   switch (p.kind) {
@@ -176,8 +123,7 @@ export function buildPanel(store: BuildStore, showTerm?: ShowTerm): HTMLElement 
   let linked = readLinkAxles()
 
   // Pieces that refresh() updates without rebuilding, so a slider being dragged keeps its place.
-  let outputs: { end: End; slider: Slider; out: HTMLOutputElement; input: HTMLInputElement }[] = []
-  let geometry: { end: End; p: HTMLElement }[] = []
+  let axles: AxleTune[] = []
   let load: LoadBlock | null = null
 
   function refresh(): void {
@@ -235,21 +181,7 @@ export function buildPanel(store: BuildStore, showTerm?: ShowTerm): HTMLElement 
     for (const p of found) problems.append(el('li', '', problemText(p, store)))
     if (found.length === 0) problems.append(el('li', 'ok', t('build.ready')))
 
-    for (const { end, slider, out, input } of outputs) {
-      out.textContent = slider.text(b[end][slider.key], truck[end])
-      // With the axles linked, the other axle's slider follows the one being dragged.
-      // (The one under the thumb is left alone so it doesn't jump.)
-      if (input !== document.activeElement) input.value = String(slider.show(b[end][slider.key]))
-    }
-    for (const { end, p } of geometry) {
-      const c = truck[end]
-      p.textContent = tf('build.geometry', {
-        sag: num(toMm(c.sag)),
-        travel: num(toMm(c.travel)),
-        bump: num(toMm(c.bumpTravel)),
-        droop: num(toMm(c.droopTravel)),
-      })
-    }
+    for (const a of axles) a.update()
     load?.update()
   }
 
@@ -303,69 +235,6 @@ export function buildPanel(store: BuildStore, showTerm?: ShowTerm): HTMLElement 
     return details
   }
 
-  function axleBlock(end: End, open: boolean): HTMLElement {
-    const b = store.build()
-    const details = el('details', 'axle')
-    details.dataset.end = end
-    details.open = open
-    oneOpenAtATime(details, 'build-tune')
-    const head = el('summary', '', t(end === 'front' ? 'build.front' : 'build.rear'))
-    // A tag on each axle while they're linked, so it's clear the other end moves too.
-    if (linked) head.append(' ', el('span', 'chip link-chip', t('build.linkedChip')))
-    details.append(head)
-    const geo = el('p', 'small geometry')
-    geometry.push({ end, p: geo })
-    details.append(geo)
-    for (const slider of slidersFor(store)) {
-      const id = `tune-${end}-${slider.key}`
-      const row = el('div', 'setting')
-      const label = el('label', 'setting-label', t(slider.label))
-      label.htmlFor = id
-      // The label and its "i" share the first cell; the note opens under the slider.
-      const info = infoButton(t(slider.label), SETTING_INFO[slider.key], showTerm)
-      const head = el('span', 'setting-head')
-      head.append(label, info.button)
-      const out = el('output', 'setting-value')
-      out.htmlFor.add(id)
-      const input = el('input')
-      input.type = 'range'
-      input.id = id
-      input.min = String(slider.min)
-      input.max = String(slider.max)
-      input.step = String(slider.step)
-      input.value = String(slider.show(b[end][slider.key]))
-      input.addEventListener('input', () => {
-        const now = store.build()
-        const value = slider.store(Number(input.value))
-        store.setBuild(withSetting(now, end, slider.key, value, linked), 'setting')
-      })
-      outputs.push({ end, slider, out, input })
-      row.append(head, out, input, info.note)
-      details.append(row)
-    }
-    if (!slidersFor(store).some((s) => s.key === 'rebound')) details.append(el('p', 'small', t('build.noAdjusters')))
-    return details
-  }
-
-  /** The "Link front and rear" tick box, with a line saying what it does right now. */
-  function linkBlock(): HTMLElement {
-    const wrap = el('div', 'link-axles')
-    const label = el('label', 'link-label')
-    const tick = el('input')
-    tick.type = 'checkbox'
-    tick.id = 'tune-link'
-    tick.checked = linked
-    tick.addEventListener('change', () => {
-      linked = tick.checked
-      writeLinkAxles(linked)
-      // Nothing changes on the truck: unlinking keeps every value, so the ends can be tuned apart again.
-      render()
-    })
-    label.append(tick, ' ', t('build.link'))
-    wrap.append(label, el('p', 'small', t(linked ? 'build.linkOn' : 'build.linkOff')))
-    return wrap
-  }
-
   /** Rebuild the class, part and tune sections, keeping open sections open and focus where it was. */
   function render(): void {
     const b = store.build()
@@ -395,15 +264,17 @@ export function buildPanel(store: BuildStore, showTerm?: ShowTerm): HTMLElement 
     const firstTime = tuneHolder.childElementCount === 0
     const focused = document.activeElement instanceof HTMLElement && box.contains(document.activeElement) ? document.activeElement.id : ''
 
-    outputs = []
-    geometry = []
+    const axle = (end: End, open: boolean) => axleTune(store, end, { open, linked, group: 'build-tune', prefix: 'tune', ...(showTerm ? { showTerm } : {}) })
+    axles = [axle('front', firstTime || openEnds.has('front')), axle('rear', openEnds.has('rear'))]
     partsHolder.replaceChildren(el('h3', '', t('build.parts')), ...SLOTS.map((s) => slotBlock(s, openSlots.has(s))))
     tuneHolder.replaceChildren(
       el('h3', '', t('build.tune')),
       el('p', 'small', t('build.tuneLead')),
-      linkBlock(),
-      axleBlock('front', firstTime || openEnds.has('front')),
-      axleBlock('rear', openEnds.has('rear')),
+      linkAxles(linked, 'tune', (on) => {
+        linked = on
+        render()
+      }),
+      ...axles.map((a) => a.element),
       load.element,
     )
     if (focused) document.getElementById(focused)?.focus()

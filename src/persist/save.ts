@@ -18,7 +18,7 @@ import { firstBody } from '../data/bodies'
 import { DEFAULT_LIVERY, NUMBER_RANGE, type Livery } from '../data/livery'
 import { tidyLivery } from '../sim/livery'
 import { CLASSES, type ClassId } from '../data/classes'
-import { KITS, type AxleSettings, type TruckBuild } from '../data/kit'
+import { AXLE_KEYS, KITS, type TruckBuild } from '../data/kit'
 import { LOGBOOK } from '../data/logbook'
 import { FIRST_YEAR, LAST_YEAR, SLOTS } from '../data/parts'
 import { DRIVER_IDS, RAIDS, type DriverId, type RaidId, type Rival } from '../data/raids'
@@ -145,10 +145,6 @@ function arrayOf(v: unknown, what: string, length?: number): unknown[] {
   if (length !== undefined && v.length !== length) fail(`${what} has ${v.length} items, not ${length}`)
   return v
 }
-
-const AXLE_KEYS: readonly (keyof AxleSettings)[] = [
-  'springRate', 'preload', 'compLow', 'compHigh', 'rebound', 'bumpStop', 'droopLimit', 'tirePressure', 'antiRoll',
-]
 
 /**
  * A build from a save or a build code. Parts that don't exist any more (or

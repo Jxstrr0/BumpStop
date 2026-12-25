@@ -164,7 +164,7 @@ function flash(node: HTMLElement): void {
 }
 
 /** Scroll to the part or slider, open its section, focus it and highlight it. Returns false if it isn't on screen. */
-export function jumpTo(jump: Jump, root: ParentNode = document): boolean {
+export function jumpTo(jump: Jump, root: ParentNode = document, prefix = 'tune'): boolean {
   if (jump.kind === 'slot') {
     const details = root.querySelector<HTMLDetailsElement>(`details.slot[data-slot="${jump.slot}"]`)
     if (!details) return false
@@ -178,7 +178,7 @@ export function jumpTo(jump: Jump, root: ParentNode = document): boolean {
     return true
   }
   const details = root.querySelector<HTMLDetailsElement>(`details.axle[data-end="${jump.end}"]`)
-  const input = document.getElementById(`tune-${jump.end}-${jump.key}`)
+  const input = document.getElementById(`${prefix}-${jump.end}-${jump.key}`)
   if (!details || !input) return false
   details.open = true
   const row = input.closest<HTMLElement>('.setting') ?? input

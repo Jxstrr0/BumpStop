@@ -168,6 +168,11 @@ one exception:
   real truck's and shock maker's names are trademarks and stay out of the
   game.
 
+## The daily
+
+- **Shakedown** (Kelbo, 24 December 2026): the daily challenge. A shakedown is
+  the test run a rally team gives a truck before the event.
+
 ## Still to name
 
 Parts makers, the crew at the garage, privateer customers (known by race
