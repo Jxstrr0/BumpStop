@@ -5,7 +5,7 @@ import { bestRun, dailyStreak, dayOver, readDaily, tidyDaily, writeDaily, type D
 import { buildTruck } from '../src/sim/build'
 import { runLaps } from '../src/sim/laps'
 import { handedTruck, medalFor, medalMarks, shakedownDay, shakedownNumber, shakedownRig, sortedTruck } from '../src/sim/shakedown'
-import { dayKey, shareText } from '../src/ui/shakedown'
+import { against, dayKey, shareText } from '../src/ui/shakedown'
 
 const run = (distance: number, broke = true): DailyRun => ({ distance, lap: 3, broke: broke ? { kind: 'tire', corner: 2 } : null })
 
@@ -101,4 +101,11 @@ it('shares the number, the result and the address, and nothing else', () => {
   const log: DailyLog = { 1: { runs: [run(5000)] }, 2: { runs: [run(day.handed), run(day.best)] } }
   const text = shareText(log, 2)
   expect(text).toMatch(/^Bump Stop Shakedown #2\nGold: [\d.]+ km\n▫️🥇 2 days in a row\nhttps:\/\/bumpstop\.longlight\.games\/$/)
+})
+
+describe('did the tuning help', () => {
+  it('sets each run against the best one before it, as shown on screen', () => {
+    const made = [run(5939), run(7028), run(6041), run(7024)]
+    expect(made.map((_, i) => against(made, i))).toEqual(['', '1.09 km further than run 1.', '0.98 km short of run 2, your best.', 'The same as run 2.'])
+  })
 })
