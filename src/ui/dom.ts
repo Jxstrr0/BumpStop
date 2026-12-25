@@ -105,3 +105,11 @@ export function countTo(node: HTMLElement, from: number, to: number, format: (n:
   node.textContent = format(from)
   requestAnimationFrame(step)
 }
+
+/** A button with its words and what a tap does. */
+export function button(text: string, cls: string, onTap: () => void): HTMLButtonElement {
+  const b = el('button', cls, text)
+  b.type = 'button'
+  b.addEventListener('click', onTap)
+  return b
+}

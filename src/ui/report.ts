@@ -61,6 +61,8 @@ export interface ReportContext {
   onRunAgain: () => void
   /** The next-raid test: the raid it was for. */
   test?: RaidTest | null
+  /** The daily (shakedown.ts): its name over the report. Its fixes are tuning only, and it has its own way on. */
+  daily?: string
 }
 
 type Channel = CornerChannel | FrameChannel
@@ -195,9 +197,10 @@ function fixList(fixes: readonly { target: FixTarget; text: StringKey }[], end: 
 }
 
 /** Up to three fix buttons, each for its own end of the truck; ones that can't be done on this truck this year are skipped. */
-export function fixButtons(fixes: readonly { target: FixTarget; text: StringKey; end: End }[], ctx: Pick<ReportContext, 'truck' | 'year' | 'onFix'>): HTMLElement {
+export function fixButtons(fixes: readonly { target: FixTarget; text: StringKey; end: End }[], ctx: Pick<ReportContext, 'truck' | 'year' | 'onFix' | 'daily'>): HTMLElement {
   const list = el('ul', 'fix-buttons')
-  for (const fix of fixes.filter((f) => fixUseful(f.target, f.end, ctx.truck.build, ctx.year)).slice(0, 3)) {
+  const tunable = (f: { target: FixTarget; end: End }) => fixJump(f.target, f.end, ctx.truck.build)?.kind === 'slider'
+  for (const fix of fixes.filter((f) => fixUseful(f.target, f.end, ctx.truck.build, ctx.year) && (!ctx.daily || tunable(f))).slice(0, 3)) {
     const jump = fixJump(fix.target, fix.end, ctx.truck.build)
     const li = el('li')
     if (!jump) {
@@ -216,7 +219,7 @@ export function fixButtons(fixes: readonly { target: FixTarget; text: StringKey;
 
 export function kicker(ctx: ReportContext): HTMLElement {
   const cls = CLASSES.find((c) => c.id === ctx.cls)!
-  const rig = t(`rig.${ctx.rig}` as StringKey)
+  const rig = ctx.daily ?? t(`rig.${ctx.rig}` as StringKey)
   return el('p', 'kicker', tf('report.kicker', { rig: ctx.test ? `${rig}: ${t(ctx.test.raid.name)}` : rig, cls: t(cls.name) }))
 }
 
@@ -423,6 +426,7 @@ export function lapReport(run: LapRun, stopped: boolean, ghost: LapGhost | null,
     if (cmp) box.append(cmp)
   }
   // What the rig means on a raid (playtest, 26 November 2026: "the rigs don't predict the raids").
+  if (ctx.daily) return box
   if (ctx.test) {
     head.after(testLine(ctx.test, last?.speed ?? 0, ev !== null, stopped))
     box.append(paceCheckBlock(ctx.truck, null, ctx.test.grounds, ctx.test.airC, 'paceCheck.leadTest', { raid: t(ctx.test.raid.name) }))

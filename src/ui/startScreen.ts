@@ -5,7 +5,7 @@
  *
  *   a picture of a truck in the air and the name on its door plate (the game's own look),
  *   one big button: Continue with where you are, or Start on a first visit,
- *   this game's extras: Build, Test, Raid (each opens its tab),
+ *   this game's extras: Shakedown, the daily, then Build, Test, Raid (each opens its tab),
  *   the row every Longlight game shares, always in this order: Saves (with a
  *   dot for how safe the garage is, the Settings Saves card's count), Settings
  *   and Help,
@@ -25,6 +25,7 @@ import { el, reveal, svg } from './dom'
 import type { Garage } from './garage'
 import { openSaves } from './saves'
 import { safePlaces } from './settings'
+import { shakedownLabel } from './shakedown'
 import { supporterLine } from './supporterLine'
 import { readTab, type TabId } from './tabs'
 
@@ -37,6 +38,8 @@ export interface StartParts {
   cloud: Cloud
   /** Bring a tab on screen. */
   show(id: TabId): void
+  /** Open the daily over everything; `done` runs when it closes. */
+  daily(done: () => void): void
   /** The More tab's Settings and Help panels, to scroll to. */
   settings: HTMLElement
   help: HTMLElement
@@ -101,8 +104,24 @@ export function startScreen(p: StartParts): HTMLElement {
   main.append(el('strong', '', t(started ? 'start.continue' : 'start.start')), el('small', '', started ? whereLine(p.garage) : t('start.startSub')))
   main.addEventListener('click', go(started ? readTab() : 'career', undefined, started ? 'continue' : 'new'))
 
-  // This game's extras: its other areas.
+  // This game's extras: the daily, then its other areas. The daily comes back here when it closes.
   const extras = el('div', 'start-extras')
+  const daily = el('button', 'btn start-daily')
+  daily.type = 'button'
+  const drawDaily = () => {
+    const now = shakedownLabel()
+    daily.replaceChildren(el('strong', '', now.title), el('small', '', now.sub))
+    daily.disabled = !now.open
+  }
+  drawDaily()
+  daily.addEventListener('click', () => {
+    track('game_started', { how: 'daily', first: !started })
+    p.daily(() => {
+      drawDaily()
+      daily.focus()
+    })
+  })
+  extras.append(daily)
   for (const [id, label] of [['build', 'tabs.build'], ['test', 'tabs.test'], ['raid', 'tabs.raid']] as const) {
     const b = el('button', 'btn', t(label))
     b.type = 'button'

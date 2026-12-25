@@ -39,6 +39,9 @@ export interface AxleSettings {
   antiRoll: number
 }
 
+/** Every setting an axle has, for code that rebuilds one field by field. */
+export const AXLE_KEYS = ['springRate', 'preload', 'compLow', 'compHigh', 'rebound', 'bumpStop', 'droopLimit', 'tirePressure', 'antiRoll'] as const satisfies readonly (keyof AxleSettings)[]
+
 export interface TruckBuild {
   cls: ClassId
   /** The part id in each slot (`src/data/parts.ts`). */

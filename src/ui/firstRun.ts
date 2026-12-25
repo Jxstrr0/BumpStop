@@ -11,7 +11,7 @@ import { FIRST_RUN } from '../data/feel'
 import { t, tf, type StringKey } from '../data/strings'
 import { makeBuildStore } from './buildStore'
 import { breakPlace } from './breakFeel'
-import { el } from './dom'
+import { button, el } from './dom'
 import { shopPanel } from './shop'
 
 const KEY = 'bumpstop.firstRun'
@@ -24,13 +24,6 @@ export function firstRunDue(): boolean {
     // No storage, so no way to remember it: don't show it on every visit.
     return false
   }
-}
-
-function button(text: string, cls: string, onTap: () => void): HTMLButtonElement {
-  const b = el('button', cls, text)
-  b.type = 'button'
-  b.addEventListener('click', onTap)
-  return b
 }
 
 /** Open the coached run over `app`. `done` runs when it closes, however it closes. */
