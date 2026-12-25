@@ -80,6 +80,18 @@ function clue(day: ShakedownDay): string {
   return tf('daily.clue', { setting: t(`build.${FAULTS[day.faults[0]!][0].setting}` as StringKey).toLowerCase() })
 }
 
+/** Did the tuning help? Run `i` against the best run before it, or empty for the first run. */
+export function against(made: readonly DailyRun[], i: number): string {
+  const best = bestRun({ runs: made.slice(0, i) })
+  const run = made[i]
+  if (!best || !run) return ''
+  // From the distances as shown, so the sum on screen always adds up.
+  const by = Math.floor(run.distance / 10) - Math.floor(best.run.distance / 10)
+  const n = String(best.n)
+  if (by === 0) return tf('daily.same', { n })
+  return tf(by > 0 ? 'daily.further' : 'daily.shorter', { by: dist(Math.abs(by) * 10), n })
+}
+
 function toRun(run: LapRun, lap: number): DailyRun {
   const b = run.broken
   return { distance: run.wear.distance, lap, broke: b ? { kind: b.kind, corner: b.corner } : null }
@@ -176,7 +188,7 @@ export function openShakedown(app: HTMLElement, done: () => void): void {
       save()
       const far = dist(made.distance)
       return {
-        words: made.broke ? tf('daily.broke', { dist: far, ...brokeWords(made) }) : tf('daily.lasted', { dist: far }),
+        words: `${made.broke ? tf('daily.broke', { dist: far, ...brokeWords(made) }) : tf('daily.lasted', { dist: far })} ${against(entry.runs, entry.runs.length - 1)}`.trim(),
         button: button(dayOver(entry) ? t('daily.seeResult') : tf('daily.next', { n: String(entry.runs.length + 1) }), 'btn start-btn', toDesk),
       }
     },
@@ -206,9 +218,18 @@ export function openShakedown(app: HTMLElement, done: () => void): void {
         el('strong', '', tf('daily.runLine', { n: String(i + 1), dist: dist(r.distance) })),
         el('span', 'small', r.broke ? tf('daily.runBroke', { ...brokeWords(r), lap: String(r.lap) }) : t('daily.runLasted')),
       )
+      const change = against(entry.runs, i)
+      if (change) li.append(el('span', 'small', change))
       list.append(li)
     })
     return list
+  }
+
+  /** The day is over, so what somebody did to the truck can come out. */
+  function wrongBlock(): HTMLElement[] {
+    const list = el('ul', 'raid-list')
+    for (const id of day.faults) list.append(el('li', '', t(`daily.fault.${id}`)))
+    return [el('h3', '', t('daily.wrong')), list]
   }
 
   function reportBlock(onFix: (jump: Jump) => void): HTMLElement | null {
@@ -284,7 +305,7 @@ export function openShakedown(app: HTMLElement, done: () => void): void {
         el('p', '', best.run.broke ? tf('daily.resultBest', { dist: dist(best.run.distance) }) : tf('daily.resultLasted', { n: String(best.n) })),
       )
       if (streak > 1) result.append(el('p', '', tf('daily.streak', { n: String(streak) })))
-      desk.append(result, shareBlock(), marksBlock(), runsBlock(), el('p', 'small', t('daily.midnight')))
+      desk.append(result, shareBlock(), marksBlock(), runsBlock(), ...wrongBlock(), el('p', 'small', t('daily.midnight')))
       return
     }
 
@@ -309,9 +330,10 @@ export function openShakedown(app: HTMLElement, done: () => void): void {
     if (entry.runs.length > 0) desk.append(el('h3', '', t('daily.runs')), runsBlock())
     if (entry.running) desk.append(el('p', '', t('daily.unfinished')))
     else {
+      // Ahead of the report: its fix buttons jump down to the sliders, right past anything below it.
+      if (entry.runs.length === SHAKEDOWN.runs - 1) desk.append(el('p', 'daily-clue', clue(day)))
       const report = reportBlock((jump) => jumpTo(jump, desk, TUNE_ID))
       if (report) desk.append(report)
-      if (entry.runs.length === SHAKEDOWN.runs - 1) desk.append(el('p', 'daily-clue', clue(day)))
       desk.append(tune!)
     }
     const bar = el('div', 'daily-bar')
