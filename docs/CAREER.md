@@ -167,7 +167,7 @@ worked out in `src/sim/raidNeeds.ts`, drawn by `src/ui/raidNeeds.ts`):
 | Tougher bump stops | 12 km or more of jumps and whoops | strength 1.2 or more (urethane and up) |
 | Skid plates or armour | 8 km or more of rock | any guards |
 | A jack or a winch | the same rock, for hang-ups | a jack or a winch |
-| Traction boards or a winch | 40 km or more of snow, for bogging | boards or a winch |
+| Ladders, boards or a winch | 40 km or more of snow, for bogging | boards or a winch |
 
 Each row has a chip with a word (Fitted, Not fitted, or From the year it
 comes out for the class) and, when something on sale would do it, a **To

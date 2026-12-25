@@ -113,7 +113,8 @@ function gameScreen(app: HTMLElement, garage: Garage): void {
   let hadCareer: boolean | null = null
   const foldLoop = () => {
     const has = career.events.state() !== null
-    if (has !== hadCareer) loop.fold.open = !has
+    // The coached run teaches the loop too, so once it's been seen the way into a career isn't pushed a screen down.
+    if (has !== hadCareer) loop.fold.open = !has && firstRunDue()
     hadCareer = has
   }
   foldLoop()
@@ -136,8 +137,13 @@ function gameScreen(app: HTMLElement, garage: Garage): void {
   // The start screen opens over the tabs on every launch (Kelbo, 8 December 2026).
   // A new player's first Start is the coached run on the test track; the career opens after it.
   const show = (id: Parameters<typeof tabs.show>[0]) => {
-    if (id === 'career' && !hasProgress(garage.current()) && firstRunDue()) openFirstRun(app, () => tabs.show(id))
-    else tabs.show(id)
+    if (id === 'career' && !hasProgress(garage.current()) && firstRunDue()) {
+      openFirstRun(app, () => {
+        loop.fold.open = false
+        tabs.show(id)
+        career.element.scrollIntoView({ behavior: 'auto', block: 'start' })
+      })
+    } else tabs.show(id)
   }
   app.append(startScreen({ garage, cloud, show, settings, help: help.element, daily: (done) => openShakedown(app, done) }))
 }
