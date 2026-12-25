@@ -2,20 +2,25 @@
  * Writes `src/data/shakedownDays.ts` from what `shakedown.harness.ts` found:
  * the classes take turns, and no one fault turns up in more than its share.
  */
-import { readFileSync, writeFileSync } from 'node:fs'
+import { existsSync, readFileSync, writeFileSync } from 'node:fs'
 
 const DAYS = 120
 /** The most days one fault can be on. */
 const FAULT_SHARE = 30
 const CLASSES = ['light4x4', 'heavy', 'sxs']
 
+const read = (part) => readFileSync(`/tmp/shakedown-${part}.jsonl`, 'utf8').trim().split('\n').map((l) => JSON.parse(l))
+/** Days already played (SD_KEEP), which stay where they are. */
+const list = existsSync('/tmp/shakedown-keep.jsonl') ? read('keep') : []
 const found = [0, 1, 2, 3]
-  .flatMap((i) => readFileSync(`/tmp/shakedown-${i}.jsonl`, 'utf8').trim().split('\n').map((l) => JSON.parse(l)))
+  .flatMap(read)
+  // The harness tries the same ideas every time, so a day already played can turn up again.
+  .filter((d) => !list.some((k) => k.seed === d.seed))
   .sort((a, b) => a.n - b.n)
 const waiting = Object.fromEntries(CLASSES.map((c) => [c, found.filter((d) => d.cls === c)]))
 const used = {}
-const list = []
-let previous = []
+for (const f of list.flatMap((d) => d.faults)) used[f] = (used[f] ?? 0) + 1
+let previous = list.at(-1)?.faults ?? []
 while (list.length < DAYS) {
   // The class whose turn it is, or the next one with any left; not the last day's fault again if there's a choice.
   const turn = CLASSES.map((_, i) => CLASSES[(list.length + i) % 3])

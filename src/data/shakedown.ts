@@ -19,7 +19,7 @@ export const SHAKEDOWN = {
   /** Added every lap (km/h). */
   speedStep: 5,
   /** The day's air (°C). */
-  airTemp: 20,
+  airC: 20,
   /** Gold: this share of the best distance the checking script found. */
   gold: 0.9,
   /** Silver: this share of the way from the truck as handed over to a gold run. */
