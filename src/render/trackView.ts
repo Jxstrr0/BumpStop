@@ -478,7 +478,10 @@ export function createTrackView(canvas: HTMLCanvasElement): TrackView {
     // The cloud off a truck ahead is a shade darker than your own dust, so it reads against the pale road by day.
     rivalDust.setColour(new THREE.Color(c).multiplyScalar(darkNow() ? 1 : 0.86))
   }
-  const stopLook = onLookChange(look)
+  const stopLook = onLookChange(() => {
+    look()
+    if (!raf) draw(0)
+  })
 
   /** The country a run is driven through. */
   function placeOf(r: RunSetup): Place {
@@ -1055,7 +1058,16 @@ export function createTrackView(canvas: HTMLCanvasElement): TrackView {
     lastTime = now
     if (!ended) frameTime(dt)
     draw(dt)
-    loop()
+    if (!still()) loop()
+  }
+
+  /**
+   * The clip has ended and the dust has settled: the picture is a still, so
+   * it isn't drawn again until something wakes it (a new clip, the camera,
+   * the look, the tier, or the view coming back on screen).
+   */
+  function still(): boolean {
+    return ended && !opts.loop && !opts.stream && shake === 0 && [dust, smoke, amber, red, rivalDust].every((p) => p.empty)
   }
 
   function loop(): void {
