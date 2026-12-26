@@ -9,8 +9,9 @@
  *
  * `data` is stored as the game saved it and only trusted after `readSave`,
  * so a damaged slot shows as damaged (with Delete) instead of breaking the
- * page. Nothing here throws to callers: storage that's blocked or full
- * reads as empty and a failed write returns false.
+ * page. Nothing here throws to callers: a slot whose record can't be fetched
+ * at all is `unread`, never "empty" (an empty slot gets written over), and a
+ * failed write returns false.
  *
  * Bump Stop has its own address (bumpstop.longlight.games), so no other
  * game can see these; still, every key starts `bumpstop.` and nothing here
@@ -18,6 +19,7 @@
  */
 import { CLASSES, type ClassId } from '../data/classes'
 import { RAIDS } from '../data/raids'
+import { phoneStorage } from './phoneStorage'
 import { hasProgress, readSave, type GarageSave } from './save'
 
 export type SlotNo = 1 | 2 | 3
@@ -47,6 +49,8 @@ export interface SlotView {
   empty: boolean
   /** Something is here but it can't be read: only Delete is offered. */
   damaged: boolean
+  /** The storage didn't answer, so what's here isn't known (counted as damaged, but never offered for Delete). */
+  unread?: boolean
   savedAt: number
   /** The save, when it reads. */
   save: GarageSave | null
@@ -90,6 +94,10 @@ export function openDb(): Promise<IDBDatabase> {
           db.close()
           dbPromise = null
         }
+        // The browser closed it (its database process stopped, say): the next save opens it again.
+        db.onclose = () => {
+          dbPromise = null
+        }
         resolve(db)
       }
       req.onerror = () => reject(req.error)
@@ -104,28 +112,43 @@ export function openDb(): Promise<IDBDatabase> {
   return dbPromise
 }
 
-const idbStore: SlotStore = {
-  async read(slot) {
-    const db = await openDb()
-    const rec = await request(db.transaction(STORE).objectStore(STORE).get(slot))
-    return (rec as SlotRecord | undefined) ?? null
-  },
-  async write(rec) {
-    const db = await openDb()
-    const tx = db.transaction(STORE, 'readwrite')
-    tx.objectStore(STORE).put(rec)
-    await new Promise<void>((resolve, reject) => {
-      tx.oncomplete = () => resolve()
-      tx.onerror = () => reject(tx.error)
-      tx.onabort = () => reject(tx.error)
-    })
-    return true
-  },
-  async remove(slot) {
-    const db = await openDb()
-    await request(db.transaction(STORE, 'readwrite').objectStore(STORE).delete(slot))
-    return true
-  },
+/** Use the database. If that fails, drop the connection (it may be dead) and try once more on a new one. */
+async function withDb<T>(use: (db: IDBDatabase) => Promise<T>): Promise<T> {
+  const opened = openDb()
+  try {
+    return await use(await opened)
+  } catch {
+    if (dbPromise === opened) {
+      dbPromise = null
+      opened.then((db) => db.close()).catch(() => {})
+    }
+    return use(await openDb())
+  }
+}
+
+/** The slots in IndexedDB (exported for the tests; the game goes through the functions below). */
+export const idbStore: SlotStore = {
+  read: (slot) =>
+    withDb(async (db) => {
+      const rec = await request(db.transaction(STORE).objectStore(STORE).get(slot))
+      return (rec as SlotRecord | undefined) ?? null
+    }),
+  write: (rec) =>
+    withDb(async (db) => {
+      const tx = db.transaction(STORE, 'readwrite')
+      tx.objectStore(STORE).put(rec)
+      await new Promise<void>((resolve, reject) => {
+        tx.oncomplete = () => resolve()
+        tx.onerror = () => reject(tx.error)
+        tx.onabort = () => reject(tx.error)
+      })
+      return true
+    }),
+  remove: (slot) =>
+    withDb(async (db) => {
+      await request(db.transaction(STORE, 'readwrite').objectStore(STORE).delete(slot))
+      return true
+    }),
 }
 
 /** localStorage, for when IndexedDB won't open. `storage` is swappable for the tests. */
@@ -152,9 +175,16 @@ export function localStore(storage: Storage): SlotStore {
   }
 }
 
+/** Neither will open (cookies and site data blocked): play without saving. Every write says it wasn't kept. */
+const nowhere: SlotStore = {
+  read: async () => null,
+  write: async () => false,
+  remove: async () => false,
+}
+
 let chosen: Promise<SlotStore> | null = null
 
-/** IndexedDB if it opens, else localStorage. Picked once per page load. */
+/** IndexedDB if it opens, else localStorage, else nowhere. Picked once per page load. */
 function store(): Promise<SlotStore> {
   chosen ??= (async () => {
     try {
@@ -163,7 +193,8 @@ function store(): Promise<SlotStore> {
       return idbStore
     } catch (err) {
       warn('opening the save database', err)
-      return localStore(localStorage)
+      const phone = phoneStorage()
+      return phone ? localStore(phone) : nowhere
     }
   })()
   return chosen
@@ -190,7 +221,7 @@ export async function listSlots(s?: SlotStore): Promise<SlotView[]> {
         return viewOf(n, await st.read(n))
       } catch (err) {
         warn(`reading slot ${n}`, err)
-        return viewOf(n, null)
+        return { slot: n, empty: false, damaged: true, unread: true, savedAt: 0, save: null }
       }
     }),
   )

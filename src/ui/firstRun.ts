@@ -12,7 +12,7 @@ import { t, tf, type StringKey } from '../data/strings'
 import { makeBuildStore } from './buildStore'
 import { breakPlace } from './breakFeel'
 import { button, el } from './dom'
-import { shopPanel } from './shop'
+import { shopPanel, type CoachRun } from './shop'
 
 const KEY = 'bumpstop.firstRun'
 
@@ -49,7 +49,7 @@ export function openFirstRun(app: HTMLElement, done: () => void): void {
     if (line.textContent !== text) line.textContent = text
   }
 
-  let run: { begin: () => void; stop: () => void; fast: () => void } | null = null
+  let run: CoachRun | null = null
   /** The lap the first truck broke on; 0 while it's still running. */
   let before = 0
   let near = false
@@ -58,7 +58,7 @@ export function openFirstRun(app: HTMLElement, done: () => void): void {
   const close = () => {
     if (closed) return
     closed = true
-    run?.stop()
+    run?.dispose()
     page.remove()
     app.inert = false
     done()

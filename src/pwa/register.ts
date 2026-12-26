@@ -16,6 +16,9 @@ import { CACHE_PREFIX } from './precache'
 /** How often a long-open game checks for a new version when it comes back to the front. */
 const CHECK_EVERY_MS = 60 * 60 * 1000
 
+/** How long a new version has to take over before the page reloads anyway. */
+const SWITCH_MS = 4000
+
 export type OfflineState = 'ready' | 'pending' | 'off'
 
 /** For the settings panel: is this copy of the game kept for offline play? */
@@ -53,7 +56,7 @@ export function startOffline(beforeReload: () => Promise<void>): void {
       } finally {
         worker.postMessage({ type: 'skip-waiting' })
         // If the switch never reports back, reload anyway.
-        window.setTimeout(() => location.reload(), 4000)
+        window.setTimeout(() => location.reload(), SWITCH_MS)
       }
     })
   }
@@ -78,6 +81,27 @@ export function startOffline(beforeReload: () => Promise<void>): void {
     .catch(() => {
       // No offline copy (private mode, storage blocked): the game still runs from the network.
     })
+}
+
+/**
+ * Reload from the "could not start" screen. A new version that's waiting
+ * takes over first: nothing is running, so there's nothing to save, and the
+ * bar that would offer it never came up.
+ */
+export async function reloadNewest(): Promise<void> {
+  try {
+    const waiting = (await navigator.serviceWorker?.getRegistration('./'))?.waiting
+    if (waiting) {
+      await new Promise<void>((done) => {
+        navigator.serviceWorker.addEventListener('controllerchange', () => done(), { once: true })
+        window.setTimeout(done, SWITCH_MS)
+        waiting.postMessage({ type: 'skip-waiting' })
+      })
+    }
+  } catch {
+    // No worker to ask: a plain reload.
+  }
+  location.reload()
 }
 
 /** `?nosw`: unregister this game's worker (never one with another scope) and drop its caches. */

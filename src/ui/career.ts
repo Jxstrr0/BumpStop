@@ -51,12 +51,13 @@ import { setAlbumHook } from './album'
 import { hallBlock, type HallBlock } from './hall'
 import type { GlossaryId } from '../data/glossary'
 import type { BuildStore } from './buildStore'
-import { countTo, el, num, reveal } from './dom'
+import { countTo, el, holdTaps, num, reveal } from './dom'
 import { debriefBlock } from './debrief'
 import { DEV_EVENT } from './events'
 import type { EventCareer } from './contest'
 import { raidNeedsCard } from './raidNeeds'
 import { finishStamp, marathonWords, ordinal, raidRockLine, raidStuckLine, raidTable, sparesList, type RaidCareer } from './raid'
+import { dropResult, keepResult, readResult, type LastResult } from './lastResult'
 import { freshBody } from './livery'
 import { farewellText, logbookBlock, oldTrucksBlock } from './logbook'
 import { firstJobGuide } from './tutorial'
@@ -137,7 +138,8 @@ export function newsText(n: NewsItem, career?: CareerState): string {
       return tf('career.news.newParts', { year: String(n.year), parts: partList(n.parts) })
     case 'sponsor': {
       const s = SPONSORS[n.sponsor]
-      return s ? tf('career.news.sponsor', { who: t(career ? sponsorName(career, s) : s.names[0]!), pay: money(s.pay) }) : ''
+      // The figure is for a light 4x4: the news doesn't know which truck will race (`sponsorPay`).
+      return s ? tf('career.news.sponsor', { who: t(career ? sponsorName(career, s) : s.names[0]!), pay: money(s.pay), cls: className('light4x4').toLowerCase() }) : ''
     }
     case 'broke':
       return t('career.news.broke')
@@ -216,6 +218,7 @@ function sureButton(text: string, sure: string, run: () => void, cls = 'btn smal
     }
     armed = true
     b.textContent = sure
+    holdTaps(b)
     timer = window.setTimeout(() => {
       armed = false
       b.textContent = text
@@ -249,7 +252,7 @@ export function careerPanel(store: BuildStore, saves?: CareerSaves, showTerm: (i
   /** The raid panel's way in, once it registers. */
   let startRaid: ((s: RaidState) => void) | null = null
   /** The last raid's pay-out, shown until the player moves on. */
-  let shown: { settlement: Settlement; table: HTMLElement | null } | null = null
+  let shown: LastResult | null = c && readResult(saves?.slot ?? 0, c)
   /** A contract raid being driven here, a stage at a time. */
   let driving: { state: RaidState; timer: number } | null = null
   /** Which truck the bench holds, so a new job puts its truck on and a reload keeps unbought changes. */
@@ -399,8 +402,10 @@ export function careerPanel(store: BuildStore, saves?: CareerSaves, showTerm: (i
     )
     wrap.append(line)
     const sponsor = sponsorOf(career)
+    // What it pays goes by the truck's class, so the line says yours (a light 4x4's before you own one).
+    const cls = career.own?.cls ?? 'light4x4'
     wrap.append(el('p', 'small', sponsor
-      ? tf(sponsor.discount ? 'career.sponsorWorks' : 'career.sponsor', { who: t(sponsorName(career, sponsor)), pay: money(sponsor.pay), off: num(sponsor.discount * 100) })
+      ? tf(sponsor.discount ? 'career.sponsorWorks' : 'career.sponsor', { who: t(sponsorName(career, sponsor)), pay: money(sponsorPay(career, cls)), cls: className(cls).toLowerCase(), off: num(sponsor.discount * 100) })
       : t('career.noSponsor')))
     wrap.append(roadBlock(career))
     if (isBroke(career)) {
@@ -646,6 +651,7 @@ export function careerPanel(store: BuildStore, saves?: CareerSaves, showTerm: (i
 
   function finished(settlement: Settlement, table: HTMLElement | null): void {
     shown = { settlement, table }
+    if (c) keepResult(saves?.slot ?? 0, c, shown)
     save()
     syncBench()
     render()
@@ -677,6 +683,7 @@ export function careerPanel(store: BuildStore, saves?: CareerSaves, showTerm: (i
       add('career.paid.bonus', s.bonus)
       add('career.paid.prize', s.prize)
       add('career.paid.sponsor', s.sponsor)
+      add('career.paid.sponsorBack', s.sponsorBack)
       add('career.paid.entry', s.entry)
       add('career.paid.repairs', s.repairs)
       add('career.paid.spares', s.spares)
@@ -707,6 +714,7 @@ export function careerPanel(store: BuildStore, saves?: CareerSaves, showTerm: (i
     const next = button(t('career.onward'), 'btn start-btn')
     next.addEventListener('click', () => {
       shown = null
+      dropResult()
       render()
       // The next raid from its name down, not wherever the long results card had scrolled to.
       jobHolder.scrollIntoView({ behavior: 'auto', block: 'start' })
@@ -794,7 +802,8 @@ export function careerPanel(store: BuildStore, saves?: CareerSaves, showTerm: (i
         b.addEventListener('click', () => {
           fitOwn(career, cheap, { sell: true })
           save()
-          store.setBench(store.bench(), career.own!)
+          // With a privateer's truck on the bench, theirs stays there.
+          if (store.bench()?.kind === 'own') store.setBench(store.bench(), career.own!)
           render()
         })
         wrap.append(b)
@@ -991,6 +1000,15 @@ export function careerPanel(store: BuildStore, saves?: CareerSaves, showTerm: (i
     for (const f of eventListeners) f()
   }
 
+  if (shown) {
+    try {
+      resultsCard(shown.settlement, shown.table)
+    } catch {
+      // Kept by another version of the game, and no longer readable: straight on to the next raid.
+      shown = null
+      dropResult()
+    }
+  }
   syncBench()
   render()
   // Dev mode's Unlock parts (More tab): the entry check may pass or fail now.
@@ -1002,6 +1020,8 @@ export function careerPanel(store: BuildStore, saves?: CareerSaves, showTerm: (i
     element: box,
     raid: {
       on: () => c !== null,
+      entered: () => c?.job?.kind === 'own',
+      sponsored: () => c?.job?.kind === 'own' && (c.job.paid?.sponsor ?? 0) > 0,
       finish(state, retired) {
         if (!c || c.job?.kind !== 'own') return
         const table = retired ? null : raidTable(standings(state), null, state.entry.field)

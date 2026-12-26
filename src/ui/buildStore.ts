@@ -7,6 +7,7 @@
 import { CLASSES, classFrom, type ClassId } from '../data/classes'
 import type { AxleSettings, TruckBuild } from '../data/kit'
 import { FIRST_YEAR, LAST_YEAR } from '../data/parts'
+import { phoneStorage } from '../persist/phoneStorage'
 import { buildTruck, shopRules, stockBuild, tidyBuild, type BuildRules, type BuiltTruck } from '../sim/build'
 import type { TruckLog } from '../sim/logbook'
 
@@ -143,7 +144,7 @@ export function withSetting(b: TruckBuild, end: End, key: keyof AxleSettings, va
  */
 const LINK_KEY = 'bumpstop.linkAxles'
 
-export function readLinkAxles(storage: Pick<Storage, 'getItem'> | undefined = globalThis.localStorage): boolean {
+export function readLinkAxles(storage: Pick<Storage, 'getItem'> | undefined = phoneStorage()): boolean {
   try {
     return storage?.getItem(LINK_KEY) === '1'
   } catch {
@@ -151,7 +152,7 @@ export function readLinkAxles(storage: Pick<Storage, 'getItem'> | undefined = gl
   }
 }
 
-export function writeLinkAxles(linked: boolean, storage: Pick<Storage, 'setItem'> | undefined = globalThis.localStorage): void {
+export function writeLinkAxles(linked: boolean, storage: Pick<Storage, 'setItem'> | undefined = phoneStorage()): void {
   try {
     storage?.setItem(LINK_KEY, linked ? '1' : '0')
   } catch {

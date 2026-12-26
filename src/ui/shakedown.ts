@@ -23,7 +23,7 @@ import { jumpTo, type Jump } from './fixes'
 import { groundName } from './paceCheck'
 import { lapReport } from './report'
 import { codeBox, copyText } from './saves'
-import { shopPanel } from './shop'
+import { shopPanel, type CoachRun } from './shop'
 
 const GAME_URL = 'https://bumpstop.longlight.games/'
 const MEDALS: readonly Medal[] = ['gold', 'silver', 'bronze']
@@ -135,11 +135,11 @@ export function openShakedown(app: HTMLElement, done: () => void): void {
   /** The last run made this visit, for its report. */
   let last: LapRun | null = null
 
-  let track: { begin: () => void; stop: () => void } | null = null
+  let track: CoachRun | null = null
   const line = el('p', 'coach-line', t('daily.loading'))
 
   const close = () => {
-    track?.stop()
+    track?.dispose()
     page.remove()
     app.inert = false
     done()

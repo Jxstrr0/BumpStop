@@ -8,6 +8,7 @@
 import { AXLE_KEYS, type AxleSettings } from '../data/kit'
 import { SHAKEDOWN } from '../data/shakedown'
 import { FAILURE_KINDS, type FailureKind } from '../data/wear'
+import { phoneStorage } from './phoneStorage'
 
 const KEY = 'bumpstop.daily'
 /** Days kept, newest first: plenty for the streak. */
@@ -76,7 +77,7 @@ export function tidyDaily(raw: unknown): DailyLog {
   return out
 }
 
-export function readDaily(storage: Pick<Storage, 'getItem'> | undefined = globalThis.localStorage): DailyLog {
+export function readDaily(storage: Pick<Storage, 'getItem'> | undefined = phoneStorage()): DailyLog {
   try {
     return tidyDaily(JSON.parse(storage?.getItem(KEY) ?? '{}'))
   } catch {
@@ -84,7 +85,7 @@ export function readDaily(storage: Pick<Storage, 'getItem'> | undefined = global
   }
 }
 
-export function writeDaily(log: DailyLog, storage: Pick<Storage, 'setItem'> | undefined = globalThis.localStorage): void {
+export function writeDaily(log: DailyLog, storage: Pick<Storage, 'setItem'> | undefined = phoneStorage()): void {
   try {
     storage?.setItem(KEY, JSON.stringify(log))
   } catch {

@@ -25,7 +25,7 @@ import type { SlotNo } from '../persist/slots'
 import { driverName, type CareerState } from '../sim/career'
 import { recap, type HallRecap, type SeasonLine } from '../sim/hall'
 import { favouriteTruck, type TruckLog } from '../sim/logbook'
-import { el, num, reveal } from './dom'
+import { el, holdTaps, num, reveal } from './dom'
 import { momentText } from './logbook'
 import { ordinal } from './raid'
 
@@ -164,6 +164,7 @@ export function hallBlock(c: CareerState, opts: HallOptions = {}): HallBlock {
         if (!armed) {
           armed = true
           remove.textContent = t('hall.removeSure')
+          holdTaps(remove)
           window.setTimeout(() => {
             armed = false
             remove.textContent = t('hall.remove')

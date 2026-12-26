@@ -67,7 +67,7 @@ import { el, num, reveal } from './dom'
 import { FEEL, FIRST_RUN } from '../data/feel'
 import type { BreakEvent } from '../sim/wear'
 import { breakMoment, lastedMoment } from './breakFeel'
-import { SHOP_EVENT, type ShopEvent } from './events'
+import { REPORT_EVENT, SHOP_EVENT, type ShopEvent } from './events'
 import { jumpTo, type Jump } from './fixes'
 import { readFullPage, writeFullPage } from './fullPage'
 import { distanceText, ghostRace, raceText, type GhostPick } from './ghostRace'
@@ -156,6 +156,15 @@ function cornerWear(r: LapRunner, i: number): number {
   return Math.max(w.bottoming[i]!.damage, w.mount[i]!.damage, w.axle[i]!.damage, w.tire[i]!.damage)
 }
 
+/** The panel's handles, for a page that has it to itself. */
+export interface CoachRun {
+  begin(): void
+  stop(): void
+  fast(): void
+  /** The page is closing for good: stop, and give back the 3D scene and the sound player. */
+  dispose(): void
+}
+
 /** The coached first run (firstRun.ts) and the daily (shakedown.ts) drive this panel themselves: full page, their own words and buttons, nothing saved. */
 export interface Coach {
   /** The daily's own road, in place of the panel's rig. */
@@ -165,7 +174,7 @@ export interface Coach {
   /** What the coach is saying, under the lap line. */
   line: HTMLElement
   /** Called once with the panel's own handles. */
-  ready(run: { begin: () => void; stop: () => void; fast: () => void }): void
+  ready(run: CoachRun): void
   /** This phone can't draw the 3D view. */
   failed(): void
   /** Every frame: the lap, how near the worst corner is to its red line (1 = there), and the metres driven. */
@@ -429,6 +438,15 @@ export function shopPanel(store: BuildStore, saves?: ShopSaves, coach?: Coach): 
     // Scroll on the next frame: leaving full page lets go of the held page (tabs.ts watches for the change),
     // and until then the page can't scroll, so the report stayed 1,300 px down (playtest of 1 Dec 2026, finding 43).
     requestAnimationFrame(() => report?.scrollIntoView({ behavior: reducedMotion() ? 'auto' : 'smooth', block: 'start' }))
+  }
+
+  // The guide's "Show me" points at the report, so the replay over it steps aside.
+  if (!coach) {
+    document.addEventListener(REPORT_EVENT, () => {
+      if (!ended) return
+      endHold()
+      openReport()
+    })
   }
 
   // --- The bar that brings the player back after a fix jump ---
@@ -958,6 +976,15 @@ export function shopPanel(store: BuildStore, saves?: ShopSaves, coach?: Coach): 
 
   box.append(testing, rigRow, raidRow, rigText, lastLine, start, race.element, soundRow, live, reportHolder)
   sync()
-  coach?.ready({ begin, stop: reset, fast: () => { fast = true } })
+  coach?.ready({
+    begin,
+    stop: reset,
+    fast: () => { fast = true },
+    dispose() {
+      reset()
+      view3d.dispose()
+      sound.dispose()
+    },
+  })
   return box
 }

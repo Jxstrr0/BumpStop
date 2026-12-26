@@ -81,7 +81,7 @@ import type { BuildStore } from './buildStore'
 import { BAND_WORD, bandOf, lineChart, type Band, type LineChart } from './charts'
 import { raidNeedsCard } from './raidNeeds'
 import { breakMoment } from './breakFeel'
-import { el, num, showTabFor } from './dom'
+import { el, holdTaps, num, showTabFor } from './dom'
 import { setRaidUnderWay } from './events'
 import { jumpTo, stopFix } from './fixes'
 import { debriefBlock } from './debrief'
@@ -426,6 +426,10 @@ export interface RaidSaves {
  */
 export interface RaidCareer {
   on(): boolean
+  /** The raid under way is the career's own entry, not one left over from free play. */
+  entered(): boolean
+  /** A sponsor has paid towards the raid under way (and takes it back if you retire before finishing a stage). */
+  sponsored(): boolean
   /** The raid is over: `retired` if you pulled out. */
   finish(state: RaidState, retired: boolean): void
   /** The raid panel hands over its way to start a career raid. */
@@ -436,8 +440,13 @@ export function raidPanel(store: BuildStore, saves?: RaidSaves, career?: RaidCar
   const box = el('section', 'panel raid')
   box.id = 'raid'
   box.append(el('h2', '', t('raidUi.title')), el('p', 'lead', t('raidUi.lead')))
+  // A raid begun in free play carries on when a career starts, but the career doesn't count it.
+  const freeNote = el('p', 'small warm-text', t('raidUi.freeNote'))
+  const drawFreeNote = () => {
+    freeNote.hidden = !state || !career?.on() || career.entered()
+  }
   const body = el('div', 'raid-body')
-  box.append(body)
+  box.append(freeNote, body)
 
   let raidId: RaidId = 'summerSprint'
   let driver: DriverId = 'veteran'
@@ -467,6 +476,7 @@ export function raidPanel(store: BuildStore, saves?: RaidSaves, career?: RaidCar
     body.replaceChildren(...nodes)
     // Every screen goes through here, so this is where the rest of the page hears whether a raid is on.
     setRaidUnderWay(state !== null && state.phase !== 'done')
+    drawFreeNote()
   }
 
   /** True while putting a saved raid back on screen at page load: no focus jump or scroll then. */
@@ -557,7 +567,8 @@ export function raidPanel(store: BuildStore, saves?: RaidSaves, career?: RaidCar
         return
       }
       armed = true
-      b.textContent = t('raidUi.retireSure')
+      b.textContent = t(career?.sponsored() && !state?.results.length ? 'raidUi.retireSureSponsor' : 'raidUi.retireSure')
+      holdTaps(b)
       disarm = window.setTimeout(() => {
         armed = false
         b.textContent = t('raidUi.retire')
@@ -600,12 +611,21 @@ export function raidPanel(store: BuildStore, saves?: RaidSaves, career?: RaidCar
     return list
   }
 
-  /** The morning screen's fuel line, kept up to date with the Tune screen (a no-op on other screens). */
-  let refreshFuel = (): void => {}
+  /** Draw the waiting morning again for the truck as it's tuned now, keeping the pace call (set by the morning on screen). */
+  let redoMorning = (): void => {}
+  /** The truck changed since the morning on screen was worked out: it's done again once the player is back to read it. */
+  let morningStale = false
 
-  function morningScreen(): void {
+  function morningScreen(pace: PaceId = 'steady'): void {
     stopTimers()
     saveRaid()
+    morningStale = false
+    redoMorning = () => {
+      const was = restoring
+      restoring = true
+      morningScreen(pace)
+      restoring = was
+    }
     const s = state!
     const raid = raidOf(s)
     const spec = raid.stages[s.stage]!
@@ -614,18 +634,12 @@ export function raidPanel(store: BuildStore, saves?: RaidSaves, career?: RaidCar
     const head = el('h3', 'raid-day', `${tf('raidUi.day', { n: String(s.stage + 1), total: String(raid.stages.length) })} · ${t(spec.tag)}`)
     const par = parTime(cls, spec.segments.map((x) => ({ ground: x.ground, length: x.km * 1000 })))
     const facts = el('p', 'readout-line', tf('raidUi.stageFacts', { km: num(stageKm(spec)), air: num(spec.airC), par: clock(par) }))
-    // Fuel (weight and balance): how far the tank goes, and the stops that costs today. Set in Tune's Load section,
-    // so the line follows a retune made while this screen waits.
-    const fuelLine = el('p')
-    refreshFuel = () => {
-      const fuel = raidTruck(s, store.build()).load.fuel
-      const stops = fuelStops(cls, fuel, stageKm(spec) * 1000)
-      fuelLine.className = stops > 0 ? 'small warm-text' : 'small'
-      fuelLine.textContent = tf(stops === 0 ? 'raidUi.fuelNone' : stops === 1 ? 'raidUi.fuelOne' : 'raidUi.fuelMany', {
-        fuel: fuelWords(fuel).toLowerCase(), km: num(fuelRangeKm(cls, fuel)), n: String(stops), min: num(FUEL_STOP / 60),
-      })
-    }
-    refreshFuel()
+    // Fuel (weight and balance): how far the tank goes, and the stops that costs today. Set in Tune's Load section.
+    const fuel = truck.load.fuel
+    const stops = fuelStops(cls, fuel, stageKm(spec) * 1000)
+    const fuelLine = el('p', stops > 0 ? 'small warm-text' : 'small', tf(stops === 0 ? 'raidUi.fuelNone' : stops === 1 ? 'raidUi.fuelOne' : 'raidUi.fuelMany', {
+      fuel: fuelWords(fuel).toLowerCase(), km: num(fuelRangeKm(cls, fuel)), n: String(stops), min: num(FUEL_STOP / 60),
+    }))
     // Underside hits: how many rocks today's stage should get past the guards, on the truck as it stands (sagged springs sit lower).
     const rocks = el('p', 'small')
     const standing = wornTruck(truck, s.cond)
@@ -772,7 +786,6 @@ export function raidPanel(store: BuildStore, saves?: RaidSaves, career?: RaidCar
     const checkBox = paceCheckBlock(wornTruck(truck, s.cond), s.entry.driver, groundsToCheck(spec.segments.map((x) => x.ground)), spec.airC, 'paceCheck.leadRaid')
 
     const settings = el('p', 'small', store.cls() === s.entry.build.cls ? t('raidUi.settingsNote') : t('raidUi.otherClass'))
-    let pace: PaceId = 'steady'
     const paceText = el('p', 'small')
     const syncPace = () => (paceText.textContent = t(`raidUi.pace.${pace}` as StringKey))
     const paceRow = picker(PACES, (id) => t(`pace.${id}` as StringKey), () => pace, (id) => {
@@ -1165,8 +1178,9 @@ export function raidPanel(store: BuildStore, saves?: RaidSaves, career?: RaidCar
       showCard()
     }
 
-    /** Bring the card up. Full page, it takes the gauges' room. */
+    /** Bring the card up. Full page, it takes the gauges' room, right under the thumb that tapped Skip. */
     function showCard(): void {
+      holdTaps(card)
       stage.classList.add('at-checkpoint')
       card.scrollIntoView({ behavior: reducedMotion() ? 'auto' : 'smooth', block: 'nearest' })
     }
@@ -1341,7 +1355,9 @@ export function raidPanel(store: BuildStore, saves?: RaidSaves, career?: RaidCar
     if (stuckStops.length) {
       const swept = stuckStops.some((st) => st.fix === 'sweep')
       const usedKit = stuckStops.some((st) => st.fix === 'boards' || st.fix === 'jack' || st.fix === 'winch')
-      if (usedKit && !swept) lines.append(el('p', 'small cool-text', t('raidUi.kitSaved')))
+      // The kit is used whenever it's quicker, so only a stop past the shovel's reach was one the kit alone could save.
+      const past = stuckStops.some((st) => (st.kind === 'bogged' || st.kind === 'hungUp') && (st.depth ?? 0) > RECOVERY.reach.shovel[st.kind])
+      if (usedKit && !swept) lines.append(el('p', 'small cool-text', t(past ? 'raidUi.kitSaved' : 'raidUi.kitQuicker')))
       if (swept || !usedKit) {
         const jump = button(t('raidUi.toRecovery'), 'btn small-btn')
         jump.addEventListener('click', () => jumpTo({ kind: 'slot', slot: 'recovery' }))
@@ -1506,7 +1522,7 @@ export function raidPanel(store: BuildStore, saves?: RaidSaves, career?: RaidCar
     const pos = table.findIndex((x) => x.who === 'you') + 1
     const mine = table[pos - 1]!.time
     const head = el('h3', 'raid-day', tf('raidUi.final', { raid: t(raidOf(s).name) }))
-    const inCareer = career?.on() ?? false
+    const inCareer = career?.entered() ?? false
     const again = button(t(inCareer ? 'raidUi.toGarage' : 'raidUi.again'), 'btn start-btn')
     again.addEventListener('click', () => {
       if (inCareer) career!.finish(s, false)
@@ -1531,11 +1547,21 @@ export function raidPanel(store: BuildStore, saves?: RaidSaves, career?: RaidCar
     }
   }
 
-  // A new class or part on the build screen changes what the entry screen shows.
+  // A new class or part on the build screen changes what the entry screen shows, and a retune changes the waiting
+  // morning's numbers (the pace check, the rocks, getting stuck, the ice, the night). Those take a moment of driving,
+  // so they're worked out when the player comes back to the tab, not on every step of a slider.
+  const freshen = () => {
+    if (morningStale && state?.phase === 'morning' && !run && box.offsetParent !== null) redoMorning()
+  }
   store.onChange(() => {
+    drawFreeNote()
     if (!state) entryScreen()
-    else if (state.phase === 'morning' && !run) refreshFuel()
+    else {
+      morningStale = true
+      freshen()
+    }
   })
+  new IntersectionObserver(freshen).observe(box)
 
   career?.register((next) => {
     // Started from the career panel: bring the Raid tab up.

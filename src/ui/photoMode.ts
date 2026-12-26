@@ -60,8 +60,9 @@ export interface PhotoMode {
 /**
  * Add photo mode to a 3D view's figure. `view` gives the view once three.js
  * has loaded (null before). Returns the button, hidden until `ready(true)`.
+ * `until` aborts when the page it's on closes for good.
  */
-export function photoMode(box: HTMLElement, canvas: HTMLCanvasElement, view: () => TrackView | null, where: PhotoPlace = 'track'): PhotoMode {
+export function photoMode(box: HTMLElement, canvas: HTMLCanvasElement, view: () => TrackView | null, where: PhotoPlace = 'track', until?: AbortSignal): PhotoMode {
   const n = ++ids
   const button = el('button', 'btn small-btn photo-btn', t('photo.open'))
   button.type = 'button'
@@ -86,7 +87,7 @@ export function photoMode(box: HTMLElement, canvas: HTMLCanvasElement, view: () 
   const note = el('p', 'small photo-note')
   note.setAttribute('aria-live', 'polite')
   // Truck, X-ray or Both (v1.27): a photo can show the suspension with the body off, too.
-  bar.append(hint, truckLookToggle(), moment.wrap, turn.wrap, zoom.wrap, row, note)
+  bar.append(hint, truckLookToggle(until), moment.wrap, turn.wrap, zoom.wrap, row, note)
   box.append(bar)
 
   let c: PhotoControls | null = null

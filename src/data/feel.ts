@@ -9,6 +9,8 @@ export const FEEL = {
   holdMs: 1000,
   /** A corner this close to its red line or to breaking (1 = there) starts to pulse and gives a warning tick. */
   nearShare: 0.88,
+  /** A button that has just come up under a thumb takes no tap for this long: a second tap was meant for what was there before. */
+  strayTapMs: 500,
 } as const
 
 /** The coached first run (src/ui/firstRun.ts). */

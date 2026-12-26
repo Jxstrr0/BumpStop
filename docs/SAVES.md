@@ -46,8 +46,14 @@ Each phone keeps three garages (`src/persist/slots.ts`): IndexedDB database
 `bumpstop`, store `slots`, one record per slot. Where IndexedDB won't open
 (some private windows) the same records go to localStorage as
 `bumpstop.slot.1` to `.3`. A slot that can't be read shows as damaged with
-a Delete button; nothing is ever thrown away without asking. Every key
-starts `bumpstop.`, and nothing outside it is ever cleared.
+a Delete button; nothing is ever thrown away without asking. A slot the
+phone's storage doesn't answer for is tried once more on a new connection,
+then shown as not opened (reload to try again, no Delete), and nothing is
+saved over it. If the browser closes the database mid-game, the next save
+opens it again; a save that still fails is tried again with the next change
+and as the app is put away, and a bar on every tab says so
+(`src/ui/saveBar.ts`). Every key starts `bumpstop.`, and nothing outside it
+is ever cleared.
 
 ## Save codes: `BMP1:`
 

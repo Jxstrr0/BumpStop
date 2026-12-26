@@ -30,10 +30,11 @@ import { helpPanel } from './ui/help'
 import { benchPaint } from './ui/livery'
 import { bindLoadingScreen } from './ui/loading'
 import { roadbookStrip } from './ui/preview'
-import { startOffline } from './pwa/register'
+import { reloadNewest, startOffline } from './pwa/register'
 import { raidPanel } from './ui/raid'
 import { backupReminder, savesPanel } from './ui/saves'
-import { Cloud } from './persist/cloud'
+import { saveBar } from './ui/saveBar'
+import { Cloud, CloudHeld } from './persist/cloud'
 import { joinGarages } from './persist/cloudCopy'
 import { hasProgress } from './persist/save'
 import { firstRunDue, openFirstRun } from './ui/firstRun'
@@ -45,6 +46,7 @@ import { supporterLine } from './ui/supporterLine'
 import { startScreen } from './ui/startScreen'
 import { openShakedown } from './ui/shakedown'
 import { shopPanel } from './ui/shop'
+import { guardSliders } from './ui/sliderTouch'
 import { makeTabs } from './ui/tabs'
 
 const loading = bindLoadingScreen()
@@ -56,6 +58,8 @@ void checkSupporter()
 // Safari on the iPhone only shows a button's pressed look (`:active` in style.css)
 // when the page listens for touches. This listener does nothing else.
 document.addEventListener('touchstart', () => {}, { passive: true })
+// Scrolling the page with a thumb on a slider never moves the slider.
+guardSliders()
 
 /** The studio credit line and version (a studio piece: Space Grotesk, plain link). */
 function footer(): HTMLElement {
@@ -133,7 +137,7 @@ function gameScreen(app: HTMLElement, garage: Garage): void {
       [help.element, roadbookStrip(), el('p', 'note', t('preview.note'))],
     ),
   })
-  app.append(footer(), tabs.bar)
+  app.append(footer(), tabs.bar, saveBar(garage))
   // The start screen opens over the tabs on every launch (Kelbo, 8 December 2026).
   // A new player's first Start is the coached run on the test track; the career opens after it.
   const show = (id: Parameters<typeof tabs.show>[0]) => {
@@ -152,7 +156,8 @@ function gameScreen(app: HTMLElement, garage: Garage): void {
  * Cloud backup (persist/cloud.ts): off until the player switches it on. One
  * copy holds all three slots (persist/cloudCopy.ts): the open garage as it
  * stands, the other slots as saved. It goes up a while after a save, and only
- * when something changed. Its switch and cloud code are this phone's own key,
+ * when something changed, and never while a slot can't be read here, because
+ * it would go up as empty over the cloud's good copy. Its switch and cloud code are this phone's own key,
  * `bumpstop.cloud`, never in a save or a code.
  */
 function garageCloud(garage: Garage): Cloud {
@@ -161,7 +166,8 @@ function garageCloud(garage: Garage): Cloud {
     key: 'bumpstop.cloud',
     async backup() {
       const views = await listSlots()
-      const saves = views.map((v) => (v.slot === garage.slot ? garage.current() : v.damaged ? null : v.save))
+      if (views.some((v) => v.damaged)) throw new CloudHeld()
+      const saves = views.map((v) => (v.slot === garage.slot ? garage.current() : v.save))
       return saves.some((s) => s && hasProgress(s)) ? joinGarages(saves.map((s) => (s && hasProgress(s) ? s : null))) : null
     },
   })
@@ -206,7 +212,7 @@ async function boot(): Promise<void> {
     startOffline(() => garage.flush())
   } catch (err) {
     console.error(err)
-    loading.fail(t('boot.failed'))
+    loading.fail(t('boot.failed'), () => void reloadNewest())
   }
 }
 

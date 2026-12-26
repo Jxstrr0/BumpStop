@@ -3,9 +3,11 @@
  * in the page with the traces under it. Full page unless the player picked
  * the traces; the phone remembers, like the last tab.
  */
+import { phoneStorage } from '../persist/phoneStorage'
+
 const FULL_KEY = 'bumpstop.trackFull'
 
-export function readFullPage(storage: Pick<Storage, 'getItem'> | undefined = globalThis.localStorage): boolean {
+export function readFullPage(storage: Pick<Storage, 'getItem'> | undefined = phoneStorage()): boolean {
   try {
     return storage?.getItem(FULL_KEY) !== '0'
   } catch {
@@ -13,7 +15,7 @@ export function readFullPage(storage: Pick<Storage, 'getItem'> | undefined = glo
   }
 }
 
-export function writeFullPage(on: boolean, storage: Pick<Storage, 'setItem'> | undefined = globalThis.localStorage): void {
+export function writeFullPage(on: boolean, storage: Pick<Storage, 'setItem'> | undefined = phoneStorage()): void {
   try {
     storage?.setItem(FULL_KEY, on ? '1' : '0')
   } catch {

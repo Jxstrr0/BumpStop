@@ -14,8 +14,8 @@ export interface LoadingScreen {
   progress(fraction: number): void
   /** Fill the bar, fade out, then remove the screen from the page. */
   done(): void
-  /** Swap the bar for a plain error line and a Reload button. */
-  fail(message: string): void
+  /** Swap the bar for a plain error line and a Reload button, which calls `reload`. */
+  fail(message: string, reload: () => void): void
 }
 
 export function bindLoadingScreen(doc: Document = document): LoadingScreen {
@@ -52,7 +52,7 @@ export function bindLoadingScreen(doc: Document = document): LoadingScreen {
       root.addEventListener('transitionend', remove, { once: true })
       window.setTimeout(remove, FADE_MS + 100)
     },
-    fail(message) {
+    fail(message, reload) {
       if (!root) return
       finished = true
       root.setAttribute('aria-busy', 'false')
@@ -61,7 +61,7 @@ export function bindLoadingScreen(doc: Document = document): LoadingScreen {
       const text = root.querySelector<HTMLElement>('.ld-error-text')
       if (text) text.textContent = message
       // Wired here, not in the markup: keeps the markup free of inline handlers, ready for a page policy later.
-      root.querySelector<HTMLElement>('.ld-reload')?.addEventListener('click', () => location.reload(), { once: true })
+      root.querySelector<HTMLElement>('.ld-reload')?.addEventListener('click', reload, { once: true })
       if (err) err.hidden = false
     },
   }

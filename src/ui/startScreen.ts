@@ -22,6 +22,7 @@ import { lastBackupAt } from '../persist/safety'
 import { hasProgress } from '../persist/save'
 import { slotSummary } from '../persist/slots'
 import { el, reveal, svg } from './dom'
+import { firstRunDue } from './firstRun'
 import type { Garage } from './garage'
 import { openSaves } from './saves'
 import { safePlaces } from './settings'
@@ -101,7 +102,7 @@ export function startScreen(p: StartParts): HTMLElement {
   }
   const main = el('button', 'btn start-main')
   main.type = 'button'
-  main.append(el('strong', '', t(started ? 'start.continue' : 'start.start')), el('small', '', started ? whereLine(p.garage) : t('start.startSub')))
+  main.append(el('strong', '', t(started ? 'start.continue' : 'start.start')), el('small', '', started ? whereLine(p.garage) : t(firstRunDue() ? 'start.startSub' : 'start.startSubSeen')))
   main.addEventListener('click', go(started ? readTab() : 'career', undefined, started ? 'continue' : 'new'))
 
   // This game's extras: the daily, then its other areas. The daily comes back here when it closes.

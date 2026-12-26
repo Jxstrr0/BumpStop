@@ -12,6 +12,7 @@ import { RAID } from '../src/data/raids'
 import { RECOVERY } from '../src/data/recovery'
 import { readBuild } from '../src/persist/save'
 import { buildTruck, kitWeights, massAndCost, stockBuild } from '../src/sim/build'
+import { buyTruck, enterOwn, newCareer } from '../src/sim/career'
 import { loadShift } from '../src/sim/load'
 import { logRaid, newLog, type TruckLog } from '../src/sim/logbook'
 import {
@@ -234,6 +235,20 @@ describe('on a raid stage', () => {
     expect(sweptIn(state)).toBe(true)
     expect(bivouacHours(state)).toBe(RAID.bivouacHours - RECOVERY.sweepHours)
   })
+
+  it('rocks past the place it was towed from never dent the truck', () => {
+    // A career whose first summer stage is towed at km 84, with a rock rolled for km 85 on the same piece.
+    const c = newCareer(6095)
+    c.next = 2
+    buyTruck(c, 'light4x4')
+    const state = enterOwn(c, 'veteran')
+    const run = startStage(state, raidTruck(state), 'steady')
+    driveStage(state, run, ['steady', 'steady', 'steady'])
+    const tow = run.stops.find((s) => s.fix === 'sweep')
+    expect(tow, 'towed by the sweep truck').toBeDefined()
+    expect(run.stops.filter((s) => s.at > tow!.at)).toEqual([])
+    expect(run.under.sump).toBe(0)
+  }, 30_000)
 
   it('with a winch the same stage is finished: every bog winched out', () => {
     const { state, rec } = firstStage('cableWinch')

@@ -23,11 +23,11 @@ import {
 } from '../persist/safety'
 import { hasProgress, worthBackingUp } from '../persist/save'
 import { clearSlotPhotos } from '../persist/album'
-import { deleteSlot, slotSummary, writeSlot, type SlotNo, type SlotView } from '../persist/slots'
+import { deleteSlot, setActiveSlot, slotSummary, writeSlot, type SlotNo, type SlotView } from '../persist/slots'
 import { showCloudCode, type Cloud } from '../persist/cloud'
 import { readGarages } from '../persist/cloudCopy'
 import type { BuildStore } from './buildStore'
-import { el, reveal } from './dom'
+import { el, holdTaps, reveal } from './dom'
 import type { Garage, SaveStatus } from './garage'
 
 const className = (cls: ClassId) => t(CLASSES.find((c) => c.id === cls)!.name)
@@ -53,6 +53,7 @@ function twoTap(text: string, sure: string, action: () => void, cls = 'btn small
     }
     armed = true
     b.textContent = sure
+    holdTaps(b)
     disarm = window.setTimeout(() => {
       armed = false
       b.textContent = text
@@ -135,7 +136,7 @@ function slotCard(view: SlotView, garage: Garage, onDeleted: () => void): HTMLEl
   // The open slot shows what's in the garage now; the others show what was saved.
   const save = here ? garage.current() : view.save
   if (view.damaged) {
-    card.append(el('p', 'small hot-text', t('saves.damaged')))
+    card.append(el('p', 'small hot-text', t(view.unread ? 'saves.unread' : 'saves.damaged')))
   } else if (save && (!view.empty || (here && hasProgress(save)))) {
     const sum = slotSummary(save)
     card.append(el('p', 'slot-line', tf('saves.line', { cls: className(sum.cls), year: String(sum.year) })))
@@ -154,7 +155,7 @@ function slotCard(view: SlotView, garage: Garage, onDeleted: () => void): HTMLEl
     open.addEventListener('click', () => void garage.open(view.slot))
     if (!view.damaged) row.append(open)
   }
-  if (!view.empty) {
+  if (!view.empty && !view.unread) {
     row.append(
       twoTap(t('saves.delete'), t('saves.deleteSure'), () => {
         void (async () => {
@@ -266,6 +267,9 @@ function cloudBlock(garage: Garage, cloud: Cloud): HTMLElement {
         note.textContent = t('saves.cloudLoadFailed')
         return
       }
+      // The open slot has nothing in it, but another came back: open that one, so the career is on the start screen.
+      const back = saves.findIndex((s) => s)
+      if (back >= 0 && !saves[garage.slot - 1] && !hasProgress(garage.current())) setActiveSlot((back + 1) as SlotNo)
       cloud.adopt(input.value, found.savedAt, found.backup)
       location.reload()
     })()
@@ -317,7 +321,7 @@ export function savesPanel(garage: Garage, cloud: Cloud): HTMLElement {
     statusLine.textContent =
       s.kind === 'saved' ? tf('saves.status.saved', { when: whenText(s.at) })
       : s.kind === 'failed' ? t('saves.status.failed')
-      : s.kind === 'readOnly' ? tf('saves.status.readOnly', { n: String(garage.slot) })
+      : s.kind === 'readOnly' ? tf(s.unread ? 'saves.status.unread' : 'saves.status.readOnly', { n: String(garage.slot) })
       : t('saves.status.idle')
   }
   garage.onStatus((s) => {

@@ -12,13 +12,14 @@
  * view follows. The phone remembers it, like the last tab.
  * `src/render/truckModel.ts` (`setLook`) does the drawing.
  */
+import { phoneStorage } from '../persist/phoneStorage'
 import { TRUCK_LOOKS, type TruckLook } from '../data/graphics'
 import { t, type StringKey } from '../data/strings'
 import { el } from './dom'
 
 const LOOK_KEY = 'bumpstop.truckLook'
 
-export function readTruckLook(storage: Pick<Storage, 'getItem'> | undefined = globalThis.localStorage): TruckLook {
+export function readTruckLook(storage: Pick<Storage, 'getItem'> | undefined = phoneStorage()): TruckLook {
   try {
     const saved = storage?.getItem(LOOK_KEY)
     return TRUCK_LOOKS.find((l) => l === saved) ?? 'truck'
@@ -27,7 +28,7 @@ export function readTruckLook(storage: Pick<Storage, 'getItem'> | undefined = gl
   }
 }
 
-export function writeTruckLook(look: TruckLook, storage: Pick<Storage, 'setItem'> | undefined = globalThis.localStorage): void {
+export function writeTruckLook(look: TruckLook, storage: Pick<Storage, 'setItem'> | undefined = phoneStorage()): void {
   try {
     storage?.setItem(LOOK_KEY, look)
   } catch {
@@ -51,9 +52,10 @@ export function setTruckLook(look: TruckLook): void {
   for (const fn of listeners) fn(look)
 }
 
-/** Call `fn` with the look now and whenever it changes. */
-export function followTruckLook(fn: (look: TruckLook) => void): void {
+/** Call `fn` with the look now and whenever it changes, until `until` aborts (for a view on a page that closes). */
+export function followTruckLook(fn: (look: TruckLook) => void, until?: AbortSignal): void {
   listeners.add(fn)
+  until?.addEventListener('abort', () => listeners.delete(fn), { once: true })
   fn(truckLook())
 }
 
@@ -62,7 +64,7 @@ export function followTruckLook(fn: (look: TruckLook) => void): void {
  * pressed (it turns black and says so to a screen reader), so it
  * isn't colour alone.
  */
-export function truckLookToggle(): HTMLElement {
+export function truckLookToggle(until?: AbortSignal): HTMLElement {
   const group = el('div', 'look-toggle')
   group.setAttribute('role', 'group')
   group.setAttribute('aria-label', t('look.label'))
@@ -77,6 +79,6 @@ export function truckLookToggle(): HTMLElement {
   })
   followTruckLook((look) => {
     for (const b of buttons) b.setAttribute('aria-pressed', String(b.dataset.look === look))
-  })
+  }, until)
   return group
 }

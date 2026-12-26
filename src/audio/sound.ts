@@ -59,6 +59,8 @@ export interface Sound {
   lasted(): void
   /** The run is over (or stopped): fade it all out. */
   stop(): void
+  /** The page it was for has closed: hand the sound player back to the browser. */
+  dispose(): void
 }
 
 function readSetting(key: string): boolean {
@@ -149,11 +151,13 @@ export function makeSound(): Sound {
     }
 
     // Pause the sound with the tab, so it never plays in the background.
-    document.addEventListener('visibilitychange', () => {
-      if (!ctx) return
-      if (document.hidden) void ctx.suspend()
-      else if (soundOn) void ctx.resume()
-    })
+    document.addEventListener('visibilitychange', pauseWithTab)
+  }
+
+  function pauseWithTab(): void {
+    if (!ctx) return
+    if (document.hidden) void ctx.suspend()
+    else if (soundOn) void ctx.resume()
   }
 
   function now(): number {
@@ -470,6 +474,14 @@ export function makeSound(): Sound {
     lasted: () => moment(lastedCues()),
     stop() {
       release(0.4)
+    },
+    dispose() {
+      document.removeEventListener('visibilitychange', pauseWithTab)
+      const was = ctx
+      release(0.4)
+      ctx = master = null
+      // Once the fade is through.
+      window.setTimeout(() => void was?.close().catch(() => {}), 700)
     },
   }
 }

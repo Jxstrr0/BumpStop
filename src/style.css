@@ -316,6 +316,8 @@ input[type='range'] {
   background: transparent;
   accent-color: var(--accent);
   cursor: pointer;
+  /* A finger moving up or down on a slider scrolls the page (ui/sliderTouch.ts). */
+  touch-action: pan-y;
 }
 
 /* Weight and money stay in sight while scrolling the parts. */
@@ -1082,6 +1084,9 @@ input[type='range'] {
 .update-bar p { flex: 1 1 100%; margin: 0; font-size: 15px; line-height: 1.35; }
 .update-later { margin-left: auto; }
 .update-go { background: var(--accent); color: var(--on-accent); }
+/* "Not saved" (saveBar.ts): the same bar at the top, under the start screen unless the garage itself didn't open. */
+.save-bar { z-index: 55; top: calc(8px + env(safe-area-inset-top, 0px)); bottom: auto; border-color: var(--hot); }
+.save-bar.over-start { z-index: 900; }
 
 /* The help (plan PR 11a): damper lessons and the glossary. */
 .help-pointer { margin-top: 12px; }
@@ -1213,6 +1218,11 @@ body.photo-open { overflow: hidden; }
 .photo-hint { margin: 0 0 4px; }
 .photo-slider { display: grid; grid-template-columns: 76px 1fr; align-items: center; gap: 0 10px; }
 .photo-row { margin: 8px 0 0; }
+/* Sideways the panel is too short for the sliders and the buttons: the buttons stay at its foot, over the scroll. */
+@media (orientation: landscape) and (max-height: 640px) {
+  .photo-bar { padding-bottom: 0; }
+  .photo-row { position: sticky; bottom: 0; padding: 6px 0; background: var(--panel); }
+}
 .photo-row .btn { flex: 1 1 0; }
 .photo-take { background: var(--accent); color: var(--on-accent); }
 .photo-note { margin: 6px 0 0; min-height: 1em; }

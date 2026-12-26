@@ -4,7 +4,7 @@
  * One, and the career's place in the save (format 2).
  */
 import { describe, expect, it } from 'vitest'
-import { CALENDAR, CAREER, CLASS_MONEY, DRIVER_TERMS, QUIRKS, SPARE_PRICE, TEAMS, TIERS, UPGRADES } from '../src/data/career'
+import { CALENDAR, CAREER, CLASS_MONEY, DRIVER_TERMS, QUIRKS, SPARE_PRICE, SPONSORS, TEAMS, TIERS, UPGRADES } from '../src/data/career'
 import { CLASSES } from '../src/data/classes'
 import type { TruckBuild } from '../src/data/kit'
 import { SLOTS, SPARES_CARRIED } from '../src/data/parts'
@@ -15,7 +15,7 @@ import { changeCost, checkBuild, massAndCost, partIn, partsFor, stockBuild } fro
 import {
   buyTruck, buyUpgrade, cheapestBuild, contractProblems, contractRaid, crewHours, driveAuto, enterOwn, entryProblems, eventSeed,
   fitOwn, garageCare, garageSpares, isBroke, newCareer, nextEvent, offers, repairBill, repairShare, sellTruck, setContractBuild, settle,
-  sellShelfPart, shelfOf, takeContract, fieldSize, tierPrizes, truckPrice, truckValue, upgradeProblem, type CareerState,
+  sellShelfPart, shelfOf, sponsorPay, takeContract, fieldSize, tierPrizes, truckPrice, truckValue, upgradeProblem, type CareerState,
 } from '../src/sim/career'
 import { enterRaid, type RaidState, type StageRecord } from '../src/sim/raid'
 import { Rng } from '../src/sim/rng'
@@ -306,6 +306,33 @@ describe('your own truck', () => {
     const s = settle(c, state)
     expect(s.sponsor).toBeGreaterThan(0)
     expect(s.money).toBeCloseTo(c.money - bank, 6)
+  })
+
+  it('the sponsor pays only once a stage is finished', () => {
+    const start = () => {
+      const c = newCareer(5)
+      c.money = 400_000
+      buyTruck(c, 'heavy')
+      c.rep = SPONSORS.at(-1)!.rep
+      return c
+    }
+    // Out on the first morning: the sponsor's money goes back, so it costs the fees.
+    const quit = start()
+    const bank = quit.money
+    const s = settle(quit, enterOwn(quit, 'veteran'), true)
+    expect(s.sponsor).toBe(0)
+    expect(s.sponsorBack).toBeCloseTo(sponsorPay(start(), 'heavy'), 6)
+    expect(quit.money).toBeCloseTo(bank - s.entry, 6)
+    expect(s.money).toBeCloseTo(quit.money - bank, 6)
+    // Out after a stage: they still pay, as they always did.
+    const raced = start()
+    const state = enterOwn(raced, 'veteran')
+    fakeDone(state, 300, () => 200)
+    state.results.length = 1
+    const after = settle(raced, state, true)
+    expect(after.sponsorBack).toBe(0)
+    expect(after.sponsor).toBeCloseTo(sponsorPay(start(), 'heavy'), 6)
+    expect(after.money).toBeCloseTo(raced.money - bank, 6)
   })
 
   it('a stock truck on the podium about pays its way; a win pays well', () => {

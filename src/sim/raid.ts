@@ -841,10 +841,11 @@ export function advanceStage(state: RaidState, run: StageRun): void {
       oilWear: state.entry.oilWear, springSag: state.entry.springSag,
     })
     // Rocks under the truck along this stretch, before any break at its end (the stops stay in order).
-    undersideHits(state, run, ground, driven, res.bottomOuts, key)
+    const strikes = undersideHits(state, run, ground, driven, res.bottomOuts, key)
     // Bogged or hung up along it: out with the kit, or towed out by the sweep truck (the stage is lost).
     const towedAt = stuckOnStretch(state, run, ground, driven, key, wet ? w!.kind : null)
     if (towedAt !== null) {
+      neverReached(run, strikes, run.at + towedAt)
       sweep(run, towedAt, (towedAt / speed) * lineFactor(driver, ground))
       return
     }
@@ -1102,8 +1103,9 @@ export function roadsideFix(state: RaidState, run: StageRun, ev: BreakEvent): vo
  * they happen partway along, and the truck heats up again before the end.
  * Dented parts leak from where they were hit, which costs time to top up.
  */
-function undersideHits(state: RaidState, run: StageRun, ground: RaidGround, metres: number, bottomOuts: readonly number[], key: string): void {
-  if (!(metres > 0)) return
+function undersideHits(state: RaidState, run: StageRun, ground: RaidGround, metres: number, bottomOuts: readonly number[], key: string): Strike[] {
+  const landed: Strike[] = []
+  if (!(metres > 0)) return landed
   const work = workSeconds(state, run)
   const bottoms = bottomOuts.reduce((a, b) => a + b, 0)
   const strikes = rollStrikes(new Rng(hashString(`${key}:under`)), run.truck, ground, currentPace(run), metres, bottoms)
@@ -1119,12 +1121,32 @@ function undersideHits(state: RaidState, run: StageRun, ground: RaidGround, metr
     leak += (after - before) * UNDERSIDE.leakPerKm[hit.part] * ((metres - hit.at) / 1000)
     const lost = patchHours(hit.part, before) * work
     run.time += lost
-    run.stops.push({ leg: run.leg, at: run.at + hit.at, kind: hit.part, corner: -1, zone: null, lost, fix: 'patch', estimated: false })
+    const stop: Stop = { leg: run.leg, at: run.at + hit.at, kind: hit.part, corner: -1, zone: null, lost, fix: 'patch', estimated: false }
+    run.stops.push(stop)
+    landed.push({ stop, part: hit.part, added: after - before })
     run.legStops++
     run.eased = Math.min(RAID.easeSteps, run.eased + 1)
   }
   run.time += leak
   run.leak += leak
+  return landed
+}
+
+/** A rock that got past the guards: its stop, and what it did to the part. */
+interface Strike {
+  stop: Stop
+  part: UnderPart
+  added: number
+}
+
+/** The sweep truck took it from `at` metres: rocks further on never happened. */
+function neverReached(run: StageRun, strikes: readonly Strike[], at: number): void {
+  for (const { stop, part, added } of strikes) {
+    if (stop.at <= at) continue
+    run.under[part] = Math.max(0, run.under[part] - added)
+    run.stops = run.stops.filter((s) => s !== stop)
+    run.legStops--
+  }
 }
 
 /**

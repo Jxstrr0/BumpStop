@@ -12,6 +12,7 @@
  * A truck fitted with a part from the future then shows "not out until..."
  * until that part is changed, the same as any other build.
  */
+import { phoneStorage } from '../persist/phoneStorage'
 import { t } from '../data/strings'
 import { setPartsUnlocked } from '../sim/build'
 import { el } from './dom'
@@ -29,7 +30,7 @@ export interface DevSettings {
 const OFF: DevSettings = { on: false, unlockParts: false }
 
 /** What this phone has saved; anything odd reads as off. */
-export function readDev(storage: Pick<Storage, 'getItem'> | undefined = globalThis.localStorage): DevSettings {
+export function readDev(storage: Pick<Storage, 'getItem'> | undefined = phoneStorage()): DevSettings {
   try {
     const raw = JSON.parse(storage?.getItem(DEV_KEY) ?? 'null') as Partial<DevSettings> | null
     if (!raw || typeof raw !== 'object') return { ...OFF }
@@ -39,7 +40,7 @@ export function readDev(storage: Pick<Storage, 'getItem'> | undefined = globalTh
   }
 }
 
-export function writeDev(d: DevSettings, storage: Pick<Storage, 'setItem'> | undefined = globalThis.localStorage): void {
+export function writeDev(d: DevSettings, storage: Pick<Storage, 'setItem'> | undefined = phoneStorage()): void {
   try {
     storage?.setItem(DEV_KEY, JSON.stringify(d))
   } catch {

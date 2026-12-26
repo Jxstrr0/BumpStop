@@ -73,6 +73,11 @@ export class Puffs {
     ;(this.material.uniforms.colour!.value as THREE.Color).set(c)
   }
 
+  /** Nothing in the air. */
+  get empty(): boolean {
+    return this.puffs.length === 0
+  }
+
   /** Let off one puff. */
   emit(p: Omit<Puff, 'age'>): void {
     if (this.puffs.length >= this.max) this.puffs.shift()
