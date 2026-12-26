@@ -137,7 +137,8 @@ export function newsText(n: NewsItem, career?: CareerState): string {
       return tf('career.news.newParts', { year: String(n.year), parts: partList(n.parts) })
     case 'sponsor': {
       const s = SPONSORS[n.sponsor]
-      return s ? tf('career.news.sponsor', { who: t(career ? sponsorName(career, s) : s.names[0]!), pay: money(s.pay) }) : ''
+      // The figure is for a light 4x4: the news doesn't know which truck will race (`sponsorPay`).
+      return s ? tf('career.news.sponsor', { who: t(career ? sponsorName(career, s) : s.names[0]!), pay: money(s.pay), cls: className('light4x4').toLowerCase() }) : ''
     }
     case 'broke':
       return t('career.news.broke')
@@ -400,8 +401,10 @@ export function careerPanel(store: BuildStore, saves?: CareerSaves, showTerm: (i
     )
     wrap.append(line)
     const sponsor = sponsorOf(career)
+    // What it pays goes by the truck's class, so the line says yours (a light 4x4's before you own one).
+    const cls = career.own?.cls ?? 'light4x4'
     wrap.append(el('p', 'small', sponsor
-      ? tf(sponsor.discount ? 'career.sponsorWorks' : 'career.sponsor', { who: t(sponsorName(career, sponsor)), pay: money(sponsor.pay), off: num(sponsor.discount * 100) })
+      ? tf(sponsor.discount ? 'career.sponsorWorks' : 'career.sponsor', { who: t(sponsorName(career, sponsor)), pay: money(sponsorPay(career, cls)), cls: className(cls).toLowerCase(), off: num(sponsor.discount * 100) })
       : t('career.noSponsor')))
     wrap.append(roadBlock(career))
     if (isBroke(career)) {
@@ -678,6 +681,7 @@ export function careerPanel(store: BuildStore, saves?: CareerSaves, showTerm: (i
       add('career.paid.bonus', s.bonus)
       add('career.paid.prize', s.prize)
       add('career.paid.sponsor', s.sponsor)
+      add('career.paid.sponsorBack', s.sponsorBack)
       add('career.paid.entry', s.entry)
       add('career.paid.repairs', s.repairs)
       add('career.paid.spares', s.spares)
@@ -1003,6 +1007,7 @@ export function careerPanel(store: BuildStore, saves?: CareerSaves, showTerm: (i
     element: box,
     raid: {
       on: () => c !== null,
+      sponsored: () => c?.job?.kind === 'own' && (c.job.paid?.sponsor ?? 0) > 0,
       finish(state, retired) {
         if (!c || c.job?.kind !== 'own') return
         const table = retired ? null : raidTable(standings(state), null, state.entry.field)

@@ -426,6 +426,8 @@ export interface RaidSaves {
  */
 export interface RaidCareer {
   on(): boolean
+  /** A sponsor has paid towards the raid under way (and takes it back if you retire before finishing a stage). */
+  sponsored(): boolean
   /** The raid is over: `retired` if you pulled out. */
   finish(state: RaidState, retired: boolean): void
   /** The raid panel hands over its way to start a career raid. */
@@ -557,7 +559,7 @@ export function raidPanel(store: BuildStore, saves?: RaidSaves, career?: RaidCar
         return
       }
       armed = true
-      b.textContent = t('raidUi.retireSure')
+      b.textContent = t(career?.sponsored() && !state?.results.length ? 'raidUi.retireSureSponsor' : 'raidUi.retireSure')
       holdTaps(b)
       disarm = window.setTimeout(() => {
         armed = false

@@ -80,7 +80,8 @@ garage does **one job**:
 2. **Your own entry.** Your own truck, an entry fee and a driver's fee
    (less your sponsor's money), then the raid as you know it. Prize money
    by place, then the repair bill for whatever wore out and the spares you
-   used.
+   used. The sponsor pays only once at least one stage is finished (Kelbo,
+   26 December 2026): retire before that and they take their money back.
 3. **Sitting it out.** The raid happens without you.
 
 Then the career moves on by days to the next raid. After the last raid of

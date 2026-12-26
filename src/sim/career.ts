@@ -656,7 +656,7 @@ export function driverFee(c: CareerState, driver: DriverId, cls: ClassId): numbe
   return DRIVER_TERMS[driver].fee * TIERS[nextEvent(c).tier].driverFee * CLASS_MONEY[cls]
 }
 
-/** Paid by your sponsor when you enter (not for contracts). */
+/** Paid by your sponsor when you enter (not for contracts), and taken back if you retire before finishing a stage (`settle`). */
 export function sponsorPay(c: CareerState, cls: ClassId): number {
   return (sponsorOf(c)?.pay ?? 0) * CLASS_MONEY[cls]
 }
@@ -756,8 +756,10 @@ export interface Settlement {
   bivouac: number
   /** Your own entry: the entry fee and the driver's fee, paid when you entered. */
   entry: number
-  /** Your own entry: what the sponsor paid when you entered. */
+  /** Your own entry: what the sponsor paid when you entered, if they still pay it. */
   sponsor: number
+  /** What the sponsor took back: you retired before finishing a stage. */
+  sponsorBack: number
   /**
    * Money in and out, all told: the fees paid at entry and the sponsor's
    * money count too (playtest, 26 November 2026), so this is how much the
@@ -857,7 +859,7 @@ export function settle(c: CareerState, state: RaidState | null, retired = false)
   const repBefore = c.rep
   const out: Settlement = {
     raid: e.raid, job: state ? job!.kind : null, pos: null, of: 0, finished: false,
-    prize: 0, fee: 0, bonus: 0, repairs: 0, spares: 0, bivouac: 0, entry: 0, sponsor: 0, money: 0, rep: 0,
+    prize: 0, fee: 0, bonus: 0, repairs: 0, spares: 0, bivouac: 0, entry: 0, sponsor: 0, sponsorBack: 0, money: 0, rep: 0,
     winners: {} as Record<ClassId, string>, copies: [], wonLongOne: false, story: null, careerEnd: false, series: [], grudges: [], debrief: null,
   }
   const rng = new Rng(hashString(`${c.seed}:${c.season}:${c.next}:settle`))
@@ -890,6 +892,11 @@ export function settle(c: CareerState, state: RaidState | null, retired = false)
       // Paid at entry (`enterOwn`). A raid saved before that was kept works it out again: same raid, year and reputation.
       out.entry = job.paid?.entry ?? entryFee(c, cls) + driverFee(c, job.driver, cls)
       out.sponsor = job.paid?.sponsor ?? sponsorPay(c, cls)
+      // The sponsor pays for a truck that raced: out before a stage is finished, and they want it back (Kelbo, 26 December 2026).
+      if (!state.results.length) {
+        out.sponsorBack = out.sponsor
+        out.sponsor = 0
+      }
       out.rep = earned ? tier.repFor[earned] : 0
       c.stats.raids++
       if (pos === 1) c.stats.wins++
@@ -915,7 +922,7 @@ export function settle(c: CareerState, state: RaidState | null, retired = false)
     // The entry money changed hands when the raid started, so only the rest moves now.
     const now = out.prize + out.fee + out.bonus - out.repairs - out.spares - out.bivouac
     out.money = now - out.entry + out.sponsor
-    c.money += now
+    c.money += now - out.sponsorBack
     c.rep += out.rep
     recordResult(c, {
       raid: e.raid, cls, job: job.kind, pos: out.pos, of: out.of, money: out.money, rep: out.rep, wonLongOne: out.wonLongOne,
