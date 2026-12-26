@@ -1008,6 +1008,7 @@ export function careerPanel(store: BuildStore, saves?: CareerSaves, showTerm: (i
     element: box,
     raid: {
       on: () => c !== null,
+      entered: () => c?.job?.kind === 'own',
       sponsored: () => c?.job?.kind === 'own' && (c.job.paid?.sponsor ?? 0) > 0,
       finish(state, retired) {
         if (!c || c.job?.kind !== 'own') return

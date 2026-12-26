@@ -426,6 +426,8 @@ export interface RaidSaves {
  */
 export interface RaidCareer {
   on(): boolean
+  /** The raid under way is the career's own entry, not one left over from free play. */
+  entered(): boolean
   /** A sponsor has paid towards the raid under way (and takes it back if you retire before finishing a stage). */
   sponsored(): boolean
   /** The raid is over: `retired` if you pulled out. */
@@ -438,8 +440,13 @@ export function raidPanel(store: BuildStore, saves?: RaidSaves, career?: RaidCar
   const box = el('section', 'panel raid')
   box.id = 'raid'
   box.append(el('h2', '', t('raidUi.title')), el('p', 'lead', t('raidUi.lead')))
+  // A raid begun in free play carries on when a career starts, but the career doesn't count it.
+  const freeNote = el('p', 'small warm-text', t('raidUi.freeNote'))
+  const drawFreeNote = () => {
+    freeNote.hidden = !state || !career?.on() || career.entered()
+  }
   const body = el('div', 'raid-body')
-  box.append(body)
+  box.append(freeNote, body)
 
   let raidId: RaidId = 'summerSprint'
   let driver: DriverId = 'veteran'
@@ -469,6 +476,7 @@ export function raidPanel(store: BuildStore, saves?: RaidSaves, career?: RaidCar
     body.replaceChildren(...nodes)
     // Every screen goes through here, so this is where the rest of the page hears whether a raid is on.
     setRaidUnderWay(state !== null && state.phase !== 'done')
+    drawFreeNote()
   }
 
   /** True while putting a saved raid back on screen at page load: no focus jump or scroll then. */
@@ -1347,7 +1355,9 @@ export function raidPanel(store: BuildStore, saves?: RaidSaves, career?: RaidCar
     if (stuckStops.length) {
       const swept = stuckStops.some((st) => st.fix === 'sweep')
       const usedKit = stuckStops.some((st) => st.fix === 'boards' || st.fix === 'jack' || st.fix === 'winch')
-      if (usedKit && !swept) lines.append(el('p', 'small cool-text', t('raidUi.kitSaved')))
+      // The kit is used whenever it's quicker, so only a stop past the shovel's reach was one the kit alone could save.
+      const past = stuckStops.some((st) => (st.kind === 'bogged' || st.kind === 'hungUp') && (st.depth ?? 0) > RECOVERY.reach.shovel[st.kind])
+      if (usedKit && !swept) lines.append(el('p', 'small cool-text', t(past ? 'raidUi.kitSaved' : 'raidUi.kitQuicker')))
       if (swept || !usedKit) {
         const jump = button(t('raidUi.toRecovery'), 'btn small-btn')
         jump.addEventListener('click', () => jumpTo({ kind: 'slot', slot: 'recovery' }))
@@ -1512,7 +1522,7 @@ export function raidPanel(store: BuildStore, saves?: RaidSaves, career?: RaidCar
     const pos = table.findIndex((x) => x.who === 'you') + 1
     const mine = table[pos - 1]!.time
     const head = el('h3', 'raid-day', tf('raidUi.final', { raid: t(raidOf(s).name) }))
-    const inCareer = career?.on() ?? false
+    const inCareer = career?.entered() ?? false
     const again = button(t(inCareer ? 'raidUi.toGarage' : 'raidUi.again'), 'btn start-btn')
     again.addEventListener('click', () => {
       if (inCareer) career!.finish(s, false)
@@ -1544,6 +1554,7 @@ export function raidPanel(store: BuildStore, saves?: RaidSaves, career?: RaidCar
     if (morningStale && state?.phase === 'morning' && !run && box.offsetParent !== null) redoMorning()
   }
   store.onChange(() => {
+    drawFreeNote()
     if (!state) entryScreen()
     else {
       morningStale = true
