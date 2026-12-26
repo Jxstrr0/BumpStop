@@ -30,7 +30,7 @@ import { helpPanel } from './ui/help'
 import { benchPaint } from './ui/livery'
 import { bindLoadingScreen } from './ui/loading'
 import { roadbookStrip } from './ui/preview'
-import { startOffline } from './pwa/register'
+import { reloadNewest, startOffline } from './pwa/register'
 import { raidPanel } from './ui/raid'
 import { backupReminder, savesPanel } from './ui/saves'
 import { saveBar } from './ui/saveBar'
@@ -212,7 +212,7 @@ async function boot(): Promise<void> {
     startOffline(() => garage.flush())
   } catch (err) {
     console.error(err)
-    loading.fail(t('boot.failed'))
+    loading.fail(t('boot.failed'), () => void reloadNewest())
   }
 }
 
