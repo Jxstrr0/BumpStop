@@ -104,6 +104,30 @@ so instead of loading it.
   download;
 - reads a backup file back in.
 
+## Cloud backup
+
+`src/persist/cloud.ts`: off until switched on. One copy holds all three slots
+(`cloudCopy.ts`) and goes up a while after a save, when something changed.
+The cloud code (`bumpstop.cloud`, this phone only) is the only key to it.
+
+Two phones on one code (1.62.5.0): the copy holds one game, so **a send looks
+first**. If what is up there isn't what this phone last sent or restored, and
+isn't the same garages, nothing goes up. The backup is **paused**: a bar says
+so, and Saves shows both games with **Get that game** (the restore) and
+**Keep this one**.
+
+- Copies are compared by what they say (read back, field order ignored),
+  never by their text or a clock, so only opening the game sends nothing. A
+  phone from before 1.62.5.0 still knows its own last copy by its text.
+- A look that fails sends nothing and tries again in 60 s. A copy this version
+  can't read is left alone too.
+- A send as the page closes can't wait for an answer: it goes only if a look
+  in the last five minutes was fine. Coming back to the page drops that look.
+  Otherwise the copy goes up after a later change.
+- The service answers 30 reads in ten minutes, so a phone looks at most every
+  30 s.
+- Each send reads `bumpstop.cloud` again, so two tabs don't pause each other.
+
 ## On screen (8b)
 
 - **Saves and backups**, a panel under the raids: the three slots (what's in

@@ -137,7 +137,7 @@ function gameScreen(app: HTMLElement, garage: Garage): void {
       [help.element, roadbookStrip(), el('p', 'note', t('preview.note'))],
     ),
   })
-  app.append(footer(), tabs.bar, saveBar(garage))
+  app.append(footer(), tabs.bar, saveBar(garage, cloud))
   // The start screen opens over the tabs on every launch (Kelbo, 8 December 2026).
   // A new player's first Start is the coached run on the test track; the career opens after it.
   const show = (id: Parameters<typeof tabs.show>[0]) => {
@@ -166,7 +166,7 @@ function garageCloud(garage: Garage): Cloud {
     key: 'bumpstop.cloud',
     async backup() {
       const views = await listSlots()
-      if (views.some((v) => v.damaged)) throw new CloudHeld()
+      if (views.some((v) => v.damaged)) throw new CloudHeld(views.some((v) => v.unread))
       const saves = views.map((v) => (v.slot === garage.slot ? garage.current() : v.save))
       return saves.some((s) => s && hasProgress(s)) ? joinGarages(saves.map((s) => (s && hasProgress(s) ? s : null))) : null
     },
