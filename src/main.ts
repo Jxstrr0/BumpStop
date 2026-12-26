@@ -33,6 +33,7 @@ import { roadbookStrip } from './ui/preview'
 import { startOffline } from './pwa/register'
 import { raidPanel } from './ui/raid'
 import { backupReminder, savesPanel } from './ui/saves'
+import { saveBar } from './ui/saveBar'
 import { Cloud } from './persist/cloud'
 import { joinGarages } from './persist/cloudCopy'
 import { hasProgress } from './persist/save'
@@ -133,7 +134,7 @@ function gameScreen(app: HTMLElement, garage: Garage): void {
       [help.element, roadbookStrip(), el('p', 'note', t('preview.note'))],
     ),
   })
-  app.append(footer(), tabs.bar)
+  app.append(footer(), tabs.bar, saveBar(garage))
   // The start screen opens over the tabs on every launch (Kelbo, 8 December 2026).
   // A new player's first Start is the coached run on the test track; the career opens after it.
   const show = (id: Parameters<typeof tabs.show>[0]) => {

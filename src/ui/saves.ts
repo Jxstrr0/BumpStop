@@ -135,7 +135,7 @@ function slotCard(view: SlotView, garage: Garage, onDeleted: () => void): HTMLEl
   // The open slot shows what's in the garage now; the others show what was saved.
   const save = here ? garage.current() : view.save
   if (view.damaged) {
-    card.append(el('p', 'small hot-text', t('saves.damaged')))
+    card.append(el('p', 'small hot-text', t(view.unread ? 'saves.unread' : 'saves.damaged')))
   } else if (save && (!view.empty || (here && hasProgress(save)))) {
     const sum = slotSummary(save)
     card.append(el('p', 'slot-line', tf('saves.line', { cls: className(sum.cls), year: String(sum.year) })))
@@ -154,7 +154,7 @@ function slotCard(view: SlotView, garage: Garage, onDeleted: () => void): HTMLEl
     open.addEventListener('click', () => void garage.open(view.slot))
     if (!view.damaged) row.append(open)
   }
-  if (!view.empty) {
+  if (!view.empty && !view.unread) {
     row.append(
       twoTap(t('saves.delete'), t('saves.deleteSure'), () => {
         void (async () => {
@@ -317,7 +317,7 @@ export function savesPanel(garage: Garage, cloud: Cloud): HTMLElement {
     statusLine.textContent =
       s.kind === 'saved' ? tf('saves.status.saved', { when: whenText(s.at) })
       : s.kind === 'failed' ? t('saves.status.failed')
-      : s.kind === 'readOnly' ? tf('saves.status.readOnly', { n: String(garage.slot) })
+      : s.kind === 'readOnly' ? tf(s.unread ? 'saves.status.unread' : 'saves.status.readOnly', { n: String(garage.slot) })
       : t('saves.status.idle')
   }
   garage.onStatus((s) => {

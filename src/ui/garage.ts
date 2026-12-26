@@ -11,7 +11,9 @@
  *
  * An empty slot stays empty until there's something to keep. A slot that
  * can't be read is never written over: the game starts fresh in memory and
- * the saves panel offers Delete or another slot.
+ * the saves panel offers Delete or another slot (or a reload, when the
+ * phone's storage didn't answer). A save that fails is tried again with the
+ * next change and as the app is put away, and a bar says so (`saveBar.ts`).
  */
 import { syncPassport } from '../persist/passport'
 import { SAVE } from '../data/save'
@@ -28,7 +30,7 @@ import type { RaidSaves } from './raid'
 import type { ShopSaves } from './shop'
 
 /** How the last save went, for the line on the saves panel. */
-export type SaveStatus = { kind: 'idle' } | { kind: 'saved'; at: number } | { kind: 'failed' } | { kind: 'readOnly' }
+export type SaveStatus = { kind: 'idle' } | { kind: 'saved'; at: number } | { kind: 'failed' } | { kind: 'readOnly'; unread: boolean }
 
 export interface Garage {
   slot: SlotNo
@@ -65,7 +67,7 @@ export async function openGarage(): Promise<Garage> {
   let raid: RaidState | null = start.raid
   let career = start.career
   let livery = start.livery
-  let status: SaveStatus = writable ? (view.empty ? { kind: 'idle' } : { kind: 'saved', at: view.savedAt }) : { kind: 'readOnly' }
+  let status: SaveStatus = writable ? (view.empty ? { kind: 'idle' } : { kind: 'saved', at: view.savedAt }) : { kind: 'readOnly', unread: !!view.unread }
   const listeners: ((s: SaveStatus) => void)[] = []
   let timer = 0
   let dirty = false
@@ -86,6 +88,8 @@ export async function openGarage(): Promise<Garage> {
     dirty = false
     const save = current()
     const ok = await writeSlot(slot, save)
+    // Still to do: the next change, or putting the app away, tries again.
+    if (!ok) dirty = true
     setStatus(ok ? { kind: 'saved', at: Date.now() } : { kind: 'failed' })
     // The Longlight Passport stamp follows every save (persist/passport.ts).
     if (ok) syncPassport(save.career)
