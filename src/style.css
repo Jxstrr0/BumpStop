@@ -316,6 +316,8 @@ input[type='range'] {
   background: transparent;
   accent-color: var(--accent);
   cursor: pointer;
+  /* A finger moving up or down on a slider scrolls the page (ui/sliderTouch.ts). */
+  touch-action: pan-y;
 }
 
 /* Weight and money stay in sight while scrolling the parts. */

@@ -46,6 +46,7 @@ import { supporterLine } from './ui/supporterLine'
 import { startScreen } from './ui/startScreen'
 import { openShakedown } from './ui/shakedown'
 import { shopPanel } from './ui/shop'
+import { guardSliders } from './ui/sliderTouch'
 import { makeTabs } from './ui/tabs'
 
 const loading = bindLoadingScreen()
@@ -57,6 +58,8 @@ void checkSupporter()
 // Safari on the iPhone only shows a button's pressed look (`:active` in style.css)
 // when the page listens for touches. This listener does nothing else.
 document.addEventListener('touchstart', () => {}, { passive: true })
+// Scrolling the page with a thumb on a slider never moves the slider.
+guardSliders()
 
 /** The studio credit line and version (a studio piece: Space Grotesk, plain link). */
 function footer(): HTMLElement {
