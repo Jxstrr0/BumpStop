@@ -17,18 +17,42 @@
 // a backup code or the save, and never sent in a body (the Worker files
 // copies under a hash). Every storage call is wrapped: private windows and
 // full storage never stop the game.
+//
+// Two phones on one code: the copy holds one game, so a send looks first. When
+// what is up there is not what this phone last sent or restored (and not the
+// garages it is about to send), nothing goes up: the error is 'newer' and the
+// player picks which to keep. A send as the page closes can't wait for an
+// answer, so it only goes if a look in the last five minutes was fine. Copies
+// are told apart by what they say (the garages read back), never by their text
+// or a clock.
 
 import { t, tf } from '../data/strings'
+import { readGarages } from './cloudCopy'
+import type { GarageSave } from './save'
 
 const ABC = '23456789ABCDEFGHJKMNPQRSTUVWXYZ'; // no 0, 1, I, L or O to misread
 const KEEPALIVE_MAX = 60_000; // a keepalive request may carry about 64 KB at most
 const MAX_TIME = 8.64e15;
+const LOOKED = 5 * 60_000; // how long one look at the cloud is trusted as the page closes
+const GAP = 30_000; // least time between looks: the service answers 30 reads in ten minutes
 
 export interface CloudState {
   code: string | null;
   on: boolean;
   last: number;
+  /** what this phone last sent or restored (`garagesPrint`) */
   fp: string;
+  /** what it was sending when an answer never came */
+  tryFp?: string;
+}
+
+/** Somebody else's copy, found up there, while the player decides. */
+export interface CloudOther {
+  /** its fingerprint: taken as this phone's own if the player keeps this phone's game */
+  mark: string;
+  /** its three slots, or null when this version can't read it */
+  saves: (GarageSave | null)[] | null;
+  savedAt: number;
 }
 
 export interface CloudOptions {
@@ -46,8 +70,13 @@ export interface CloudOptions {
   wait?: number;
 }
 
-/** Thrown by `backup` when part of the game can't be read here: sending would swap the cloud's good copy for a hole. */
-export class CloudHeld extends Error {}
+/** Thrown by `backup` when part of the game can't be read here: sending would swap the cloud's good copy for a hole.
+ *  `unread` when the phone's storage didn't answer: a reload is the way out, there is nothing to delete. */
+export class CloudHeld extends Error {
+  constructor(readonly unread = false) {
+    super();
+  }
+}
 
 export type CloudFind = { ok: true; backup: string; savedAt: number } | { ok: false; reason: string };
 
@@ -90,6 +119,13 @@ export function fingerprint(str: string): string {
 }
 
 const num = (v: unknown): v is number => typeof v === 'number' && Number.isFinite(v) && v >= 0 && v <= MAX_TIME;
+const hex = (v: unknown): string => (typeof v === 'string' ? v.replace(/[^0-9a-f]/g, '').slice(0, 32) : '');
+
+const sorted = (_key: string, v: unknown): unknown =>
+  v && typeof v === 'object' && !Array.isArray(v) ? Object.fromEntries(Object.entries(v).sort(([a], [b]) => (a < b ? -1 : 1))) : v;
+
+/** A fingerprint of what garages say: the same ones give the same, whatever order their fields are in or however they were packed. */
+export const garagesPrint = (saves: readonly (GarageSave | null)[]): string => fingerprint(JSON.stringify(saves, sorted));
 
 /** This phone's cloud settings from storage text; anything odd reads as "off, no code". */
 export function readCloudState(raw: string | null): CloudState {
@@ -100,12 +136,9 @@ export function readCloudState(raw: string | null): CloudState {
     o = null;
   }
   const r = (o && typeof o === 'object' && !Array.isArray(o) ? o : {}) as Record<string, unknown>;
-  return {
-    code: cleanCloudCode(r.code),
-    on: r.on === true,
-    last: num(r.last) ? r.last : 0,
-    fp: typeof r.fp === 'string' ? r.fp.replace(/[^0-9a-f]/g, '').slice(0, 32) : '',
-  };
+  const state: CloudState = { code: cleanCloudCode(r.code), on: r.on === true, last: num(r.last) ? r.last : 0, fp: hex(r.fp) };
+  if (hex(r.tryFp)) state.tryFp = hex(r.tryFp);
+  return state;
 }
 
 const ago = (at: number): string => {
@@ -122,8 +155,14 @@ export class Cloud {
   private sending = false;
   private dirty = false;
   private force = false;
-  /** '', 'offline', 'failed', 'big' or 'held' */
+  /** '', 'offline', 'failed', 'big', 'held', 'unread' or 'newer' */
   error = '';
+  /** With 'newer': the copy this phone didn't send. */
+  there: CloudOther | null = null;
+  private looked = 0; // the last look that left this phone free to send
+  private asked = 0; // the last time it looked at all
+  private unkept = false; // storage refused the settings: memory knows better
+  private restores = 0;
   /** An open screen that shows the cloud's state sets this to redraw itself. */
   onChange: (() => void) | null = null;
 
@@ -136,7 +175,12 @@ export class Cloud {
         if (this.dirty) void this.send(true);
       });
       document.addEventListener('visibilitychange', () => {
-        if (document.hidden && this.dirty) void this.send(true);
+        if (document.hidden) {
+          if (this.dirty) void this.send(true);
+          return;
+        }
+        this.looked = 0; // another phone may have played while this one was away
+        if (this.dirty) this.soon();
       });
       window.addEventListener('online', () => {
         if (this.dirty) void this.send(false);
@@ -164,9 +208,23 @@ export class Cloud {
   private store(): void {
     try {
       localStorage.setItem(this.o.key, JSON.stringify(this.state));
+      this.unkept = false;
     } catch {
-      // Storage full or blocked: the switch still works for this visit.
+      this.unkept = true; // Storage full or blocked: the switch still works for this visit.
     }
+  }
+
+  /** Another tab of this phone may have sent since: take its word for the code, the switch and what is up there. */
+  private reread(): CloudState {
+    if (!this.unkept) {
+      try {
+        const raw = localStorage.getItem(this.o.key);
+        if (raw !== null) this.s = readCloudState(raw);
+      } catch {
+        // Blocked: this tab's own memory is all there is.
+      }
+    }
+    return this.state;
   }
 
   private tell(): void {
@@ -184,16 +242,27 @@ export class Cloud {
     return c.on && !!c.code && c.last > 0 && Date.now() - c.last < days * 864e5;
   }
 
+  private timeIn(ms: number): void {
+    clearTimeout(this.timer);
+    this.timer = setTimeout(() => {
+      this.timer = undefined;
+      void this.send(false);
+    }, ms);
+  }
+
   /** The game just saved: a copy goes up once things go quiet. */
   soon(): void {
-    if (!this.state.on) return;
+    if (!this.state.on || this.error === 'newer') return;
     this.dirty = true;
-    if (this.timer === undefined) this.timer = setTimeout(() => void this.send(false), this.o.wait ?? 15000);
+    if (this.timer !== undefined) return;
+    // Capped, so a clock set back can't hold the copy for hours.
+    this.timeIn(Math.max(this.o.wait ?? 15000, Math.min(GAP, this.asked + GAP - Date.now())));
   }
 
   setOn(on: boolean): void {
     this.state.on = on;
     this.error = '';
+    this.there = null;
     this.store();
     if (on) {
       this.dirty = true;
@@ -209,53 +278,98 @@ export class Cloud {
     void this.send(false);
   }
 
+  /** "Keep this one": this phone's garages go over the copy the player was shown. */
+  keep(): void {
+    if (!this.there) return;
+    const c = this.reread();
+    c.fp = this.there.mark;
+    delete c.tryFp;
+    this.store();
+    this.there = null;
+    this.error = '';
+    this.now();
+    this.tell();
+  }
+
   async send(leaving: boolean): Promise<void> {
-    clearTimeout(this.timer);
-    this.timer = undefined;
-    const c = this.state;
-    if (!c.on || (!this.dirty && !this.force)) return;
+    if (!this.state.on || this.error === 'newer' || (!this.dirty && !this.force)) return;
     const busy = this.o.busy?.() ?? false;
     if (!leaving && (this.sending || busy)) {
-      this.timer = setTimeout(() => void this.send(false), this.o.wait ?? 15000);
+      this.timeIn(this.o.wait ?? 15000);
       return;
     }
-    if (leaving && busy) return;
+    // One send at a time, so the two events of a closing page send one copy, not two.
+    if (leaving && (busy || this.sending)) return;
+    if (!leaving) {
+      clearTimeout(this.timer);
+      this.timer = undefined;
+    }
+    this.sending = true;
+    try {
+      await this.deliver(leaving);
+    } finally {
+      this.sending = false;
+      this.tell();
+    }
+  }
+
+  private async deliver(leaving: boolean): Promise<void> {
+    // Taken up first, so a change made while this one is on its way marks it again.
+    const forced = this.force;
+    const restores = this.restores;
+    this.force = false;
+    this.dirty = false;
+    const stillOwed = () => {
+      this.dirty = true;
+      this.force ||= forced;
+    };
     let code: string | null;
     try {
       code = await this.o.backup();
     } catch (err) {
       if (err instanceof CloudHeld) {
-        this.dirty = false;
-        this.force = false;
-        this.error = 'held';
-        this.tell();
+        this.error = err.unread ? 'unread' : 'held';
         return;
       }
       code = null;
     }
-    if (!code) {
-      this.dirty = false;
+    if (!code) return;
+    if (this.error === 'held' || this.error === 'unread') this.error = '';
+    let print: string;
+    try {
+      print = garagesPrint(await readGarages(code));
+    } catch {
+      print = fingerprint(code);
+    }
+    let c = this.reread();
+    // A restore while we were packing: what we have is the old game.
+    if (restores !== this.restores || !c.on || (print === c.fp && !forced)) return;
+    // As the page closes there's no waiting for a look: it goes only if one went well lately, or next time.
+    if (leaving && (code.length > KEEPALIVE_MAX || (c.tryFp && c.tryFp !== print) || Date.now() - this.looked > LOOKED)) {
+      stillOwed();
       return;
     }
-    const fp = fingerprint(code);
-    if (fp === c.fp && !this.force) {
-      this.dirty = false;
-      if (this.error === 'held') {
-        this.error = '';
-        this.tell();
-      }
-      return;
-    }
-    if (leaving && code.length > KEEPALIVE_MAX) return; // too big to go as the page closes: it goes next time
     if (!c.code) {
       c.code = newCloudCode();
       this.store();
     }
-    this.dirty = false;
-    this.sending = true;
-    const was = this.force;
-    this.force = false;
     try {
+      if (!leaving) {
+        const found = await this.look(c.code!, print);
+        c = this.reread();
+        // Restored or switched off while we were looking.
+        if (restores !== this.restores || !c.on) return;
+        if (found === 'theirs') {
+          this.error = 'newer';
+          return;
+        }
+        if (found === 'same' && !forced) {
+          this.sent(print);
+          return;
+        }
+      }
+      c.tryFp = print;
+      this.store();
       const r = await fetch(this.o.url + c.code, {
         method: 'PUT',
         headers: { 'Content-Type': 'application/json' },
@@ -267,21 +381,61 @@ export class Cloud {
       });
       if (r.status === 413) this.error = 'big';
       else if (!r.ok) throw new Error(`cloud ${r.status}`);
-      else {
-        c.last = Date.now();
-        c.fp = fp;
-        this.error = '';
-        this.store();
-      }
+      else this.sent(print);
     } catch {
-      this.dirty = true;
-      this.force = was;
+      stillOwed();
       this.error = typeof navigator !== 'undefined' && navigator.onLine === false ? 'offline' : 'failed';
-      if (!leaving) this.timer = setTimeout(() => void this.send(false), 60000);
-    } finally {
-      this.sending = false;
-      this.tell();
+      if (!leaving) this.timeIn(60000);
     }
+  }
+
+  /** The cloud holds these garages now. */
+  private sent(print: string): void {
+    const c = this.reread();
+    c.last = Date.now();
+    c.fp = print;
+    delete c.tryFp;
+    this.error = '';
+    this.store();
+  }
+
+  /**
+   * What is up there: nothing, or this phone's own last copy ('ours'), these
+   * very garages ('same'), or somebody else's ('theirs', kept in `there`).
+   * A look that fails throws, and leaves nothing to trust.
+   */
+  private async look(code: string, print: string): Promise<'ours' | 'same' | 'theirs'> {
+    this.looked = 0;
+    this.asked = Date.now();
+    const r = await fetch(this.o.url + code, { cache: 'no-store', credentials: 'omit', referrerPolicy: 'no-referrer' });
+    let found: 'ours' | 'same' = 'ours';
+    if (r.status !== 404) {
+      if (!r.ok) throw new Error(`cloud ${r.status}`);
+      const d = ((await r.json()) ?? {}) as Record<string, unknown>;
+      if (typeof d.code === 'string' && d.code) {
+        let saves: (GarageSave | null)[] | null = null;
+        try {
+          saves = await readGarages(d.code);
+        } catch {
+          // Damaged, or from a newer version of the game: still not ours to write over.
+        }
+        const c = this.reread();
+        const text = fingerprint(d.code); // what `fp` held before 1.62.5.0, so an update asks nobody for nothing
+        const mark = saves ? garagesPrint(saves) : text;
+        if (mark === print) found = 'same';
+        else if (mark === c.tryFp) {
+          // That send did arrive: it is the last copy, before the next try takes its place.
+          c.fp = mark;
+          delete c.tryFp;
+          this.store();
+        } else if (mark !== c.fp && text !== c.fp) {
+          this.there = { mark, saves, savedAt: num(d.savedAt) ? Math.min(d.savedAt, Date.now()) : 0 };
+          return 'theirs';
+        }
+      }
+    }
+    this.looked = Date.now();
+    return found;
   }
 
   /** Fetch the copy filed under a typed cloud code. The backup text is
@@ -306,13 +460,16 @@ export class Cloud {
   }
 
   /** After a cloud copy has been checked and restored: this phone backs up to that code from now on. */
-  adopt(text: string, savedAt: number, copy: string): void {
+  adopt(text: string, savedAt: number, saves: readonly (GarageSave | null)[]): void {
     const code = cleanCloudCode(text);
     if (!code) return;
     // The garages on this phone are now the copy in the cloud: nothing to send until they change.
-    this.s = { code, on: true, last: savedAt, fp: fingerprint(copy) };
+    this.s = { code, on: true, last: savedAt, fp: garagesPrint(saves) };
+    this.restores++;
     this.dirty = false;
+    this.force = false;
     this.error = '';
+    this.there = null;
     this.store();
     this.tell();
   }
@@ -322,6 +479,7 @@ export class Cloud {
     const c = this.state;
     if (!c.on) return t('cloud.status.off');
     if (this.error === 'offline') return t('cloud.status.offline');
+    if (this.error === 'newer') return t('cloud.status.paused');
     if (this.error) return t('cloud.status.failed');
     return c.last ? tf('cloud.status.done', { when: ago(c.last) }) : t('cloud.status.on');
   }
@@ -333,6 +491,8 @@ export class Cloud {
     if (this.error === 'offline') return t('cloud.info.offline');
     if (this.error === 'big') return t('cloud.info.big');
     if (this.error === 'held') return t(c.last ? 'cloud.info.held' : 'cloud.info.heldNoCopy');
+    if (this.error === 'unread') return t('cloud.info.heldUnread');
+    if (this.error === 'newer') return t('cloud.info.newer');
     if (this.error) return t('cloud.info.failed');
     return c.code ? t('cloud.info.keep') : t('cloud.info.soon');
   }

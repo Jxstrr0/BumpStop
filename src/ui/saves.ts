@@ -21,13 +21,13 @@ import { decodeBuildCode, decodeSaveCode, encodeBuildCode, encodeSaveCode, SaveC
 import {
   backupAgeDays, backupReminderDue, lastBackupAt, markBackedUp, readBackupFile, saveBackupFile, storageProtected,
 } from '../persist/safety'
-import { hasProgress, worthBackingUp } from '../persist/save'
+import { hasProgress, worthBackingUp, type GarageSave } from '../persist/save'
 import { clearSlotPhotos } from '../persist/album'
 import { deleteSlot, setActiveSlot, slotSummary, writeSlot, type SlotNo, type SlotView } from '../persist/slots'
 import { showCloudCode, type Cloud } from '../persist/cloud'
 import { readGarages } from '../persist/cloudCopy'
 import type { BuildStore } from './buildStore'
-import { el, holdTaps, reveal } from './dom'
+import { el, holdTaps, num, reveal } from './dom'
 import type { Garage, SaveStatus } from './garage'
 
 const className = (cls: ClassId) => t(CLASSES.find((c) => c.id === cls)!.name)
@@ -176,7 +176,21 @@ function slotCard(view: SlotView, garage: Garage, onDeleted: () => void): HTMLEl
 
 // ── Cloud backup ──
 
-function cloudBlock(garage: Garage, cloud: Cloud): HTMLElement {
+/** One side of the choice between two games: a line for each slot with something in it. */
+function cloudSide(title: string, saves: readonly (GarageSave | null)[]): HTMLElement {
+  const side = el('div', 'cloud-side')
+  side.append(el('p', 'setting-label', title))
+  saves.forEach((save, i) => {
+    if (!save || !hasProgress(save)) return
+    const sum = slotSummary(save)
+    const parts = [tf('saves.slot', { n: String(i + 1) }), tf('saves.line', { cls: className(sum.cls), year: String(sum.year) })]
+    if (save.career) parts.push(tf('career.money', { n: num(Math.round(save.career.money)) }))
+    side.append(el('p', 'small', parts.join(' · ')))
+  })
+  return side
+}
+
+function cloudBlock(garage: Garage, cloud: Cloud, here: () => (GarageSave | null)[]): HTMLElement {
   const wrap = el('div', 'cloud-block')
   wrap.id = 'saves-cloud'
   const head = el('h3', 'saves-sub cloud-head')
@@ -196,6 +210,16 @@ function cloudBlock(garage: Garage, cloud: Cloud): HTMLElement {
       row.append(b)
     }
     const parts: HTMLElement[] = [el('p', 'small cloud-info', cloud.info()), row]
+    const other = c.on && cloud.error === 'newer' ? cloud.there : null
+    if (other) {
+      const get = twoTap(t('saves.cloudGet'), t('saves.cloudFindSure'), () => void bring(cloud.state.code ?? '', copyNote), 'btn')
+      const keep = twoTap(t('saves.cloudKeep'), t('saves.cloudKeepSure'), () => cloud.keep(), 'btn')
+      const theirs = other.savedAt ? tf('saves.cloudThereSent', { when: whenText(other.savedAt) }) : t('saves.cloudThere')
+      const side = other.saves ? cloudSide(theirs, other.saves) : el('p', 'small', t('saves.cloudUnknown'))
+      const choose = el('div', 'btn-row cloud-choice')
+      choose.append(get, keep)
+      parts.push(side, cloudSide(t('saves.cloudHere'), here()), choose)
+    }
     if (c.code) {
       const shown = showCloudCode(c.code)
       const code = el('div', 'cloud-code')
@@ -206,7 +230,7 @@ function cloudBlock(garage: Garage, cloud: Cloud): HTMLElement {
       code.append(el('span', 'small', t('saves.cloudCode')), el('strong', 'cloud-code-text', shown), copy)
       parts.push(code)
     }
-    if (c.on) {
+    if (c.on && !other) {
       const now = button(t('saves.cloudNow'), 'btn')
       now.addEventListener('click', () => {
         now.disabled = true
@@ -226,7 +250,43 @@ function cloudBlock(garage: Garage, cloud: Cloud): HTMLElement {
   }
   draw()
 
-  // Restore from cloud: all three slots come back, then the page reloads into them.
+  // Restore from cloud, and Get that game: all three slots come back, then the page reloads into them.
+  async function bring(code: string, note: HTMLElement): Promise<void> {
+    note.className = 'small'
+    note.textContent = t('saves.cloudLoading')
+    const found = await cloud.find(code)
+    if (!found.ok) {
+      note.className = 'small hot-text'
+      note.textContent = found.reason
+      return
+    }
+    let saves: Awaited<ReturnType<typeof readGarages>>
+    try {
+      // Someone else's data until every slot's code passes decodeSaveCode.
+      saves = await readGarages(found.backup)
+    } catch (err) {
+      note.className = 'small hot-text'
+      note.textContent = errorText(err)
+      return
+    }
+    garage.stop()
+    let ok = true
+    for (let i = 0; i < saves.length; i++) {
+      const save = saves[i]
+      if (save) ok = (await writeSlot((i + 1) as SlotNo, save)) && ok
+    }
+    if (!ok) {
+      note.className = 'small hot-text'
+      note.textContent = t('saves.cloudLoadFailed')
+      return
+    }
+    // The open slot has nothing in it, but another came back: open that one, so the career is on the start screen.
+    const back = saves.findIndex((s) => s)
+    if (back >= 0 && !saves[garage.slot - 1] && !hasProgress(garage.current())) setActiveSlot((back + 1) as SlotNo)
+    cloud.adopt(code, found.savedAt, saves)
+    location.reload()
+  }
+
   const input = el('input', 'code-line')
   input.id = 'cloud-code-in'
   input.placeholder = 'XXXX-XXXX-XXXX-XXXX'
@@ -237,43 +297,7 @@ function cloudBlock(garage: Garage, cloud: Cloud): HTMLElement {
   label.htmlFor = input.id
   const note = el('p', 'small')
   note.setAttribute('aria-live', 'polite')
-  const find = twoTap(t('saves.cloudFind'), t('saves.cloudFindSure'), () => {
-    void (async () => {
-      note.className = 'small'
-      note.textContent = t('saves.cloudLoading')
-      const found = await cloud.find(input.value)
-      if (!found.ok) {
-        note.className = 'small hot-text'
-        note.textContent = found.reason
-        return
-      }
-      let saves: Awaited<ReturnType<typeof readGarages>>
-      try {
-        // Someone else's data until every slot's code passes decodeSaveCode.
-        saves = await readGarages(found.backup)
-      } catch (err) {
-        note.className = 'small hot-text'
-        note.textContent = errorText(err)
-        return
-      }
-      garage.stop()
-      let ok = true
-      for (let i = 0; i < saves.length; i++) {
-        const save = saves[i]
-        if (save) ok = (await writeSlot((i + 1) as SlotNo, save)) && ok
-      }
-      if (!ok) {
-        note.className = 'small hot-text'
-        note.textContent = t('saves.cloudLoadFailed')
-        return
-      }
-      // The open slot has nothing in it, but another came back: open that one, so the career is on the start screen.
-      const back = saves.findIndex((s) => s)
-      if (back >= 0 && !saves[garage.slot - 1] && !hasProgress(garage.current())) setActiveSlot((back + 1) as SlotNo)
-      cloud.adopt(input.value, found.savedAt, found.backup)
-      location.reload()
-    })()
-  }, 'btn')
+  const find = twoTap(t('saves.cloudFind'), t('saves.cloudFindSure'), () => void bring(input.value, note), 'btn')
   const findRow = el('div', 'btn-row')
   findRow.append(find)
   wrap.append(head, body, copyNote, el('p', 'small', t('saves.cloudFindLead')), label, input, findRow, note)
@@ -429,7 +453,7 @@ export function savesPanel(garage: Garage, cloud: Cloud): HTMLElement {
     el('h3', 'saves-sub', t('saves.phoneTitle')), list, statusLine, keptLine,
     codeHead, el('p', 'small', t('saves.backupLead')), backupLine, backupRow, backupNote, code.wrap,
     el('h4', 'saves-subsub', t('saves.loadTitle')), el('p', 'small', tf('saves.loadLead', { n })), paste.wrap, loadRow, loadNote,
-    cloudBlock(garage, cloud),
+    cloudBlock(garage, cloud, () => views.map((v) => (v.slot === garage.slot ? garage.current() : v.save))),
   )
   drawSlots()
   drawStatus(garage.status())
