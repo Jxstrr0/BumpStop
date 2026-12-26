@@ -17,6 +17,7 @@
  */
 import { t, type StringKey } from '../data/strings'
 import { el, setTabFinder, svg } from './dom'
+import { phoneStorage } from '../persist/phoneStorage'
 
 export const TAB_IDS = ['career', 'build', 'test', 'raid', 'more'] as const
 export type TabId = (typeof TAB_IDS)[number]
@@ -24,7 +25,7 @@ export type TabId = (typeof TAB_IDS)[number]
 const TAB_KEY = 'bumpstop.tab'
 
 /** The tab to open on: the one from last time, or the career for a new player. */
-export function readTab(storage: Pick<Storage, 'getItem'> | undefined = globalThis.localStorage): TabId {
+export function readTab(storage: Pick<Storage, 'getItem'> | undefined = phoneStorage()): TabId {
   try {
     const saved = storage?.getItem(TAB_KEY)
     return (TAB_IDS as readonly string[]).includes(saved ?? '') ? (saved as TabId) : 'career'
@@ -33,7 +34,7 @@ export function readTab(storage: Pick<Storage, 'getItem'> | undefined = globalTh
   }
 }
 
-export function writeTab(id: TabId, storage: Pick<Storage, 'setItem'> | undefined = globalThis.localStorage): void {
+export function writeTab(id: TabId, storage: Pick<Storage, 'setItem'> | undefined = phoneStorage()): void {
   try {
     storage?.setItem(TAB_KEY, id)
   } catch {

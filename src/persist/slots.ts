@@ -19,6 +19,7 @@
  */
 import { CLASSES, type ClassId } from '../data/classes'
 import { RAIDS } from '../data/raids'
+import { phoneStorage } from './phoneStorage'
 import { hasProgress, readSave, type GarageSave } from './save'
 
 export type SlotNo = 1 | 2 | 3
@@ -174,9 +175,16 @@ export function localStore(storage: Storage): SlotStore {
   }
 }
 
+/** Neither will open (cookies and site data blocked): play without saving. Every write says it wasn't kept. */
+const nowhere: SlotStore = {
+  read: async () => null,
+  write: async () => false,
+  remove: async () => false,
+}
+
 let chosen: Promise<SlotStore> | null = null
 
-/** IndexedDB if it opens, else localStorage. Picked once per page load. */
+/** IndexedDB if it opens, else localStorage, else nowhere. Picked once per page load. */
 function store(): Promise<SlotStore> {
   chosen ??= (async () => {
     try {
@@ -185,7 +193,8 @@ function store(): Promise<SlotStore> {
       return idbStore
     } catch (err) {
       warn('opening the save database', err)
-      return localStore(localStorage)
+      const phone = phoneStorage()
+      return phone ? localStore(phone) : nowhere
     }
   })()
   return chosen

@@ -12,13 +12,14 @@
  * view follows. The phone remembers it, like the last tab.
  * `src/render/truckModel.ts` (`setLook`) does the drawing.
  */
+import { phoneStorage } from '../persist/phoneStorage'
 import { TRUCK_LOOKS, type TruckLook } from '../data/graphics'
 import { t, type StringKey } from '../data/strings'
 import { el } from './dom'
 
 const LOOK_KEY = 'bumpstop.truckLook'
 
-export function readTruckLook(storage: Pick<Storage, 'getItem'> | undefined = globalThis.localStorage): TruckLook {
+export function readTruckLook(storage: Pick<Storage, 'getItem'> | undefined = phoneStorage()): TruckLook {
   try {
     const saved = storage?.getItem(LOOK_KEY)
     return TRUCK_LOOKS.find((l) => l === saved) ?? 'truck'
@@ -27,7 +28,7 @@ export function readTruckLook(storage: Pick<Storage, 'getItem'> | undefined = gl
   }
 }
 
-export function writeTruckLook(look: TruckLook, storage: Pick<Storage, 'setItem'> | undefined = globalThis.localStorage): void {
+export function writeTruckLook(look: TruckLook, storage: Pick<Storage, 'setItem'> | undefined = phoneStorage()): void {
   try {
     storage?.setItem(LOOK_KEY, look)
   } catch {
