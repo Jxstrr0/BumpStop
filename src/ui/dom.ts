@@ -111,12 +111,13 @@ export function countTo(node: HTMLElement, from: number, to: number, format: (n:
 /**
  * Take no taps on a node (or anything in it) for a moment. For a card that
  * has just come up where the thumb already is, or a button that now says
- * "Tap again": the second half of a double tap isn't an answer.
+ * "Tap again": the second half of a double tap isn't an answer. It goes by
+ * when the finger tapped, not when a busy phone got round to it.
  */
 export function holdTaps(node: EventTarget): void {
   const until = performance.now() + FEEL.strayTapMs
   const stop = (e: Event): void => {
-    if (performance.now() < until) {
+    if (e.timeStamp < until) {
       e.preventDefault()
       e.stopImmediatePropagation()
     } else node.removeEventListener('click', stop, true)
