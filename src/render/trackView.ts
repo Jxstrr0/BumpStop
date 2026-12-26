@@ -1375,6 +1375,8 @@ export function createTrackView(canvas: HTMLCanvasElement): TrackView {
       return out
     },
     dispose() {
+      // A truck still loading for a run is thrown away when it arrives.
+      ticket++
       cancelAnimationFrame(raf)
       sizer.disconnect()
       watcher.disconnect()
@@ -1398,7 +1400,11 @@ export function createTrackView(canvas: HTMLCanvasElement): TrackView {
       sky.dispose()
       dust.dispose()
       smoke.dispose()
+      amber.dispose()
+      red.dispose()
       renderer.dispose()
+      // `dispose` alone leaves the canvas holding its place (and memory) on the graphics chip until the browser gets round to it.
+      renderer.forceContextLoss()
     },
   }
 }

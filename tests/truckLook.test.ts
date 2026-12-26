@@ -3,7 +3,7 @@ import { describe, expect, it } from 'vitest'
 import { ALWAYS_FITTED, SEE_THROUGH, TRUCK_LOOKS } from '../src/data/graphics'
 import { SLOTS } from '../src/data/parts'
 import { t, type StringKey } from '../src/data/strings'
-import { readTruckLook, writeTruckLook } from '../src/ui/truckLook'
+import { followTruckLook, readTruckLook, setTruckLook, writeTruckLook } from '../src/ui/truckLook'
 
 /** A pretend localStorage. */
 function memory(): Pick<Storage, 'getItem' | 'setItem'> {
@@ -31,6 +31,16 @@ describe('truck, X-ray or both', () => {
     const broken = { getItem: () => { throw new Error('blocked') }, setItem: () => { throw new Error('blocked') } }
     expect(readTruckLook(broken)).toBe('truck')
     expect(() => writeTruckLook('xray', broken)).not.toThrow()
+  })
+
+  it('a view on a page that has closed is told no more', () => {
+    const gone = new AbortController()
+    const told: string[] = []
+    followTruckLook((look) => told.push(look), gone.signal)
+    setTruckLook('xray')
+    gone.abort()
+    setTruckLook('truck')
+    expect(told).toEqual(['truck', 'xray'])
   })
 
   it('has a label and a longer line for every look', () => {

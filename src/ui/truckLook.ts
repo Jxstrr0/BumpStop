@@ -51,9 +51,10 @@ export function setTruckLook(look: TruckLook): void {
   for (const fn of listeners) fn(look)
 }
 
-/** Call `fn` with the look now and whenever it changes. */
-export function followTruckLook(fn: (look: TruckLook) => void): void {
+/** Call `fn` with the look now and whenever it changes, until `until` aborts (for a view on a page that closes). */
+export function followTruckLook(fn: (look: TruckLook) => void, until?: AbortSignal): void {
   listeners.add(fn)
+  until?.addEventListener('abort', () => listeners.delete(fn), { once: true })
   fn(truckLook())
 }
 
@@ -62,7 +63,7 @@ export function followTruckLook(fn: (look: TruckLook) => void): void {
  * pressed (it turns black and says so to a screen reader), so it
  * isn't colour alone.
  */
-export function truckLookToggle(): HTMLElement {
+export function truckLookToggle(until?: AbortSignal): HTMLElement {
   const group = el('div', 'look-toggle')
   group.setAttribute('role', 'group')
   group.setAttribute('aria-label', t('look.label'))
@@ -77,6 +78,6 @@ export function truckLookToggle(): HTMLElement {
   })
   followTruckLook((look) => {
     for (const b of buttons) b.setAttribute('aria-pressed', String(b.dataset.look === look))
-  })
+  }, until)
   return group
 }

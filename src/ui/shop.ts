@@ -156,6 +156,15 @@ function cornerWear(r: LapRunner, i: number): number {
   return Math.max(w.bottoming[i]!.damage, w.mount[i]!.damage, w.axle[i]!.damage, w.tire[i]!.damage)
 }
 
+/** The panel's handles, for a page that has it to itself. */
+export interface CoachRun {
+  begin(): void
+  stop(): void
+  fast(): void
+  /** The page is closing for good: stop, and give back the 3D scene and the sound player. */
+  dispose(): void
+}
+
 /** The coached first run (firstRun.ts) and the daily (shakedown.ts) drive this panel themselves: full page, their own words and buttons, nothing saved. */
 export interface Coach {
   /** The daily's own road, in place of the panel's rig. */
@@ -165,7 +174,7 @@ export interface Coach {
   /** What the coach is saying, under the lap line. */
   line: HTMLElement
   /** Called once with the panel's own handles. */
-  ready(run: { begin: () => void; stop: () => void; fast: () => void }): void
+  ready(run: CoachRun): void
   /** This phone can't draw the 3D view. */
   failed(): void
   /** Every frame: the lap, how near the worst corner is to its red line (1 = there), and the metres driven. */
@@ -967,6 +976,15 @@ export function shopPanel(store: BuildStore, saves?: ShopSaves, coach?: Coach): 
 
   box.append(testing, rigRow, raidRow, rigText, lastLine, start, race.element, soundRow, live, reportHolder)
   sync()
-  coach?.ready({ begin, stop: reset, fast: () => { fast = true } })
+  coach?.ready({
+    begin,
+    stop: reset,
+    fast: () => { fast = true },
+    dispose() {
+      reset()
+      view3d.dispose()
+      sound.dispose()
+    },
+  })
   return box
 }

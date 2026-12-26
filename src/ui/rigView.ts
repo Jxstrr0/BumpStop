@@ -100,6 +100,8 @@ export interface RigView {
   reset(): void
   /** False once the phone turned out not to do WebGL. */
   works(): boolean
+  /** The page it was on has closed: give back the 3D scene and its place on the graphics chip. */
+  dispose(): void
 }
 
 /** `onFail` is called if the 3D can't start, so the shop can go back to the page with the traces. */
@@ -120,14 +122,15 @@ export function rigView(onFail: () => void = () => {}): RigView {
 
   let view: TrackView | null = null
   // Photo mode (plan PR 12): freeze the run and frame a shot.
-  const photo = photoMode(box, canvas, () => view)
+  const gone = new AbortController()
+  const photo = photoMode(box, canvas, () => view, 'track', gone.signal)
   caption.after(photo.button)
   // The swing-around camera (v1.19): drag the picture to look round the truck as it drives.
   const swing = swingCamera(box, canvas, () => view)
   caption.after(swing.hint, swing.button)
   // Truck, X-ray or Both (v1.27): one pick for every 3D view.
-  swing.hint.after(truckLookToggle())
-  followTruckLook((look) => view?.setLook(look))
+  swing.hint.after(truckLookToggle(gone.signal))
+  followTruckLook((look) => view?.setLook(look), gone.signal)
   let loading: Promise<TrackView | null> | null = null
   let failed = false
   let current: RigRun | null = null
@@ -141,6 +144,8 @@ export function rigView(onFail: () => void = () => {}): RigView {
     // The catch covers both ways it can go wrong: the 3D code not arriving, and the phone refusing WebGL when the view is made.
     loading ??= import('../render/trackView')
       .then(({ createTrackView }) => {
+        // Closed while the 3D code was still on its way.
+        if (gone.signal.aborted) return null
         view = createTrackView(canvas)
         view.setLook(truckLook())
         return view
@@ -150,6 +155,7 @@ export function rigView(onFail: () => void = () => {}): RigView {
   }
 
   function fail(err: unknown): null {
+    if (gone.signal.aborted) return null
     console.error(err)
     failed = true
     box.hidden = true
@@ -210,10 +216,22 @@ export function rigView(onFail: () => void = () => {}): RigView {
     swing.ready(true)
   }
 
+  function reset(): void {
+    turn++
+    photo.close()
+    photo.ready(false)
+    swing.ready(false)
+    live = false
+    current = null
+    window.clearTimeout(retry)
+    view?.stop()
+    box.hidden = true
+  }
+
   return {
     element: box,
     begin(run) {
-      if (failed) return
+      if (failed || gone.signal.aborted) return
       turn++
       current = run
       live = true
@@ -313,18 +331,14 @@ export function rigView(onFail: () => void = () => {}): RigView {
         }
       })
     },
-    reset() {
-      turn++
-      photo.close()
-      photo.ready(false)
-      swing.ready(false)
-      live = false
-      current = null
-      window.clearTimeout(retry)
-      view?.stop()
-      box.hidden = true
-    },
+    reset,
     works: () => !failed,
+    dispose() {
+      reset()
+      gone.abort()
+      view?.dispose()
+      view = null
+    },
   }
 }
 
