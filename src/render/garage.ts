@@ -159,8 +159,11 @@ export function createGarage(canvas: HTMLCanvasElement): Garage {
     renderer.render(scene, camera)
   }
 
+  /** The start screen lies over every tab (`startScreen.ts` sets this), so nobody can see the truck turn. */
+  const covered = () => document.documentElement.classList.contains('on-start')
+
   function animating(): boolean {
-    return visible && !reduced.matches && performance.now() - lastHand > HAND_PAUSE
+    return visible && !covered() && !reduced.matches && performance.now() - lastHand > HAND_PAUSE
   }
 
   function tick(now: number): void {
@@ -208,6 +211,8 @@ export function createGarage(canvas: HTMLCanvasElement): Garage {
     if (visible) loop()
   })
   watcher.observe(canvas)
+  const uncover = new MutationObserver(() => loop())
+  uncover.observe(document.documentElement, { attributes: true, attributeFilter: ['class'] })
   const onReduced = () => loop()
   reduced.addEventListener('change', onReduced)
   // A new graphics tier (picked, or Auto stepping down): new pixels and shadows.
@@ -292,6 +297,7 @@ export function createGarage(canvas: HTMLCanvasElement): Garage {
       cancelAnimationFrame(raf)
       sizer.disconnect()
       watcher.disconnect()
+      uncover.disconnect()
       reduced.removeEventListener('change', onReduced)
       stopLook()
       stopTier()
