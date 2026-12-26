@@ -38,6 +38,9 @@ use another slot to keep playing free.
     down because of the raid, fees included (it left them out before the
     playtest of 26 November 2026).
   - **Sit this one out** (tap twice).
+- **The results card** stays until you tap on from it, through a reload too:
+  `src/ui/lastResult.ts` keeps it on this phone (`bumpstop.result`), never in
+  a save, a code or the cloud copy. The pay-out is in the save already.
 - **The calendar** for the year (folded away).
 - **Your truck:** buy one (stock, at its price; tap twice), sell it (tap twice), and
   when broke, sell its parts down to the cheapest for money back. **Parts

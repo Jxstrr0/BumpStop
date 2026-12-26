@@ -57,6 +57,7 @@ import { DEV_EVENT } from './events'
 import type { EventCareer } from './contest'
 import { raidNeedsCard } from './raidNeeds'
 import { finishStamp, marathonWords, ordinal, raidRockLine, raidStuckLine, raidTable, sparesList, type RaidCareer } from './raid'
+import { dropResult, keepResult, readResult, type LastResult } from './lastResult'
 import { freshBody } from './livery'
 import { farewellText, logbookBlock, oldTrucksBlock } from './logbook'
 import { firstJobGuide } from './tutorial'
@@ -251,7 +252,7 @@ export function careerPanel(store: BuildStore, saves?: CareerSaves, showTerm: (i
   /** The raid panel's way in, once it registers. */
   let startRaid: ((s: RaidState) => void) | null = null
   /** The last raid's pay-out, shown until the player moves on. */
-  let shown: { settlement: Settlement; table: HTMLElement | null } | null = null
+  let shown: LastResult | null = c && readResult(saves?.slot ?? 0, c)
   /** A contract raid being driven here, a stage at a time. */
   let driving: { state: RaidState; timer: number } | null = null
   /** Which truck the bench holds, so a new job puts its truck on and a reload keeps unbought changes. */
@@ -650,6 +651,7 @@ export function careerPanel(store: BuildStore, saves?: CareerSaves, showTerm: (i
 
   function finished(settlement: Settlement, table: HTMLElement | null): void {
     shown = { settlement, table }
+    if (c) keepResult(saves?.slot ?? 0, c, shown)
     save()
     syncBench()
     render()
@@ -712,6 +714,7 @@ export function careerPanel(store: BuildStore, saves?: CareerSaves, showTerm: (i
     const next = button(t('career.onward'), 'btn start-btn')
     next.addEventListener('click', () => {
       shown = null
+      dropResult()
       render()
       // The next raid from its name down, not wherever the long results card had scrolled to.
       jobHolder.scrollIntoView({ behavior: 'auto', block: 'start' })
@@ -997,6 +1000,15 @@ export function careerPanel(store: BuildStore, saves?: CareerSaves, showTerm: (i
     for (const f of eventListeners) f()
   }
 
+  if (shown) {
+    try {
+      resultsCard(shown.settlement, shown.table)
+    } catch {
+      // Kept by another version of the game, and no longer readable: straight on to the next raid.
+      shown = null
+      dropResult()
+    }
+  }
   syncBench()
   render()
   // Dev mode's Unlock parts (More tab): the entry check may pass or fail now.
