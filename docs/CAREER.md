@@ -45,8 +45,8 @@ use another slot to keep playing free.
 - **Your truck:** buy one (stock, at its price; tap twice), sell it (tap twice), and
   when broke, sell its parts down to the cheapest for money back. **Parts
   on your shelf** (folded, after 1.39) lists the parts you've taken off,
-  each with a Sell button (half its price, tap twice); one put back on
-  counts at half when the truck is sold. Its
+  each with a Sell button (half its price, tap twice). One from an
+  earlier truck counts at half when the truck it's on now is sold. Its
   **logbook** sits under it, and the trucks you sold under **Old trucks**
   (`docs/LOGBOOK.md`).
 - **The shop:** crew and tools, with what each needs.
@@ -199,12 +199,15 @@ because the rivals' budgets grow and better parts come out.
   sells what came off (`fitOwn(c, b, { sell: true })`). Settings are free.
   The whole truck sells for 90% of its parts' price until its first raid,
   8% less after each raid, down to half (`CAREER.truckResale`); never more
-  than you paid with a sponsor's discount. A part that went on from the
-  shelf counts at half its price whatever the truck's raids, the same as
-  selling it off the shelf (`CareerState.offShelf`; Kelbo, 26 December
+  than you paid with a sponsor's discount. A part from an
+  earlier truck counts at half its price whatever the truck's raids, the
+  same as selling it off the shelf (`CareerState.moved`; Kelbo, 26 December
   2026). Before 1.62.6.0 a worn truck sold for more if its good parts went
-  through the shelf onto a new stock truck first. Parts bought new for the
-  truck keep the truck's own share.
+  through the shelf onto a new stock truck first. The truck's own parts, the
+  ones it came with or that were bought new for it, keep the truck's own
+  share however often they come off and go back on, so swapping studs and
+  rally tires each season costs nothing. A truck you sell and one you buy
+  after it are two trucks, even the same model.
 - **Heavy trucks cost about 3.5 times a light 4x4, side-by-sides 0.6
   times** (`CLASS_MONEY`): parts, fees and prize money alike.
 - **Entry fees and prize money** depend on the size of the raid (`TIERS`):

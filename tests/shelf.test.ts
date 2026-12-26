@@ -101,7 +101,7 @@ describe('the parts shelf', () => {
   })
 })
 
-describe('parts off the shelf when the truck is sold', () => {
+describe('parts from an earlier truck when the truck is sold', () => {
   /** A garage in 2010 with a truck of this class on dearer dampers and tires, both bought new. */
   function garage(cls: ClassId) {
     const c = newCareer(8)
@@ -125,7 +125,7 @@ describe('parts off the shelf when the truck is sold', () => {
     fitOwn(c, stock)
     sellTruck(c)
     buyTruck(c, cls)
-    expect(c.offShelf).toBeUndefined()
+    expect(c.moved).toEqual(shelfOf(c, cls).filter((id) => !Object.values(stock.parts).includes(id)))
     expect(fitOwn(c, good)).toBe(0)
     const { cost } = massAndCost(c.own!)
     const value = truckValue(c)
@@ -137,41 +137,86 @@ describe('parts off the shelf when the truck is sold', () => {
     expect(c.money).toBeLessThanOrEqual(straight.money)
   })
 
-  it('leaves parts bought new for the truck on its own share, and forgets a part that comes off', () => {
+  it.each(['light4x4', 'heavy', 'sxs'] as const)('%s: swapping its own tires every season costs nothing when it is sold', (cls) => {
+    const { c, stock, good } = garage(cls)
+    ownLog(c)!.raids = 2
+    const value = truckValue(c)
+    for (let k = 0; k < 10; k++) {
+      fitOwn(c, { ...good, parts: { ...good.parts, tires: stock.parts.tires } })
+      expect(c.moved).toBeUndefined()
+      expect(truckValue(c)).toBe(Math.round(massAndCost(c.own!).cost * (CAREER.truckResale.new - 2 * CAREER.truckResale.perRaid)))
+      expect(fitOwn(c, good)).toBe(0)
+      expect(truckValue(c)).toBe(value)
+    }
+  })
+
+  it('knows this truck’s part from the same part off another one', () => {
     const { c, stock, good } = garage('light4x4')
-    const fresh = Math.round(massAndCost(good).cost * CAREER.truckResale.new)
-    expect(c.offShelf).toBeUndefined()
-    expect(truckValue(c)).toBe(fresh)
-    // The stock tires go back on from the shelf: only they count at half.
+    const cost = (id: string) => findPart(id)!.cost.light4x4!
+    // The next truck comes with the same stock tires the shelf already holds, and the good parts wait there too.
     fitOwn(c, { ...good, parts: { ...good.parts, tires: stock.parts.tires } })
-    expect(c.offShelf).toEqual([stock.parts.tires])
-    // A change elsewhere keeps the mark; the slot's new part, bought again after the shelf is sold, has none.
-    fitOwn(c, { ...c.own!, parts: { ...c.own!.parts, bumpStops: 'urethane' } })
-    expect(c.offShelf).toEqual([stock.parts.tires])
-    sellShelf(c, 'light4x4')
-    fitOwn(c, { ...c.own!, parts: { ...c.own!.parts, tires: good.parts.tires } })
-    expect(c.offShelf).toBeUndefined()
+    fitOwn(c, good)
+    sellTruck(c)
+    buyTruck(c, 'light4x4')
+    expect(shelfOf(c, 'light4x4')).toEqual([stock.parts.dampers, stock.parts.tires])
+    expect(c.moved).toBeUndefined()
+    // Its own stock tires come off and go back on at the truck's share, and there is only ever one set to count.
+    const fresh = truckValue(c)
+    fitOwn(c, good)
+    fitOwn(c, stock)
+    expect(truckValue(c)).toBe(fresh)
+    expect(shelfOf(c, 'light4x4')).toEqual([good.parts.dampers, good.parts.tires])
+    // Sold and the same model bought again: the good parts are from an earlier truck now, on and off the shelf alike.
+    sellTruck(c)
+    buyTruck(c, 'light4x4')
+    fitOwn(c, good)
+    fitOwn(c, stock)
+    fitOwn(c, good)
+    const half = Math.round((massAndCost(good).cost - cost(good.parts.dampers) - cost(good.parts.tires)) * CAREER.truckResale.new + (cost(good.parts.dampers) + cost(good.parts.tires)) * CAREER.resale)
+    expect(truckValue(c)).toBe(half)
+    // One sold off the shelf and bought new is this truck's own.
+    fitOwn(c, { ...good, parts: { ...good.parts, tires: stock.parts.tires } })
+    sellShelfPart(c, 'light4x4', good.parts.tires)
+    expect(c.moved).toEqual([good.parts.dampers])
+    expect(fitOwn(c, good)).toBeGreaterThan(0)
+    expect(truckValue(c)).toBe(Math.round((massAndCost(good).cost - cost(good.parts.dampers)) * CAREER.truckResale.new + cost(good.parts.dampers) * CAREER.resale))
+  })
+
+  it('stays with a part through another class of truck', () => {
+    const { c, stock, good } = garage('light4x4')
+    fitOwn(c, stock)
+    sellTruck(c)
+    buyTruck(c, 'heavy')
+    expect(c.moved).toBeUndefined()
+    sellTruck(c)
+    buyTruck(c, 'light4x4')
+    expect(c.moved).toEqual([good.parts.dampers, good.parts.tires])
   })
 
   it('goes in the save and the save code, an old save sells as before, and nonsense is dropped', async () => {
     const { c, stock, good } = garage('light4x4')
-    const worn = { ...good, parts: { ...good.parts, tires: stock.parts.tires } }
-    fitOwn(c, worn)
+    fitOwn(c, stock)
+    sellTruck(c)
+    buyTruck(c, 'light4x4')
+    const mixed = { ...stock, parts: { ...stock.parts, tires: good.parts.tires } }
+    fitOwn(c, mixed)
+    // The tires are on the truck, the dampers still on the shelf: both keep their mark.
+    const both = [good.parts.dampers, good.parts.tires]
     const save = { ...newSave(), career: c }
     const back = readSave(JSON.parse(JSON.stringify(save))).career!
-    expect(back.offShelf).toEqual([stock.parts.tires])
+    expect([...back.moved!].sort()).toEqual([...both].sort())
     expect(truckValue(back)).toBe(truckValue(c))
-    expect((await decodeSaveCode(await encodeSaveCode(save))).career!.offShelf).toEqual([stock.parts.tires])
+    expect([...(await decodeSaveCode(await encodeSaveCode(save))).career!.moved!].sort()).toEqual([...both].sort())
     const raw = JSON.parse(JSON.stringify(save))
-    delete raw.career.offShelf
+    delete raw.career.moved
     const old = readSave(raw).career!
-    expect(old.offShelf).toBeUndefined()
-    expect(truckValue(old)).toBe(Math.round(massAndCost(worn).cost * CAREER.truckResale.new))
-    raw.career.offShelf = [stock.parts.tires, stock.parts.tires, good.parts.tires, 'noSuchPart', 7, null]
-    expect(readSave(raw).career!.offShelf).toEqual([stock.parts.tires])
-    for (const bad of ['x', {}, 5, ['noSuchPart']]) expect(readSave({ ...raw, career: { ...raw.career, offShelf: bad } }).career!.offShelf).toBeUndefined()
+    expect(old.moved).toBeUndefined()
+    expect(truckValue(old)).toBe(Math.round(massAndCost(mixed).cost * CAREER.truckResale.new))
+    raw.career.moved = [good.parts.tires, good.parts.tires, 'heavyPly', 'noSuchPart', 7, null]
+    expect(readSave(raw).career!.moved).toEqual([good.parts.tires])
+    for (const bad of ['x', {}, 5, ['noSuchPart']]) expect(readSave({ ...raw, career: { ...raw.career, moved: bad } }).career!.moved).toBeUndefined()
     raw.career.own = null
-    expect(readSave(raw).career!.offShelf).toBeUndefined()
+    expect(readSave(raw).career!.moved).toBeUndefined()
   })
 })
 

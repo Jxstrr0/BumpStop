@@ -592,12 +592,12 @@ function readCareer(raw: unknown): CareerState {
     ...readGrudges(raw.grudges),
     ...readShelf(raw.shelf),
   }
-  // Which of the truck's parts came off the shelf (added in 1.62.6.0, with no new save format: a save without it has
-  // none). Only parts really on the truck count, once each; anything else is dropped, never failing the save.
-  if (career.own && Array.isArray(raw.offShelf)) {
-    const listed = raw.offShelf
-    const used = Object.values(career.own.parts).filter((id) => listed.includes(id))
-    if (used.length) career.offShelf = used
+  // Which parts came from an earlier truck (added in 1.62.6.0, with no new save format: a save without it has none).
+  // Only parts really on the truck or its shelf count, once each; anything else is dropped, never failing the save.
+  if (career.own && Array.isArray(raw.moved)) {
+    const listed = raw.moved
+    const moved = [...new Set([...Object.values(career.own.parts), ...(career.shelf?.[career.own.cls] ?? [])])].filter((id) => listed.includes(id))
+    if (moved.length) career.moved = moved
   }
   // The garage's truck always has a logbook (a save from before logbooks gets a fresh one).
   tidyLogs(career)

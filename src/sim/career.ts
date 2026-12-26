@@ -174,12 +174,13 @@ export interface CareerState {
    */
   shelf?: Partial<Record<ClassId, string[]>>
   /**
-   * Which parts on your truck came off the shelf rather than being bought
-   * new for it (Kelbo, 26 December 2026): they count at the shelf's own half
-   * price when the truck is sold (`truckValue`). Missing means none, as in
-   * saves from before it.
+   * Which parts, on your truck or on its class's shelf, came from an earlier
+   * truck (Kelbo, 26 December 2026): they count at the shelf's own half price
+   * when this truck is sold (`truckValue`). The truck's own parts are never
+   * here, however often they come off and go back on. Missing means none, as
+   * in saves from before it.
    */
-  offShelf?: string[]
+  moved?: string[]
 }
 
 // ── Starting ──
@@ -500,6 +501,7 @@ export function sellShelfPart(c: CareerState, cls: ClassId, id: string): number 
   if (!list || at < 0) throw new Error(`No ${id} on the shelf`)
   const back = shelfValue(cls, id)
   restock(c, cls, [], [id])
+  keepMoved(c, c.moved ?? [])
   c.money += back
   return back
 }
@@ -524,6 +526,14 @@ function restock(c: CareerState, cls: ClassId, off: readonly string[], on: reado
   else delete c.shelf
 }
 
+/** Keep the marks of parts from an earlier truck (`CareerState.moved`) for those still on the truck or its shelf; a sold part loses its mark. */
+function keepMoved(c: CareerState, ids: readonly string[]): void {
+  const own = c.own
+  const left = own ? ids.filter((id) => Object.values(own.parts).includes(id) || shelfOf(c, own.cls).includes(id)) : []
+  if (left.length) c.moved = left
+  else delete c.moved
+}
+
 /** What a class's stock truck costs you to buy (sponsors' discount off). */
 export function truckPrice(c: CareerState, cls: ClassId): number {
   return massAndCost(stockBuild(cls)).cost * (1 - discountOf(c))
@@ -532,7 +542,7 @@ export function truckPrice(c: CareerState, cls: ClassId): number {
 /**
  * What your truck sells for: most of its price while it's fresh, less for
  * each raid it has run (`CAREER.truckResale`), never under `CAREER.resale`.
- * Parts that came off the shelf count at `CAREER.resale`, what the shelf
+ * Parts from an earlier truck count at `CAREER.resale`, what the shelf
  * itself pays, so moving them to a fresh truck can't undo their wear.
  * Never more than a sponsor's discount let you pay, so buying and selling
  * can't make money.
@@ -541,9 +551,10 @@ export function truckValue(c: CareerState): number {
   if (!c.own) return 0
   const raids = ownLog(c)?.raids ?? 0
   const share = Math.max(CAREER.resale, CAREER.truckResale.new - CAREER.truckResale.perRaid * raids)
+  const { cls, parts } = c.own
   const { cost } = massAndCost(c.own)
-  const used = (c.offShelf ?? []).reduce((s, id) => s + (findPart(id)?.cost[c.own!.cls] ?? 0), 0)
-  return Math.round((cost - used) * Math.min(share, 1 - discountOf(c)) + used * CAREER.resale)
+  const moved = Object.values(parts).filter((id) => c.moved?.includes(id)).reduce((s, id) => s + (findPart(id)?.cost[cls] ?? 0), 0)
+  return Math.round((cost - moved) * Math.min(share, 1 - discountOf(c)) + moved * CAREER.resale)
 }
 
 export function buyTruck(c: CareerState, cls: ClassId): void {
@@ -552,8 +563,11 @@ export function buyTruck(c: CareerState, cls: ClassId): void {
   const price = truckPrice(c, cls)
   if (c.money < price) throw new Error('Not enough money for the truck')
   c.money -= price
-  c.own = stockBuild(cls)
-  delete c.offShelf
+  const own = stockBuild(cls)
+  c.own = own
+  // Everything waiting on the shelf is from an earlier truck. A part this truck also came with isn't marked: the shelf
+  // holds one of each, so the two become one as soon as parts are fitted, and the truck's own is the one that's kept.
+  keepMoved(c, shelfOf(c, cls).filter((id) => !Object.values(own.parts).includes(id)))
   logBought(c)
 }
 
@@ -563,7 +577,7 @@ export function sellTruck(c: CareerState): void {
   c.money += truckValue(c)
   logSold(c)
   c.own = null
-  delete c.offShelf
+  keepMoved(c, [])
 }
 
 /**
@@ -596,14 +610,10 @@ export function fitOwn(c: CareerState, b: TruckBuild, o: { sell?: boolean } = {}
   }
   if (cost > 0 && cost > c.money) throw new Error('Not enough money for those parts')
   c.money -= cost
-  // A part stays marked while it's on the truck; one going on now is marked if it comes off the shelf.
-  const own = c.own
-  const used = SLOTS.filter((slot) => (b.parts[slot] === own.parts[slot] ? c.offShelf : shelf)?.includes(b.parts[slot])).map((slot) => b.parts[slot])
-  if (used.length) c.offShelf = used
-  else delete c.offShelf
   logParts(c, c.own, b)
   restock(c, b.cls, o.sell ? [] : off, SLOTS.map((slot) => b.parts[slot]))
   c.own = tidyBuild(b)
+  keepMoved(c, c.moved ?? [])
   return cost
 }
 
