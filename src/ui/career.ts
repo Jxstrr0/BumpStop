@@ -799,7 +799,8 @@ export function careerPanel(store: BuildStore, saves?: CareerSaves, showTerm: (i
         b.addEventListener('click', () => {
           fitOwn(career, cheap, { sell: true })
           save()
-          store.setBench(store.bench(), career.own!)
+          // With a privateer's truck on the bench, theirs stays there.
+          if (store.bench()?.kind === 'own') store.setBench(store.bench(), career.own!)
           render()
         })
         wrap.append(b)
