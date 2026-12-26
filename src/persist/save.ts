@@ -128,6 +128,8 @@ function isObj(v: unknown): v is Record<string, unknown> {
   return typeof v === 'object' && v !== null && !Array.isArray(v)
 }
 
+const isNum = (v: unknown): v is number => typeof v === 'number' && Number.isFinite(v)
+
 function finite(v: unknown, what: string): number {
   if (typeof v !== 'number' || !Number.isFinite(v)) fail(`${what} is not a number`)
   return v
@@ -371,8 +373,6 @@ function readTeams(raw: unknown, year: number): TeamGarage {
   return fresh
 }
 
-const NEWS_KINDS: readonly NewsItem['kind'][] = ['result', 'winner', 'copied', 'newParts', 'sponsor', 'broke', 'longOne', 'skipped', 'event', 'series', 'grudge']
-
 const GRUDGE_WHYS = ['bump', 'tookWin', 'beat', 'settled']
 
 /** A grudge news line that names a real driver and says why. */
@@ -380,6 +380,49 @@ function grudgeNewsOk(n: Record<string, unknown>): boolean {
   const level = (x: unknown) => typeof x === 'number' && Number.isInteger(x) && x >= 0 && x <= 3
   return typeof n.who === 'string' && typeof n.driver === 'string' && n.driver.startsWith('driverName.')
     && GRUDGE_WHYS.includes(n.why as string) && level(n.from) && level(n.to)
+}
+
+/**
+ * One line of news, or null if it isn't one the career screen can put into
+ * words: every raid, class, team and event it names has to be in the game.
+ * A slot that has left the game (light bar, spot lamps and spares, 1.42) is
+ * taken off a "copied" line, and the line goes when none are left. A line
+ * that got past this used to stop the game starting.
+ */
+function readNewsLine(n: unknown): NewsItem | null {
+  if (!isObj(n) || !isNum(n.year)) return null
+  const cls = CLASS_IDS.includes(n.cls as ClassId)
+  const raid = typeof n.raid === 'string' && Object.hasOwn(RAIDS, n.raid)
+  const contest = CONTEST_IDS.includes(n.contest as ContestId)
+  const placed = (n.pos === null || isNum(n.pos)) && isNum(n.of) && isNum(n.money) && isNum(n.rep)
+  const line = n as unknown as NewsItem
+  switch (n.kind) {
+    case 'result':
+      return raid && cls && placed ? line : null
+    case 'winner':
+      return raid && cls && typeof n.who === 'string' ? line : null
+    case 'copied': {
+      const slots = Array.isArray(n.slots) ? SLOTS.filter((s) => (n.slots as unknown[]).includes(s)) : []
+      return TEAM_IDS.includes(n.team as never) && cls && typeof n.from === 'string' && slots.length ? { ...line, slots } as NewsItem : null
+    }
+    case 'newParts':
+      return Array.isArray(n.parts) && n.parts.every((p) => typeof p === 'string') ? line : null
+    case 'sponsor':
+      return isNum(n.sponsor) ? line : null
+    case 'broke':
+    case 'longOne':
+      return line
+    case 'skipped':
+      return raid ? line : null
+    case 'event':
+      return contest && cls && placed && isNum(n.round) ? line : null
+    case 'series':
+      return contest && cls && typeof n.who === 'string' && isNum(n.points) ? line : null
+    case 'grudge':
+      return grudgeNewsOk(n) ? line : null
+    default:
+      return null
+  }
 }
 
 /**
@@ -525,9 +568,7 @@ function readCareer(raw: unknown): CareerState {
   // News is only for reading: anything that doesn't look like news is dropped rather than failing the save.
   // The game keeps the newest `CAREER.logLength` lines (newest first), so no more are read.
   const news = Array.isArray(raw.news)
-    ? raw.news.slice(0, CAREER.logLength).filter((n): n is NewsItem => isObj(n) && NEWS_KINDS.includes(n.kind as NewsItem['kind'])
-      && (n.kind !== 'event' && n.kind !== 'series' || (CONTEST_IDS.includes(n.contest as ContestId) && CLASS_IDS.includes(n.cls as ClassId)))
-      && (n.kind !== 'grudge' || grudgeNewsOk(n)))
+    ? raw.news.slice(0, CAREER.logLength).map(readNewsLine).filter((n): n is NewsItem => n !== null)
     : []
   const career: CareerState = {
     seed: finite(raw.seed, 'career seed') >>> 0,
