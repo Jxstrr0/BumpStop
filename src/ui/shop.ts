@@ -67,7 +67,7 @@ import { el, num, reveal } from './dom'
 import { FEEL, FIRST_RUN } from '../data/feel'
 import type { BreakEvent } from '../sim/wear'
 import { breakMoment, lastedMoment } from './breakFeel'
-import { SHOP_EVENT, type ShopEvent } from './events'
+import { REPORT_EVENT, SHOP_EVENT, type ShopEvent } from './events'
 import { jumpTo, type Jump } from './fixes'
 import { readFullPage, writeFullPage } from './fullPage'
 import { distanceText, ghostRace, raceText, type GhostPick } from './ghostRace'
@@ -429,6 +429,15 @@ export function shopPanel(store: BuildStore, saves?: ShopSaves, coach?: Coach): 
     // Scroll on the next frame: leaving full page lets go of the held page (tabs.ts watches for the change),
     // and until then the page can't scroll, so the report stayed 1,300 px down (playtest of 1 Dec 2026, finding 43).
     requestAnimationFrame(() => report?.scrollIntoView({ behavior: reducedMotion() ? 'auto' : 'smooth', block: 'start' }))
+  }
+
+  // The guide's "Show me" points at the report, so the replay over it steps aside.
+  if (!coach) {
+    document.addEventListener(REPORT_EVENT, () => {
+      if (!ended) return
+      endHold()
+      openReport()
+    })
   }
 
   // --- The bar that brings the player back after a fix jump ---

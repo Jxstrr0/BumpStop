@@ -28,7 +28,7 @@ import { partIn } from '../sim/build'
 import { isFirstRaid, nextEvent, offers, type CareerState, type Settlement } from '../sim/career'
 import { el, reveal } from './dom'
 import { jumpTo } from './fixes'
-import { SHOP_EVENT, type ShopEvent } from './events'
+import { REPORT_EVENT, SHOP_EVENT, type ShopEvent } from './events'
 
 /** How far the player got with the guide, for one career. */
 export interface GuideProgress {
@@ -276,7 +276,9 @@ export function firstJobGuide(showTerm: (id: GlossaryId) => void): Guide {
         flash(document.querySelector('#shop .start-btn'))
         break
       case 'fix':
-        flash(document.querySelector('#shop .report-holder .fix-btn') ?? document.querySelector('#shop .start-btn'))
+        document.dispatchEvent(new Event(REPORT_EVENT))
+        // Next frame, as the report opens: a held full page has to be let go before the page can scroll.
+        requestAnimationFrame(() => flash(document.querySelector('#shop .report-holder .fix-btn') ?? document.querySelector('#shop .start-btn')))
         break
       case 'hand':
         flash(document.querySelector('#career .raid-card .start-btn'))

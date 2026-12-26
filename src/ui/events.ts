@@ -8,6 +8,8 @@
  * - `RAID_EVENT`: a raid started or ended (`raid.ts`). The One-day events
  *   panel folds away while a raid is under way. `raidUnderWay()` answers for
  *   a panel drawn after the raid panel said so.
+ * - `REPORT_EVENT`: open the shop's report if a full-page replay is over it
+ *   (the first-job guide's "Show me"). The shop listens.
  */
 import type { ClassId } from '../data/classes'
 import type { ShopRigId } from '../data/rigs'
@@ -15,6 +17,7 @@ import type { ShopRigId } from '../data/rigs'
 export const SHOP_EVENT = 'bumpstop:shop'
 export const DEV_EVENT = 'bumpstop:dev'
 export const RAID_EVENT = 'bumpstop:raid'
+export const REPORT_EVENT = 'bumpstop:report'
 
 let raidOn = false
 
