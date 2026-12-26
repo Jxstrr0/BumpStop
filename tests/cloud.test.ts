@@ -1,8 +1,8 @@
 // Cloud backup (src/persist/cloud.ts): the copy holds all three slots, each
 // read back through decodeSaveCode; the cloud code stays on this phone.
-import { describe, expect, it } from 'vitest'
+import { describe, expect, it, vi } from 'vitest'
 import { encodeSaveCode } from '../src/persist/code'
-import { cleanCloudCode, fingerprint, newCloudCode, readCloudState, showCloudCode } from '../src/persist/cloud'
+import { cleanCloudCode, Cloud, CloudHeld, fingerprint, newCloudCode, readCloudState, showCloudCode } from '../src/persist/cloud'
 import { joinGarages, readGarages } from '../src/persist/cloudCopy'
 import { newSave } from '../src/persist/save'
 
@@ -51,5 +51,34 @@ describe('the cloud code', () => {
   it('a fingerprint spots a change', () => {
     expect(fingerprint('a')).not.toBe(fingerprint('b'))
     expect(fingerprint('a')).toMatch(/^[0-9a-f]{32}$/)
+  })
+})
+
+describe('a slot this phone can’t read', () => {
+  it('holds the copy back and says so, then sends again once it reads', async () => {
+    const sent = vi.fn(async () => new Response('{}', { status: 200 }))
+    vi.stubGlobal('fetch', sent)
+    let damaged = true
+    const cloud = new Cloud({
+      url: 'http://localhost/v1/bumpstop/',
+      key: 'bumpstop.cloud',
+      backup: async () => {
+        if (damaged) throw new CloudHeld()
+        return joinGarages([later(), null, null])
+      },
+    })
+    let told = 0
+    cloud.onChange = () => told++
+    cloud.state.on = true
+    cloud.now()
+    await vi.waitFor(() => expect(cloud.error).toBe('held'))
+    expect(sent).not.toHaveBeenCalled()
+    expect(told).toBeGreaterThan(0)
+    expect(cloud.info()).toContain('can\'t be read')
+    damaged = false
+    cloud.now()
+    await vi.waitFor(() => expect(sent).toHaveBeenCalledTimes(1))
+    await vi.waitFor(() => expect(cloud.error).toBe(''))
+    vi.unstubAllGlobals()
   })
 })

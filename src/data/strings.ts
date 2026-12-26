@@ -1310,6 +1310,8 @@ const STRINGS = {
   'cloud.info.offWithCode': 'Off. Your cloud code below still holds the last copy that went up.',
   'cloud.info.offline': 'Offline. It backs up once you\'re connected again.',
   'cloud.info.big': 'These garages are too big for cloud backup. Use a backup file instead.',
+  'cloud.info.held': 'One of your slots can\'t be read on this phone, so nothing is being sent and the cloud keeps its last copy. Restore from cloud, below, brings that back. Deleting the slot starts the backup again without it.',
+  'cloud.info.heldNoCopy': 'One of your slots can\'t be read on this phone, so nothing is being sent. Delete that slot to back up the others.',
   'cloud.info.failed': 'The last copy didn\'t go through. It tries again by itself.',
   'cloud.info.keep': 'Keep your cloud code somewhere safe, like a note or a screenshot. It\'s the only way to bring your garages back on a new phone.',
   'cloud.info.soon': 'It starts with your next save.',

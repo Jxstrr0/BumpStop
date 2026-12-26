@@ -23,7 +23,7 @@ import {
 } from '../persist/safety'
 import { hasProgress, worthBackingUp } from '../persist/save'
 import { clearSlotPhotos } from '../persist/album'
-import { deleteSlot, slotSummary, writeSlot, type SlotNo, type SlotView } from '../persist/slots'
+import { deleteSlot, setActiveSlot, slotSummary, writeSlot, type SlotNo, type SlotView } from '../persist/slots'
 import { showCloudCode, type Cloud } from '../persist/cloud'
 import { readGarages } from '../persist/cloudCopy'
 import type { BuildStore } from './buildStore'
@@ -266,6 +266,9 @@ function cloudBlock(garage: Garage, cloud: Cloud): HTMLElement {
         note.textContent = t('saves.cloudLoadFailed')
         return
       }
+      // The open slot has nothing in it, but another came back: open that one, so the career is on the start screen.
+      const back = saves.findIndex((s) => s)
+      if (back >= 0 && !saves[garage.slot - 1] && !hasProgress(garage.current())) setActiveSlot((back + 1) as SlotNo)
       cloud.adopt(input.value, found.savedAt, found.backup)
       location.reload()
     })()

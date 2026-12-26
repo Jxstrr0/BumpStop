@@ -36,7 +36,7 @@ export interface CloudOptions {
   url: string;
   /** this phone's storage key for the cloud settings */
   key: string;
-  /** the game's backup copy as it stands, or null when there is nothing worth keeping */
+  /** the game's backup copy as it stands, or null when there is nothing worth keeping (throws CloudHeld when it mustn't go) */
   backup: () => Promise<string | null>;
   /** true while the game is mid-moment (a fight, a run) and a send should wait */
   busy?: () => boolean;
@@ -45,6 +45,9 @@ export interface CloudOptions {
   /** quiet time before a copy goes up, ms */
   wait?: number;
 }
+
+/** Thrown by `backup` when part of the game can't be read here: sending would swap the cloud's good copy for a hole. */
+export class CloudHeld extends Error {}
 
 export type CloudFind = { ok: true; backup: string; savedAt: number } | { ok: false; reason: string };
 
@@ -119,7 +122,7 @@ export class Cloud {
   private sending = false;
   private dirty = false;
   private force = false;
-  /** '', 'offline', 'failed' or 'big' */
+  /** '', 'offline', 'failed', 'big' or 'held' */
   error = '';
   /** An open screen that shows the cloud's state sets this to redraw itself. */
   onChange: (() => void) | null = null;
@@ -220,7 +223,14 @@ export class Cloud {
     let code: string | null;
     try {
       code = await this.o.backup();
-    } catch {
+    } catch (err) {
+      if (err instanceof CloudHeld) {
+        this.dirty = false;
+        this.force = false;
+        this.error = 'held';
+        this.tell();
+        return;
+      }
       code = null;
     }
     if (!code) {
@@ -230,6 +240,10 @@ export class Cloud {
     const fp = fingerprint(code);
     if (fp === c.fp && !this.force) {
       this.dirty = false;
+      if (this.error === 'held') {
+        this.error = '';
+        this.tell();
+      }
       return;
     }
     if (leaving && code.length > KEEPALIVE_MAX) return; // too big to go as the page closes: it goes next time
@@ -318,6 +332,7 @@ export class Cloud {
     if (!c.on) return c.code ? t('cloud.info.offWithCode') : t('cloud.info.off');
     if (this.error === 'offline') return t('cloud.info.offline');
     if (this.error === 'big') return t('cloud.info.big');
+    if (this.error === 'held') return t(c.last ? 'cloud.info.held' : 'cloud.info.heldNoCopy');
     if (this.error) return t('cloud.info.failed');
     return c.code ? t('cloud.info.keep') : t('cloud.info.soon');
   }

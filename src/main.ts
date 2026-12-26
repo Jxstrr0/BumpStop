@@ -34,7 +34,7 @@ import { startOffline } from './pwa/register'
 import { raidPanel } from './ui/raid'
 import { backupReminder, savesPanel } from './ui/saves'
 import { saveBar } from './ui/saveBar'
-import { Cloud } from './persist/cloud'
+import { Cloud, CloudHeld } from './persist/cloud'
 import { joinGarages } from './persist/cloudCopy'
 import { hasProgress } from './persist/save'
 import { firstRunDue, openFirstRun } from './ui/firstRun'
@@ -153,7 +153,8 @@ function gameScreen(app: HTMLElement, garage: Garage): void {
  * Cloud backup (persist/cloud.ts): off until the player switches it on. One
  * copy holds all three slots (persist/cloudCopy.ts): the open garage as it
  * stands, the other slots as saved. It goes up a while after a save, and only
- * when something changed. Its switch and cloud code are this phone's own key,
+ * when something changed, and never while a slot can't be read here, because
+ * it would go up as empty over the cloud's good copy. Its switch and cloud code are this phone's own key,
  * `bumpstop.cloud`, never in a save or a code.
  */
 function garageCloud(garage: Garage): Cloud {
@@ -162,7 +163,8 @@ function garageCloud(garage: Garage): Cloud {
     key: 'bumpstop.cloud',
     async backup() {
       const views = await listSlots()
-      const saves = views.map((v) => (v.slot === garage.slot ? garage.current() : v.damaged ? null : v.save))
+      if (views.some((v) => v.damaged)) throw new CloudHeld()
+      const saves = views.map((v) => (v.slot === garage.slot ? garage.current() : v.save))
       return saves.some((s) => s && hasProgress(s)) ? joinGarages(saves.map((s) => (s && hasProgress(s) ? s : null))) : null
     },
   })
