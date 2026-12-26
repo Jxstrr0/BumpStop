@@ -81,7 +81,7 @@ import type { BuildStore } from './buildStore'
 import { BAND_WORD, bandOf, lineChart, type Band, type LineChart } from './charts'
 import { raidNeedsCard } from './raidNeeds'
 import { breakMoment } from './breakFeel'
-import { el, num, showTabFor } from './dom'
+import { el, holdTaps, num, showTabFor } from './dom'
 import { setRaidUnderWay } from './events'
 import { jumpTo, stopFix } from './fixes'
 import { debriefBlock } from './debrief'
@@ -558,6 +558,7 @@ export function raidPanel(store: BuildStore, saves?: RaidSaves, career?: RaidCar
       }
       armed = true
       b.textContent = t('raidUi.retireSure')
+      holdTaps(b)
       disarm = window.setTimeout(() => {
         armed = false
         b.textContent = t('raidUi.retire')
@@ -1167,8 +1168,9 @@ export function raidPanel(store: BuildStore, saves?: RaidSaves, career?: RaidCar
       showCard()
     }
 
-    /** Bring the card up. Full page, it takes the gauges' room. */
+    /** Bring the card up. Full page, it takes the gauges' room, right under the thumb that tapped Skip. */
     function showCard(): void {
+      holdTaps(card)
       stage.classList.add('at-checkpoint')
       card.scrollIntoView({ behavior: reducedMotion() ? 'auto' : 'smooth', block: 'nearest' })
     }

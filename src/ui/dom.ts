@@ -1,4 +1,6 @@
 // Adapted from Mainline src/ui/dom.ts (25 November 2026)
+import { FEEL } from '../data/feel'
+
 /** Make an element with a class and optional text. */
 export function el<K extends keyof HTMLElementTagNameMap>(tag: K, cls = '', text = ''): HTMLElementTagNameMap[K] {
   const node = document.createElement(tag)
@@ -104,6 +106,22 @@ export function countTo(node: HTMLElement, from: number, to: number, format: (n:
   }
   node.textContent = format(from)
   requestAnimationFrame(step)
+}
+
+/**
+ * Take no taps on a node (or anything in it) for a moment. For a card that
+ * has just come up where the thumb already is, or a button that now says
+ * "Tap again": the second half of a double tap isn't an answer.
+ */
+export function holdTaps(node: EventTarget): void {
+  const until = performance.now() + FEEL.strayTapMs
+  const stop = (e: Event): void => {
+    if (performance.now() < until) {
+      e.preventDefault()
+      e.stopImmediatePropagation()
+    } else node.removeEventListener('click', stop, true)
+  }
+  node.addEventListener('click', stop, true)
 }
 
 /** A button with its words and what a tap does. */

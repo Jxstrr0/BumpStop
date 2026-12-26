@@ -51,7 +51,7 @@ import { setAlbumHook } from './album'
 import { hallBlock, type HallBlock } from './hall'
 import type { GlossaryId } from '../data/glossary'
 import type { BuildStore } from './buildStore'
-import { countTo, el, num, reveal } from './dom'
+import { countTo, el, holdTaps, num, reveal } from './dom'
 import { debriefBlock } from './debrief'
 import { DEV_EVENT } from './events'
 import type { EventCareer } from './contest'
@@ -216,6 +216,7 @@ function sureButton(text: string, sure: string, run: () => void, cls = 'btn smal
     }
     armed = true
     b.textContent = sure
+    holdTaps(b)
     timer = window.setTimeout(() => {
       armed = false
       b.textContent = text

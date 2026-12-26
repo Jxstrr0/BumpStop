@@ -27,7 +27,7 @@ import { deleteSlot, setActiveSlot, slotSummary, writeSlot, type SlotNo, type Sl
 import { showCloudCode, type Cloud } from '../persist/cloud'
 import { readGarages } from '../persist/cloudCopy'
 import type { BuildStore } from './buildStore'
-import { el, reveal } from './dom'
+import { el, holdTaps, reveal } from './dom'
 import type { Garage, SaveStatus } from './garage'
 
 const className = (cls: ClassId) => t(CLASSES.find((c) => c.id === cls)!.name)
@@ -53,6 +53,7 @@ function twoTap(text: string, sure: string, action: () => void, cls = 'btn small
     }
     armed = true
     b.textContent = sure
+    holdTaps(b)
     disarm = window.setTimeout(() => {
       armed = false
       b.textContent = text
