@@ -173,6 +173,13 @@ export interface CareerState {
    * saves from before it (an empty shelf).
    */
   shelf?: Partial<Record<ClassId, string[]>>
+  /**
+   * Which parts on your truck came off the shelf rather than being bought
+   * new for it (Kelbo, 26 December 2026): they count at the shelf's own half
+   * price when the truck is sold (`truckValue`). Missing means none, as in
+   * saves from before it.
+   */
+  offShelf?: string[]
 }
 
 // ── Starting ──
@@ -525,6 +532,8 @@ export function truckPrice(c: CareerState, cls: ClassId): number {
 /**
  * What your truck sells for: most of its price while it's fresh, less for
  * each raid it has run (`CAREER.truckResale`), never under `CAREER.resale`.
+ * Parts that came off the shelf count at `CAREER.resale`, what the shelf
+ * itself pays, so moving them to a fresh truck can't undo their wear.
  * Never more than a sponsor's discount let you pay, so buying and selling
  * can't make money.
  */
@@ -532,7 +541,9 @@ export function truckValue(c: CareerState): number {
   if (!c.own) return 0
   const raids = ownLog(c)?.raids ?? 0
   const share = Math.max(CAREER.resale, CAREER.truckResale.new - CAREER.truckResale.perRaid * raids)
-  return Math.round(massAndCost(c.own).cost * Math.min(share, 1 - discountOf(c)))
+  const { cost } = massAndCost(c.own)
+  const used = (c.offShelf ?? []).reduce((s, id) => s + (findPart(id)?.cost[c.own!.cls] ?? 0), 0)
+  return Math.round((cost - used) * Math.min(share, 1 - discountOf(c)) + used * CAREER.resale)
 }
 
 export function buyTruck(c: CareerState, cls: ClassId): void {
@@ -542,6 +553,7 @@ export function buyTruck(c: CareerState, cls: ClassId): void {
   if (c.money < price) throw new Error('Not enough money for the truck')
   c.money -= price
   c.own = stockBuild(cls)
+  delete c.offShelf
   logBought(c)
 }
 
@@ -551,6 +563,7 @@ export function sellTruck(c: CareerState): void {
   c.money += truckValue(c)
   logSold(c)
   c.own = null
+  delete c.offShelf
 }
 
 /**
@@ -583,6 +596,11 @@ export function fitOwn(c: CareerState, b: TruckBuild, o: { sell?: boolean } = {}
   }
   if (cost > 0 && cost > c.money) throw new Error('Not enough money for those parts')
   c.money -= cost
+  // A part stays marked while it's on the truck; one going on now is marked if it comes off the shelf.
+  const own = c.own
+  const used = SLOTS.filter((slot) => (b.parts[slot] === own.parts[slot] ? c.offShelf : shelf)?.includes(b.parts[slot])).map((slot) => b.parts[slot])
+  if (used.length) c.offShelf = used
+  else delete c.offShelf
   logParts(c, c.own, b)
   restock(c, b.cls, o.sell ? [] : off, SLOTS.map((slot) => b.parts[slot]))
   c.own = tidyBuild(b)

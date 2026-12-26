@@ -5,12 +5,15 @@
 import { describe, expect, it } from 'vitest'
 import { CAREER, TIERS, UPGRADES } from '../src/data/career'
 import { RAIDS } from '../src/data/raids'
+import type { ClassId } from '../src/data/classes'
+import { decodeSaveCode, encodeSaveCode } from '../src/persist/code'
 import { newSave, readSave } from '../src/persist/save'
-import { findPart, partIn, stockBuild } from '../src/sim/build'
+import { findPart, massAndCost, partIn, partsFor, stockBuild } from '../src/sim/build'
 import {
-  buyTruck, cheapestBuild, fitCost, fitOwn, newCareer, ownRules, sellShelf, sellShelfPart, sellTruck, shelfOf, truckPrice,
+  buyTruck, cheapestBuild, fitCost, fitOwn, newCareer, ownRules, sellShelf, sellShelfPart, sellTruck, shelfOf, truckPrice, truckValue,
 } from '../src/sim/career'
 import { checkBuild } from '../src/sim/build'
+import { ownLog } from '../src/sim/logbook'
 import { raidNeeds } from '../src/sim/raidNeeds'
 
 describe('the parts shelf', () => {
@@ -95,6 +98,80 @@ describe('the parts shelf', () => {
     // Nonsense on the shelf is dropped, never failing the save.
     old.career.shelf = { light4x4: ['rallyTires', 'rallyTires', 'noSuchPart', 'twin', 7], heavy: 'x', sxs: ['wishbone'] }
     expect(readSave(old).career!.shelf).toEqual({ light4x4: ['rallyTires'] })
+  })
+})
+
+describe('parts off the shelf when the truck is sold', () => {
+  /** A garage in 2010 with a truck of this class on dearer dampers and tires, both bought new. */
+  function garage(cls: ClassId) {
+    const c = newCareer(8)
+    c.money = 1_000_000
+    c.year = 2010
+    buyTruck(c, cls)
+    const stock = c.own!
+    const pick = (slot: 'dampers' | 'tires') => partsFor(cls, slot).filter((p) => p.year <= c.year).sort((a, z) => z.cost[cls]! - a.cost[cls]!)[0]!
+    const good = { ...stock, parts: { ...stock.parts, dampers: pick('dampers').id, tires: pick('tires').id } }
+    fitOwn(c, good)
+    return { c, stock, good, used: pick('dampers').cost[cls]! + pick('tires').cost[cls]! }
+  }
+
+  it.each(['light4x4', 'heavy', 'sxs'] as const)('%s: a worn truck brings no more by moving its parts to a new one first', (cls) => {
+    const { c, stock, good, used } = garage(cls)
+    ownLog(c)!.raids = 8
+    const straight = structuredClone(c)
+    sellTruck(straight)
+    sellShelf(straight, cls)
+    // Round by a new stock truck: the good parts wait on the shelf in between.
+    fitOwn(c, stock)
+    sellTruck(c)
+    buyTruck(c, cls)
+    expect(c.offShelf).toBeUndefined()
+    expect(fitOwn(c, good)).toBe(0)
+    const { cost } = massAndCost(c.own!)
+    const value = truckValue(c)
+    expect(value).toBe(Math.round((cost - used) * CAREER.truckResale.new + used * CAREER.resale))
+    const bank = c.money
+    sellTruck(c)
+    expect(c.money).toBe(bank + value)
+    sellShelf(c, cls)
+    expect(c.money).toBeLessThanOrEqual(straight.money)
+  })
+
+  it('leaves parts bought new for the truck on its own share, and forgets a part that comes off', () => {
+    const { c, stock, good } = garage('light4x4')
+    const fresh = Math.round(massAndCost(good).cost * CAREER.truckResale.new)
+    expect(c.offShelf).toBeUndefined()
+    expect(truckValue(c)).toBe(fresh)
+    // The stock tires go back on from the shelf: only they count at half.
+    fitOwn(c, { ...good, parts: { ...good.parts, tires: stock.parts.tires } })
+    expect(c.offShelf).toEqual([stock.parts.tires])
+    // A change elsewhere keeps the mark; the slot's new part, bought again after the shelf is sold, has none.
+    fitOwn(c, { ...c.own!, parts: { ...c.own!.parts, bumpStops: 'urethane' } })
+    expect(c.offShelf).toEqual([stock.parts.tires])
+    sellShelf(c, 'light4x4')
+    fitOwn(c, { ...c.own!, parts: { ...c.own!.parts, tires: good.parts.tires } })
+    expect(c.offShelf).toBeUndefined()
+  })
+
+  it('goes in the save and the save code, an old save sells as before, and nonsense is dropped', async () => {
+    const { c, stock, good } = garage('light4x4')
+    const worn = { ...good, parts: { ...good.parts, tires: stock.parts.tires } }
+    fitOwn(c, worn)
+    const save = { ...newSave(), career: c }
+    const back = readSave(JSON.parse(JSON.stringify(save))).career!
+    expect(back.offShelf).toEqual([stock.parts.tires])
+    expect(truckValue(back)).toBe(truckValue(c))
+    expect((await decodeSaveCode(await encodeSaveCode(save))).career!.offShelf).toEqual([stock.parts.tires])
+    const raw = JSON.parse(JSON.stringify(save))
+    delete raw.career.offShelf
+    const old = readSave(raw).career!
+    expect(old.offShelf).toBeUndefined()
+    expect(truckValue(old)).toBe(Math.round(massAndCost(worn).cost * CAREER.truckResale.new))
+    raw.career.offShelf = [stock.parts.tires, stock.parts.tires, good.parts.tires, 'noSuchPart', 7, null]
+    expect(readSave(raw).career!.offShelf).toEqual([stock.parts.tires])
+    for (const bad of ['x', {}, 5, ['noSuchPart']]) expect(readSave({ ...raw, career: { ...raw.career, offShelf: bad } }).career!.offShelf).toBeUndefined()
+    raw.career.own = null
+    expect(readSave(raw).career!.offShelf).toBeUndefined()
   })
 })
 
