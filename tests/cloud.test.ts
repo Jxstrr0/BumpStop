@@ -6,6 +6,7 @@ import { cleanCloudCode, Cloud, CloudHeld, fingerprint, newCloudCode, readCloudS
 import { contractRaid, driveAuto, newCareer, offers, settle, takeContract } from '../src/sim/career'
 import { joinGarages, readGarages } from '../src/persist/cloudCopy'
 import { newSave, readSave, type GarageSave } from '../src/persist/save'
+import { savesService } from './helpers/savesService'
 
 const later = () => ({ ...newSave(), year: newSave().year + 3 })
 
@@ -126,11 +127,13 @@ function phone(key: string, stored: object = { code: CODE, on: true }) {
       await cloud.send(false)
     },
     away() {
+      vi.stubGlobal('document', document) // this phone's, when there are two
       document.hidden = true
       document.dispatchEvent(new Event('visibilitychange'))
       window.dispatchEvent(new Event('pagehide'))
     },
     back() {
+      vi.stubGlobal('document', document) // this phone's, when there are two
       document.hidden = false
       document.dispatchEvent(new Event('visibilitychange'))
     },
@@ -310,5 +313,194 @@ describe('two phones on one cloud code', () => {
     await vi.waitFor(() => expect(cloud.error).toBe('unread'))
     expect(cloud.info()).toContain('Reload')
     expect(cloud.info()).not.toContain('Delet')
+  })
+})
+
+// Two phones sending in the same moment (Kelbo, 26 December 2026): a send
+// names the copy it means to replace, and the service refuses any other.
+
+/** The service as it is now behind fetch, with a moment to do something else just before a PUT arrives. */
+function service() {
+  const w = world()
+  const saves = savesService()
+  const s = {
+    asked: w.asked,
+    /** `over` in each PUT */
+    overs: [] as unknown[],
+    /** runs once, as the next PUT is on its way */
+    meanwhile: null as (() => Promise<unknown>) | null,
+    /** what becomes of a PUT's answer */
+    answer: 'comes' as 'comes' | 'lost' | 'never',
+    year: async () => upThere(await (await saves.ask('GET')).text()),
+    saves,
+  }
+  vi.stubGlobal('fetch', async (_url: string, o: RequestInit = {}) => {
+    const method = o.method ?? 'GET'
+    s.asked.push(method)
+    if (method !== 'PUT') return saves.ask('GET')
+    s.overs.push((JSON.parse(String(o.body)) as { over?: number }).over)
+    const first = s.meanwhile
+    const answer = s.answer
+    s.meanwhile = null
+    await first?.()
+    const r = await saves.ask('PUT', String(o.body))
+    if (answer === 'lost') throw new Error('the answer got lost')
+    return answer === 'never' ? new Promise<Response>(() => {}) : r
+  })
+  return s
+}
+
+/** Two phones with the same game, both backed up. */
+async function pair() {
+  const s = service()
+  const one = phone('one')
+  await one.play(1)
+  const two = phone('two')
+  await two.play(1)
+  s.asked.length = 0
+  s.overs.length = 0
+  return { s, one, two }
+}
+
+const receivedAt = async (s: ReturnType<typeof service>) => ((await (await s.saves.ask('GET')).json()) as { receivedAt: number }).receivedAt
+
+describe('two phones in the same moment', () => {
+  afterEach(() => vi.unstubAllGlobals())
+
+  it('the second is turned away, looks again and asks', async () => {
+    const { s, one, two } = await pair()
+    s.meanwhile = () => two.play(5)
+    await one.play(2)
+    expect(s.asked).toEqual(['GET', 'PUT', 'GET', 'PUT', 'GET'])
+    expect(await s.year()).toBe(5)
+    expect(two.cloud.error).toBe('')
+    expect(one.cloud.error).toBe('newer')
+    expect(one.cloud.there?.saves?.[0]?.year).toBe(newSave().year + 5)
+    // "Keep this one" goes over that copy, and only that one: a third arrives first.
+    s.meanwhile = () => two.play(6)
+    one.cloud.keep()
+    await vi.waitFor(() => expect(one.cloud.there?.saves?.[0]?.year).toBe(newSave().year + 6))
+    expect(one.cloud.error).toBe('newer')
+    expect(await s.year()).toBe(6)
+    // Nothing new since it was shown: it goes.
+    one.cloud.keep()
+    await vi.waitFor(async () => expect(await s.year()).toBe(2))
+    await vi.waitFor(() => expect(one.cloud.error).toBe(''))
+  })
+
+  it('names the copy from its own look, or 0 for none, and asks nothing extra', async () => {
+    const s = service()
+    const p = phone('one')
+    await p.play(1)
+    const first = await receivedAt(s)
+    await p.play(2)
+    const second = await receivedAt(s)
+    p.slot.save = later()
+    p.cloud.soon()
+    p.away()
+    await vi.waitFor(async () => expect(await s.year()).toBe(3))
+    expect(s.overs).toEqual([0, first, second])
+    expect(s.asked).toEqual(['GET', 'PUT', 'GET', 'PUT', 'PUT'])
+  })
+
+  it('leaves `over` out when the answer had no time on it', async () => {
+    const w = world()
+    const p = phone('one')
+    await p.play(1)
+    expect(JSON.parse(w.copy!)).toHaveProperty('over', 0)
+    await p.play(2)
+    expect(JSON.parse(w.copy!)).not.toHaveProperty('over')
+    expect(p.cloud.error).toBe('')
+    expect(await upThere(w.copy)).toBe(2)
+  })
+
+  it('a second tab sending in that moment is not another phone', async () => {
+    const { s, one } = await pair()
+    const tab = phone('one')
+    s.meanwhile = () => tab.play(3)
+    await one.play(4)
+    expect([one.cloud.error, tab.cloud.error]).toEqual(['', ''])
+    expect(await s.year()).toBe(4)
+  })
+
+  it('a send that lands late, after its answer was given up on, is not another phone', async () => {
+    const { s, one } = await pair()
+    const real = s.saves.ask
+    let held: string | undefined
+    s.saves.ask = async (method, body) => {
+      if (method !== 'PUT' || held) return real(method, body)
+      held = body
+      throw new Error('gave up waiting')
+    }
+    await one.play(2)
+    expect(one.cloud.error).toBe('failed')
+    s.meanwhile = () => real('PUT', held)
+    await one.play(3)
+    expect(one.cloud.error).toBe('')
+    expect(await s.year()).toBe(3)
+  })
+
+  it('tries once more after a refusal, never in a loop', async () => {
+    const { s, one } = await pair()
+    const real = s.saves.ask
+    s.saves.ask = async (method, body) => (method === 'PUT' ? new Response('{"receivedAt":1}', { status: 409 }) : real(method, body))
+    await one.play(2)
+    expect(s.asked).toEqual(['GET', 'PUT', 'GET', 'PUT'])
+    expect(s.overs).not.toContain(undefined)
+    expect(one.cloud.error).toBe('failed')
+  })
+
+  it('switched off while it was turned away: it says nothing and sends nothing', async () => {
+    const { s, one, two } = await pair()
+    s.meanwhile = async () => {
+      await two.play(5)
+      one.cloud.setOn(false)
+    }
+    await one.play(2)
+    expect(one.cloud.error).toBe('')
+    expect(await s.year()).toBe(5)
+  })
+
+  it('a closing page can\u2019t replace another phone\u2019s copy, and says so next time', async () => {
+    const { s, one, two } = await pair()
+    await one.play(2)
+    two.cloud.adopt(CODE, Date.now(), await readGarages(((await (await s.saves.ask('GET')).json()) as { code: string }).code))
+    await two.play(5)
+    s.answer = 'never'
+    one.slot.save = later()
+    one.cloud.soon()
+    s.asked.length = 0
+    one.away()
+    await vi.waitFor(() => expect(s.asked).toEqual(['PUT']))
+    await settleDown()
+    expect(await s.year()).toBe(5)
+    s.answer = 'comes'
+    const again = phone('one')
+    again.slot.save = one.slot.save
+    again.cloud.soon()
+    await again.cloud.send(false)
+    expect(again.cloud.error).toBe('newer')
+    expect(await s.year()).toBe(5)
+  })
+
+  it('a closing page\u2019s copy that did arrive sorts itself out quietly', async () => {
+    const { s, one } = await pair()
+    await one.play(2)
+    s.answer = 'never'
+    one.slot.save = later()
+    one.cloud.soon()
+    one.away()
+    await vi.waitFor(async () => expect(await s.year()).toBe(3))
+    s.answer = 'comes'
+    s.asked.length = 0
+    const again = phone('one')
+    again.slot.save = one.slot.save
+    again.cloud.soon()
+    await again.cloud.send(false)
+    expect(s.asked).toEqual(['GET'])
+    expect(again.cloud.error).toBe('')
+    await again.play(4)
+    expect(again.cloud.error).toBe('')
+    expect(await s.year()).toBe(4)
   })
 })
