@@ -123,6 +123,10 @@ so, and Saves shows both games with **Get that game** (the restore) and
 - Copies are compared by what they say (read back, field order ignored),
   never by their text or a clock, so only opening the game sends nothing. A
   phone from before 1.62.5.0 still knows its own last copy by its text.
+- A send names the copy its look saw (`over`, the service's `receivedAt`, or 0
+  for none; 1.62.7.0, Kelbo). If another copy landed in between, the service
+  writes nothing and answers 409: the game looks once more and follows the
+  same rules. An answer without a time is sent over as before, with no `over`.
 - A look that fails sends nothing and tries again in 60 s. A copy this version
   can't read is left alone too.
 - A send as the page closes can't wait for an answer: it goes only if a look

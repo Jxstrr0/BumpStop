@@ -24,7 +24,9 @@
 // player picks which to keep. A send as the page closes can't wait for an
 // answer, so it only goes if a look in the last five minutes was fine. Copies
 // are told apart by what they say (the garages read back), never by their text
-// or a clock.
+// or a clock. Every send also names the copy its look saw (`over`, the
+// service's own receivedAt), so a copy that lands in between is never replaced
+// unseen: the service answers 409, and the game looks again.
 
 import { t, tf } from '../data/strings'
 import { readGarages } from './cloudCopy'
@@ -44,6 +46,8 @@ export interface CloudState {
   fp: string;
   /** what it was sending when an answer never came */
   tryFp?: string;
+  /** the one it was sending before that, which can still land late */
+  wasFp?: string;
 }
 
 /** Somebody else's copy, found up there, while the player decides. */
@@ -119,6 +123,11 @@ export function fingerprint(str: string): string {
 }
 
 const num = (v: unknown): v is number => typeof v === 'number' && Number.isFinite(v) && v >= 0 && v <= MAX_TIME;
+/** What to send as `over`: the service's time on a copy. Undefined (an answer without one) leaves it out of the body. */
+const receivedAt = (d: unknown): number | undefined => {
+  const at = (d as { receivedAt?: unknown } | null)?.receivedAt;
+  return num(at) && Number.isInteger(at) ? at : undefined;
+};
 const hex = (v: unknown): string => (typeof v === 'string' ? v.replace(/[^0-9a-f]/g, '').slice(0, 32) : '');
 
 const sorted = (_key: string, v: unknown): unknown =>
@@ -138,6 +147,7 @@ export function readCloudState(raw: string | null): CloudState {
   const r = (o && typeof o === 'object' && !Array.isArray(o) ? o : {}) as Record<string, unknown>;
   const state: CloudState = { code: cleanCloudCode(r.code), on: r.on === true, last: num(r.last) ? r.last : 0, fp: hex(r.fp) };
   if (hex(r.tryFp)) state.tryFp = hex(r.tryFp);
+  if (hex(r.wasFp)) state.wasFp = hex(r.wasFp);
   return state;
 }
 
@@ -160,6 +170,7 @@ export class Cloud {
   /** With 'newer': the copy this phone didn't send. */
   there: CloudOther | null = null;
   private looked = 0; // the last look that left this phone free to send
+  private over: number | undefined; // the copy up there at that look, or the one sent since (0: none)
   private asked = 0; // the last time it looked at all
   private unkept = false; // storage refused the settings: memory knows better
   private restores = 0;
@@ -284,6 +295,7 @@ export class Cloud {
     const c = this.reread();
     c.fp = this.there.mark;
     delete c.tryFp;
+    delete c.wasFp;
     this.store();
     this.there = null;
     this.error = '';
@@ -354,34 +366,43 @@ export class Cloud {
       this.store();
     }
     try {
-      if (!leaving) {
-        const found = await this.look(c.code!, print);
-        c = this.reread();
-        // Restored or switched off while we were looking.
-        if (restores !== this.restores || !c.on) return;
-        if (found === 'theirs') {
-          this.error = 'newer';
-          return;
+      // Twice at most: a send turned away (409) looks again, and goes again only if what it finds is this phone's own.
+      for (let again = false; ; again = true) {
+        if (!leaving || again) {
+          const found = await this.look(c.code!, print);
+          c = this.reread();
+          // Restored or switched off while we were looking.
+          if (restores !== this.restores || !c.on) return;
+          if (found === 'theirs') {
+            this.error = 'newer';
+            return;
+          }
+          if (found === 'same' && !forced) {
+            this.sent(print);
+            return;
+          }
         }
-        if (found === 'same' && !forced) {
+        if (c.tryFp && c.tryFp !== print) c.wasFp = c.tryFp;
+        c.tryFp = print;
+        this.store();
+        const r = await fetch(this.o.url + c.code, {
+          method: 'PUT',
+          headers: { 'Content-Type': 'application/json' },
+          body: JSON.stringify({ savedAt: Date.now(), over: this.over, code }),
+          keepalive: leaving,
+          cache: 'no-store',
+          credentials: 'omit',
+          referrerPolicy: 'no-referrer',
+        });
+        if (r.status === 409 && !again) continue;
+        if (r.status === 413) this.error = 'big';
+        else if (!r.ok) throw new Error(`cloud ${r.status}`);
+        else {
+          this.over = receivedAt(await r.json());
           this.sent(print);
-          return;
         }
+        return;
       }
-      c.tryFp = print;
-      this.store();
-      const r = await fetch(this.o.url + c.code, {
-        method: 'PUT',
-        headers: { 'Content-Type': 'application/json' },
-        body: JSON.stringify({ savedAt: Date.now(), code }),
-        keepalive: leaving,
-        cache: 'no-store',
-        credentials: 'omit',
-        referrerPolicy: 'no-referrer',
-      });
-      if (r.status === 413) this.error = 'big';
-      else if (!r.ok) throw new Error(`cloud ${r.status}`);
-      else this.sent(print);
     } catch {
       stillOwed();
       this.error = typeof navigator !== 'undefined' && navigator.onLine === false ? 'offline' : 'failed';
@@ -395,6 +416,7 @@ export class Cloud {
     c.last = Date.now();
     c.fp = print;
     delete c.tryFp;
+    delete c.wasFp;
     this.error = '';
     this.store();
   }
@@ -406,12 +428,15 @@ export class Cloud {
    */
   private async look(code: string, print: string): Promise<'ours' | 'same' | 'theirs'> {
     this.looked = 0;
+    this.over = undefined;
     this.asked = Date.now();
     const r = await fetch(this.o.url + code, { cache: 'no-store', credentials: 'omit', referrerPolicy: 'no-referrer' });
     let found: 'ours' | 'same' = 'ours';
-    if (r.status !== 404) {
+    if (r.status === 404) this.over = 0;
+    else {
       if (!r.ok) throw new Error(`cloud ${r.status}`);
       const d = ((await r.json()) ?? {}) as Record<string, unknown>;
+      this.over = receivedAt(d);
       if (typeof d.code === 'string' && d.code) {
         let saves: (GarageSave | null)[] | null = null;
         try {
@@ -423,10 +448,11 @@ export class Cloud {
         const text = fingerprint(d.code); // what `fp` held before 1.62.5.0, so an update asks nobody for nothing
         const mark = saves ? garagesPrint(saves) : text;
         if (mark === print) found = 'same';
-        else if (mark === c.tryFp) {
+        else if (mark === c.tryFp || mark === c.wasFp) {
           // That send did arrive: it is the last copy, before the next try takes its place.
           c.fp = mark;
           delete c.tryFp;
+          delete c.wasFp;
           this.store();
         } else if (mark !== c.fp && text !== c.fp) {
           this.there = { mark, saves, savedAt: num(d.savedAt) ? Math.min(d.savedAt, Date.now()) : 0 };
