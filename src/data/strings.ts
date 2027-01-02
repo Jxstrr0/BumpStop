@@ -1864,7 +1864,7 @@ const STRINGS = {
   'playCounts.title': 'Play counts',
   'playCounts.on': 'On',
   'playCounts.off': 'Off',
-  'playCounts.lead': 'Counts which parts of the game get played and how smoothly it runs, so the next update fixes the right thing. No cookies, nothing that says who you are, and never your garage, your codes or anything you type.',
+  'playCounts.lead': 'Counts which parts of the game get played, how smoothly it runs and at which graphics level, so the next update fixes the right thing. No cookies, nothing that says who you are, and never your garage, your codes or anything you type.',
   'playCounts.privacy': 'Privacy',
   'menu.playOff': 'play counts off',
   'passport.title': 'Longlight Passport',

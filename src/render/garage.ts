@@ -129,6 +129,8 @@ export function createGarage(canvas: HTMLCanvasElement): Garage {
   let turn = 0.6
   let lastHand = -Infinity
   let raf = 0
+  /** When the last turntable frame came; 0 while it rests. */
+  let frameAt = 0
   let lastTime = 0
   let visible = true
   const reduced = window.matchMedia('(prefers-reduced-motion: reduce)')
@@ -170,14 +172,21 @@ export function createGarage(canvas: HTMLCanvasElement): Garage {
     raf = 0
     const dt = Math.min(0.1, (now - lastTime) / 1000)
     lastTime = now
-    frameTime(dt)
+    // `dt` leaves out the time spent drawing, so the smoothness word gets the true gap between frames.
+    const gap = frameAt ? (now - frameAt) / 1000 : 0
+    frameAt = now
+    frameTime(dt, gap)
     turn += dt * AUTO_TURN * Math.PI * 2
     draw()
     loop()
   }
 
   function loop(): void {
-    if (raf || !animating()) return
+    if (raf) return
+    if (!animating()) {
+      frameAt = 0
+      return
+    }
     lastTime = performance.now()
     raf = requestAnimationFrame(tick)
   }

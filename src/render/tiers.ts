@@ -238,9 +238,12 @@ export function onTierChange(fn: (tier: TierId) => void): () => void {
   return () => listeners.delete(fn)
 }
 
-/** Each 3D view calls this once a frame while it's moving, with the seconds since its last frame. */
-export function frameTime(dt: number): void {
-  const fps = smooth.sample(dt)
+/**
+ * Each 3D view calls this once a frame while it's moving, with the seconds since its last frame.
+ * `gap` is the time from frame to frame, for a view whose `dt` isn't that (the Build tab).
+ */
+export function frameTime(dt: number, gap = dt): void {
+  const fps = smooth.sample(gap)
   if (fps !== null) onSecond?.(fps)
   const g = ensure().governor
   const down = g.sample(dt)

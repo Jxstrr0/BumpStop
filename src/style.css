@@ -673,7 +673,7 @@ input[type='range'] {
   text-decoration: underline;
 }
 
-/* ?fps=1 (src/ui/fpsNumber.ts): over everything, clear of the lap line, and taps go through it. */
+/* ?fps=1 (src/ui/fpsNumber.ts): over everything, and taps go through it. On a raid stage it can cover the start of the leg line. */
 .fps-number {
   position: fixed;
   top: env(safe-area-inset-top, 0px);

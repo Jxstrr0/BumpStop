@@ -191,4 +191,13 @@ describe('sending', () => {
     vi.advanceTimersByTime(2000)
     expect(fetch).not.toHaveBeenCalled()
   })
+
+  it('judges a view by the true gap between frames, not the shorter time since it finished drawing', async () => {
+    vi.resetModules()
+    stubPage(AN_HOST)
+    const tiers = await import('../src/render/tiers')
+    // 38 pictures a second, each leaving only half its gap outside the drawing (the Build tab).
+    for (let i = 0; i < 38 * 7; i++) tiers.frameTime(1 / 76, 1 / 38)
+    expect(tiers.smoothFacts().fps).toBe('okay')
+  })
 })
