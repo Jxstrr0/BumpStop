@@ -9,12 +9,13 @@
  * tier whenever the median frame rate over a few seconds is under 45. It
  * never steps back up on its own (with the screen's refresh holding a fast
  * phone at 60 there is nothing to measure), but it remembers where it ended
- * up for next time. `?tier=lite|full|ultra` pins a tier for one visit.
+ * up for next time. `?tier=lite|full|ultra` pins a tier for one visit, and
+ * `?fps=1` shows the frame rate in a corner (`src/ui/fpsNumber.ts`).
  *
  * No three.js here, so the settings panel can use it without loading the 3D.
  * Adapted from Lombard src/render/perf.ts (26 November 2026).
  */
-import { AUTO_TIER, TIER_IDS, TIERS, type GraphicsChoice, type TierId, type TierSettings } from '../data/graphics'
+import { AUTO_TIER, SMOOTH, TIER_IDS, TIERS, type GraphicsChoice, type TierId, type TierSettings } from '../data/graphics'
 
 const CHOICE_KEY = 'bumpstop.graphics'
 const AUTO_KEY = 'bumpstop.autoTier'
@@ -109,6 +110,54 @@ export class TierGovernor {
   }
 }
 
+// ── How smoothly it runs ──
+
+/**
+ * How smoothly the 3D has run this visit, for the play counts
+ * (`src/analytics.ts`): a word, never a number. Pure: it's fed the time
+ * between frames while a view is moving, makes one sample a second, and the
+ * middle one decides, against the rate the views try for.
+ */
+export class SmoothWatch {
+  private frames = 0
+  private elapsed = 0
+  private samples: number[] = []
+
+  /** Returns the last second's frame rate each time one is up, else null. */
+  sample(dt: number): number | null {
+    if (dt <= 0 || dt > AUTO_TIER.stallS) return null
+    this.frames++
+    this.elapsed += dt
+    if (this.elapsed < 1) return null
+    const fps = this.frames / this.elapsed
+    this.samples.push(fps)
+    this.frames = 0
+    this.elapsed = 0
+    return fps
+  }
+
+  /** Null until there are five seconds to go on. */
+  word(): 'smooth' | 'okay' | 'slow' | null {
+    if (this.samples.length < SMOOTH.minSamples) return null
+    const share = median(this.samples) / SMOOTH.tryFps
+    return share >= SMOOTH.smooth ? 'smooth' : share >= SMOOTH.okay ? 'okay' : 'slow'
+  }
+}
+
+const smooth = new SmoothWatch()
+let onSecond: ((fps: number) => void) | null = null
+
+/** What the play counts say about how it ran: the word (once there is one) and the tier. */
+export function smoothFacts(): { tier: TierId; fps?: 'smooth' | 'okay' | 'slow' } {
+  const fps = smooth.word()
+  return { tier: currentTier(), ...(fps ? { fps } : {}) }
+}
+
+/** Call back with the frame rate after each second of moving 3D (the `?fps=1` number, `src/ui/fpsNumber.ts`). */
+export function eachSecond(fn: (fps: number) => void): void {
+  onSecond = fn
+}
+
 // ── The tier in play ──
 
 interface Start {
@@ -191,6 +240,8 @@ export function onTierChange(fn: (tier: TierId) => void): () => void {
 
 /** Each 3D view calls this once a frame while it's moving, with the seconds since its last frame. */
 export function frameTime(dt: number): void {
+  const fps = smooth.sample(dt)
+  if (fps !== null) onSecond?.(fps)
   const g = ensure().governor
   const down = g.sample(dt)
   if (!down) return
