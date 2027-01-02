@@ -90,6 +90,7 @@ import { askCard, callText } from './radioAsk'
 import { BREAK_RATE, raidView } from './raidView'
 import { readFullPage, writeFullPage } from './fullPage'
 import { track } from '../analytics'
+import { smoothFacts } from '../render/tiers'
 
 const C0 = 273.15
 /** Clips shown per leg: about half a minute of highlight. */
@@ -1543,7 +1544,7 @@ export function raidPanel(store: BuildStore, saves?: RaidSaves, career?: RaidCar
       sound.lasted()
       head.after(finishStamp(pos, table.length))
       // src/analytics.ts: a raid run to its end (not when a saved one reopens on its results).
-      track('raid_finished', { place: pos, field: table.length, career: inCareer })
+      track('raid_finished', { place: pos, field: table.length, career: inCareer, ...smoothFacts() })
     }
   }
 

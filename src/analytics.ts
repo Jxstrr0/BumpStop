@@ -9,7 +9,9 @@
  * what is written here. No screen recordings, no autocapture.
  *
  * What a note may carry: its name, the game version, seconds played, the
- * kind of device, and a few plain facts about what just happened. `clean`
+ * kind of device, and a few plain facts about what just happened. A finished
+ * raid and `$pageleave` also say how the 3D ran (`smoothFacts`): "smooth",
+ * "okay" or "slow", and the graphics tier. Never a frame count. `clean`
  * lets through numbers, true or false and short plain words only. Never a
  * save, a save, backup or cloud code, a truck build code, a name or anything
  * typed, and never an id.
@@ -30,6 +32,8 @@
  *
  * Adapted from Prairie Engine Works src/app/analytics.js (11 December 2026).
  */
+
+import { smoothFacts } from './render/tiers'
 
 /** PostHog's public project token: it can only send notes, never read them. */
 export const AN_TOKEN = 'phc_pu8YscfDveLzvjrL9YFFZUVsnMKpKj5unJZwBQKvpbAP'
@@ -228,7 +232,7 @@ export function startPlayCounts(): void {
     if (document.visibilityState === 'hidden') send(true)
   })
   window.addEventListener('pagehide', () => {
-    track('$pageleave')
+    track('$pageleave', smoothFacts())
     send(true)
   })
   track('$pageview')

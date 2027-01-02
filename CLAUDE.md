@@ -176,7 +176,9 @@ itself, a beacon when the page is put away): `$pageview`, `game_ready {load_s}` 
 `src/main.ts`), `game_started {how, first}` (leaving the start screen, `go` in
 `src/ui/startScreen.ts`), `raid_finished {place, field, career}` (`finalScreen` in `src/ui/raid.ts`,
 not when a saved raid reopens), `support_tapped {from}` and `$pageleave`, each with the version,
-seconds played and the device facts. `clean` lets through numbers, true or false and short plain
+seconds played and the device facts. `raid_finished` and `$pageleave` also carry `smoothFacts()` (`src/render/tiers.ts`,
+1.63.0.0): how the 3D ran in one word (`fps`: smooth, okay or slow against 60 a second, left out under five
+seconds) and the graphics `tier`; never a frame count. `?fps=1` in the address shows the real number on screen. `clean` lets through numbers, true or false and short plain
 words only: never send a save, a save, cloud or build code, a name or anything typed, and never add
 an id. Sent only from `bumpstop.longlight.games`; off on itch.io (`onItch`), off on any other address
 (local, previews) and when More › Settings › Help and about › **Play counts** is Off

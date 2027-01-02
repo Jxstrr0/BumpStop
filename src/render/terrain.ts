@@ -343,6 +343,58 @@ export interface Ground {
   at(s: number, z: number): number
 }
 
+/**
+ * Light the mesh: each corner's normal is the sum of its triangles' (the same
+ * sums, rounding and all, as three.js's `computeVertexNormals`, so nothing
+ * looks different). Written straight on the arrays because this runs at every
+ * camera cut, on about 25,000 corners, and three.js's own took long enough
+ * there to drop frames.
+ */
+export function gridNormals(pos: Float32Array, index: Uint16Array | Uint32Array): Float32Array {
+  const out = new Float32Array(pos.length)
+  for (let i = 0; i < index.length; i += 3) {
+    const a = index[i]! * 3
+    const b = index[i + 1]! * 3
+    const c = index[i + 2]! * 3
+    const bx = pos[b]!
+    const by = pos[b + 1]!
+    const bz = pos[b + 2]!
+    const ux = pos[c]! - bx
+    const uy = pos[c + 1]! - by
+    const uz = pos[c + 2]! - bz
+    const vx = pos[a]! - bx
+    const vy = pos[a + 1]! - by
+    const vz = pos[a + 2]! - bz
+    const nx = uy * vz - uz * vy
+    const ny = uz * vx - ux * vz
+    const nz = ux * vy - uy * vx
+    out[a]! += nx
+    out[a + 1]! += ny
+    out[a + 2]! += nz
+    out[b]! += nx
+    out[b + 1]! += ny
+    out[b + 2]! += nz
+    out[c]! += nx
+    out[c + 1]! += ny
+    out[c + 2]! += nz
+  }
+  for (let i = 0; i < out.length; i += 3) {
+    const x = out[i]!
+    const y = out[i + 1]!
+    const z = out[i + 2]!
+    const k = 1 / (Math.sqrt(x * x + y * y + z * z) || 1)
+    out[i] = x * k
+    out[i + 1] = y * k
+    out[i + 2] = z * k
+  }
+  return out
+}
+
+/** Room for a mesh's corner numbers: `squares` squares of two triangles, out of `corners` corners. */
+function indexFor(corners: number, squares: number): Uint16Array | Uint32Array {
+  return corners > 65535 ? new Uint32Array(squares * 6) : new Uint16Array(squares * 6)
+}
+
 /** Build the road strip and the land round it for a stretch of the run. */
 export function buildGround(land: Land, o: StripOptions): Ground {
   const dim = o.night ? NIGHT_DIM : 1
@@ -379,23 +431,28 @@ export function buildGround(land: Land, o: StripOptions): Ground {
       }
     }
   }
-  const index: number[] = []
+  const index = indexFor(2 * rows * nc, 2 * (rows - 1) * (nc - 1))
+  let at = 0
   for (let side = 0; side < 2; side++) {
     for (let r = 0; r < rows - 1; r++) {
       for (let k = 0; k < nc - 1; k++) {
         const a = (side * rows + r) * nc + k
         const b = a + nc
         // Wound so both sides face up (the left side's columns run the other way).
-        if (side === 1) index.push(a, a + 1, b, b, a + 1, b + 1)
-        else index.push(a, b, a + 1, b, b + 1, a + 1)
+        index[at++] = a
+        index[at++] = side === 1 ? a + 1 : b
+        index[at++] = side === 1 ? b : a + 1
+        index[at++] = b
+        index[at++] = side === 1 ? a + 1 : b + 1
+        index[at++] = side === 1 ? b + 1 : a + 1
       }
     }
   }
   const hills = new THREE.BufferGeometry()
   hills.setAttribute('position', new THREE.BufferAttribute(pos, 3))
   hills.setAttribute('color', new THREE.BufferAttribute(col, 3))
-  hills.setIndex(index)
-  hills.computeVertexNormals()
+  hills.setAttribute('normal', new THREE.BufferAttribute(gridNormals(pos, index), 3))
+  hills.setIndex(new THREE.BufferAttribute(index, 1))
 
   /** The land's height as drawn (on its triangles), `d` metres out on one side. */
   function onLand(s: number, side: number, d: number): number {
@@ -493,20 +550,26 @@ export function buildGround(land: Land, o: StripOptions): Ground {
       scol[i + 2] = c.b * shade
     }
   }
-  const sindex: number[] = []
+  const sindex = indexFor(nr * nl, (nr - 1) * (nl - 1))
+  at = 0
   for (let r = 0; r < nr - 1; r++) {
     for (let k = 0; k < nl - 1; k++) {
       const a = r * nl + k
       const b = a + nl
-      sindex.push(a, a + 1, b, b, a + 1, b + 1)
+      sindex[at++] = a
+      sindex[at++] = a + 1
+      sindex[at++] = b
+      sindex[at++] = b
+      sindex[at++] = a + 1
+      sindex[at++] = b + 1
     }
   }
   const strip = new THREE.BufferGeometry()
   strip.setAttribute('position', new THREE.BufferAttribute(spos, 3))
   strip.setAttribute('color', new THREE.BufferAttribute(scol, 3))
   strip.setAttribute('uv', new THREE.BufferAttribute(suv, 2))
-  strip.setIndex(sindex)
-  strip.computeVertexNormals()
+  strip.setAttribute('normal', new THREE.BufferAttribute(gridNormals(spos, sindex), 3))
+  strip.setIndex(new THREE.BufferAttribute(sindex, 1))
 
   return {
     land,

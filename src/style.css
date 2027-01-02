@@ -673,6 +673,18 @@ input[type='range'] {
   text-decoration: underline;
 }
 
+/* ?fps=1 (src/ui/fpsNumber.ts): over everything, and taps go through it. On a raid stage it can cover the start of the leg line. */
+.fps-number {
+  position: fixed;
+  top: env(safe-area-inset-top, 0px);
+  left: env(safe-area-inset-left, 0px);
+  z-index: 1000;
+  padding: 1px 5px;
+  font: 11px/1.2 var(--mono);
+  color: var(--panel);
+  background: var(--ink);
+  pointer-events: none;
+}
 /* Play counts' Privacy link (Settings › Help and about): padded out to a thumb-sized target. */
 .play-counts .small a { display: inline-block; padding: 12px 6px; margin: -12px -2px; color: var(--accent-text); }
 

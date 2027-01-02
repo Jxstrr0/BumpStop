@@ -75,6 +75,17 @@ export const AUTO_TIER = {
   stallS: 0.5,
 } as const
 
+/** How smoothly the 3D ran, in a word for the play counts (`SmoothWatch` in src/render/tiers.ts). */
+export const SMOOTH = {
+  /** What every 3D view tries for: one picture per screen refresh, 60 a second on most phones. */
+  tryFps: 60,
+  /** One-second samples needed before there is a word. */
+  minSamples: 5,
+  /** The share of `tryFps` reached for each word; under `okay` is slow. */
+  smooth: 0.85,
+  okay: 0.55,
+} as const
+
 /**
  * The test track's lens (see `src/render/framing.ts`). The shots were framed
  * for a 16:10 picture at 40 degrees top to bottom. On a taller canvas (the

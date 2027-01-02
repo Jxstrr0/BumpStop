@@ -52,6 +52,8 @@ import { makeTabs } from './ui/tabs'
 const loading = bindLoadingScreen()
 // Anonymous play counts (src/analytics.ts): only from bumpstop.longlight.games, never on itch, off when switched off.
 startPlayCounts()
+// ?fps=1: the frame rate in a corner. Only then is its code fetched.
+if (new URLSearchParams(location.search).get('fps') === '1') void import('./ui/fpsNumber').then((m) => m.showFps(), () => undefined)
 // Longlight Supporter perks (persist/supporter.ts): this phone's saved answer now, a fresh one when the service replies.
 applyHighlighter()
 void checkSupporter()

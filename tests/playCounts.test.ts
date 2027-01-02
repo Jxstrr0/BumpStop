@@ -3,6 +3,7 @@
 import { readdirSync, readFileSync } from 'node:fs'
 import { afterEach, describe, expect, it, vi } from 'vitest'
 import { AN_HOST, AN_KEY, AN_URL, bareUrl, clean, goodName, onItch, playCountsPref, playCountsShown, setPlayCounts, shouldSend, track } from '../src/analytics'
+import { frameTime, smoothFacts, SmoothWatch } from '../src/render/tiers'
 
 /** A pretend localStorage. */
 function memory(): Storage {
@@ -49,6 +50,33 @@ describe('clean', () => {
   it('cuts the query and the # off an address', () => {
     expect(bareUrl('https://example.com/a/b?code=BMP1:x#y')).toBe('https://example.com/a/b')
     expect(bareUrl('')).toBe('')
+  })
+})
+
+describe('how smoothly it runs', () => {
+  /** The word after `seconds` of frames at `fps`. */
+  const after = (fps: number, seconds: number, w = new SmoothWatch()) => {
+    for (let i = 0; i < fps * seconds + 1; i++) w.sample(1 / fps)
+    return w.word()
+  }
+
+  it('is one word against 60 a second, never a number', () => {
+    expect(after(120, 6)).toBe('smooth')
+    expect(after(60, 6)).toBe('smooth')
+    expect(after(52, 6)).toBe('smooth')
+    expect(after(48, 6)).toBe('okay')
+    expect(after(34, 7)).toBe('okay')
+    expect(after(30, 6)).toBe('slow')
+  })
+
+  it('says nothing until five seconds have been seen, and the middle second decides', () => {
+    expect(after(60, 4)).toBeNull()
+    const w = new SmoothWatch()
+    after(60, 6, w)
+    expect(after(20, 3, w)).toBe('smooth')
+    // A tab switch isn't a frame.
+    for (let i = 0; i < 50; i++) expect(w.sample(3)).toBeNull()
+    expect(w.word()).toBe('smooth')
   })
 })
 
@@ -140,6 +168,20 @@ describe('sending', () => {
     expect(p.code).toBeUndefined()
   })
 
+  it('a finished raid carries the word and the tier, and nothing more', () => {
+    vi.useFakeTimers()
+    const fetch = stubPage(AN_HOST)
+    expect(smoothFacts()).toEqual({ tier: 'full' })
+    for (let i = 0; i < 400; i++) frameTime(1 / 60)
+    expect(smoothFacts()).toEqual({ tier: 'full', fps: 'smooth' })
+    expect(clean(smoothFacts())).toEqual(smoothFacts())
+    track('raid_finished', { place: 2, ...smoothFacts() })
+    vi.advanceTimersByTime(1600)
+    const [, init] = fetch.mock.calls[0] as unknown as [string, RequestInit]
+    const note = (JSON.parse(String(init.body)) as { batch: { properties: Record<string, unknown> }[] }).batch[0]!
+    expect(note.properties).toMatchObject({ place: 2, fps: 'smooth', tier: 'full' })
+  })
+
   it('switching off drops what is waiting and sends no more', () => {
     vi.useFakeTimers()
     const fetch = stubPage(AN_HOST)
@@ -148,5 +190,14 @@ describe('sending', () => {
     track('raid_finished', { place: 1 })
     vi.advanceTimersByTime(2000)
     expect(fetch).not.toHaveBeenCalled()
+  })
+
+  it('judges a view by the true gap between frames, not the shorter time since it finished drawing', async () => {
+    vi.resetModules()
+    stubPage(AN_HOST)
+    const tiers = await import('../src/render/tiers')
+    // 38 pictures a second, each leaving only half its gap outside the drawing (the Build tab).
+    for (let i = 0; i < 38 * 7; i++) tiers.frameTime(1 / 76, 1 / 38)
+    expect(tiers.smoothFacts().fps).toBe('okay')
   })
 })
