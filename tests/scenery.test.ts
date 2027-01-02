@@ -127,6 +127,17 @@ describe('the land', () => {
     }
   })
 
+  it('lights the ground exactly as three.js would', () => {
+    const { ground } = planted(['graded', 'rough'], 400, 520)
+    for (const mesh of [ground.strip, ground.hills]) {
+      const mine = Float32Array.from(mesh.getAttribute('normal').array)
+      const theirs = mesh.clone()
+      theirs.deleteAttribute('normal')
+      theirs.computeVertexNormals()
+      expect(Buffer.from(mine.buffer).equals(Buffer.from((theirs.getAttribute('normal').array as Float32Array).buffer))).toBe(true)
+    }
+  })
+
   it('is winter only on ice and snow', () => {
     expect(roadOf(['graded', 'rocks']).winter).toBe(false)
     expect(roadOf(['graded', 'snow']).winter).toBe(true)
