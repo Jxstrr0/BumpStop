@@ -21,9 +21,12 @@ export function svg<K extends keyof SVGElementTagNameMap>(
   return node
 }
 
+const formats: Record<number, Intl.NumberFormat> = {}
 /** Numbers the Canadian way: 1,800 and 2.35. */
 export function num(value: number, digits = 0): string {
-  return value.toLocaleString('en-CA', { minimumFractionDigits: digits, maximumFractionDigits: digits })
+  // One formatter for each number of decimals, kept: making one is slow, and a run writes over a dozen numbers a frame.
+  const format = (formats[digits] ??= new Intl.NumberFormat('en-CA', { minimumFractionDigits: digits, maximumFractionDigits: digits }))
+  return format.format(value)
 }
 
 /**
