@@ -67,6 +67,7 @@ export class Puffs {
     })
     this.points = new THREE.Points(this.geometry, this.material)
     this.points.frustumCulled = false
+    this.points.visible = false
   }
 
   setColour(c: THREE.ColorRepresentation): void {
@@ -92,11 +93,17 @@ export class Puffs {
 
   clear(): void {
     this.puffs = []
-    this.update(0)
+    this.points.visible = false
   }
 
   /** Move and fade every puff by `dt` seconds (of the clip's own time). */
   update(dt: number): void {
+    // Nothing in the air: nothing to move, send to the graphics chip or draw.
+    if (this.empty) {
+      this.points.visible = false
+      return
+    }
+    this.points.visible = true
     this.puffs = this.puffs.filter((p) => (p.age += dt) < p.life)
     for (let i = 0; i < this.max; i++) {
       const p = this.puffs[i]

@@ -807,7 +807,6 @@ export function createTrackView(canvas: HTMLCanvasElement): TrackView {
   function aim(tx: number): void {
     if (ground) camPos.y = Math.max(camPos.y, ground.at(camPos.x + origin, camPos.z) + 0.3)
     // The shot is worked out along the road; on a hill it turns with the tilted world.
-    world.updateMatrixWorld()
     camera.position.copy(world.localToWorld(aimPos.copy(camPos)))
     camera.lookAt(world.localToWorld(aimAt.copy(camTarget)))
     const sun = world.localToWorld(aimAt.set(tx, 0, 0))
@@ -817,7 +816,6 @@ export function createTrackView(canvas: HTMLCanvasElement): TrackView {
   }
   /** A wheel hub's place along the road (before any tilt), where the puffs and the close-ups go. */
   function cornerAt(model: TruckModel, corner: number, out: THREE.Vector3): THREE.Vector3 {
-    world.updateMatrixWorld()
     return world.worldToLocal(model.cornerPosition(corner, out))
   }
   const aimPos = new THREE.Vector3()
@@ -825,7 +823,6 @@ export function createTrackView(canvas: HTMLCanvasElement): TrackView {
 
   /** The camera's place along the road (before the tilt): what photo mode and the swing camera start from. */
   function cameraOnRoad(): THREE.Vector3 {
-    world.updateMatrixWorld()
     return world.worldToLocal(camera.position.clone())
   }
 

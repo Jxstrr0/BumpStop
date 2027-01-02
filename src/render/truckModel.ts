@@ -428,15 +428,14 @@ export class TruckModel {
       }
     }
 
-    // Arms first: some layouts hang the shock's bottom on an arm.
-    this.root.updateMatrixWorld(true)
+    // Arms first: some layouts hang the shock's bottom on an arm. `getWorldPosition` and `worldToLocal`
+    // work out the places they need, up through the parents; drawing works out the whole truck's, once.
     const end = new THREE.Vector3()
     for (const a of this.arms) {
       if (!shown(a.arm)) continue
       a.arm.parent!.worldToLocal(a.end.getWorldPosition(end))
       a.arm.quaternion.setFromUnitVectors(a.restDir, end.sub(a.arm.position).normalize())
     }
-    this.root.updateMatrixWorld(true)
 
     const top = new THREE.Vector3()
     const low = new THREE.Vector3()
